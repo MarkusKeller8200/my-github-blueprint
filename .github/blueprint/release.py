@@ -360,6 +360,22 @@ def sbom_file(repo: str, folder: Path) -> Path | None:
     return target
 
 
+def start_after_release(cfg: dict, tag: str) -> list[str]:
+    """Workflows aus versionierung.nach_release per workflow_dispatch mit der Eingabe «tag» starten (#46).
+    Ein mit dem GITHUB_TOKEN angelegtes Release löst «release: published» nicht aus; workflow_dispatch schon.
+    Fehler sind nur Warnungen – das Release steht bereits. → Liste der gestarteten Workflows."""
+    started = []
+    ref = cfg.get("repository", {}).get("standard_branch", "main") or "main"
+    for name in cfg.get("versionierung", {}).get("nach_release", []):
+        r = gh("workflow", "run", name, "--ref", ref, "-f", f"tag={tag}", check_ok=False)
+        if r.returncode == 0:
+            started.append(name)
+            print(f"✓ Workflow «{name}» für {tag} gestartet")
+        else:
+            print(f"::warning title=Nach dem Release::Workflow «{name}» nicht gestartet: {r.stderr.strip()}")
+    return started
+
+
 def github_release(cfg: dict, sha: str, backfill: bool) -> None:
     repo = os.environ["GH_REPO"]
     text = changelog()
@@ -420,6 +436,7 @@ def github_release(cfg: dict, sha: str, backfill: bool) -> None:
             args.append("--prerelease")
         gh(*args, *map(str, files))
     print(f"::notice title=Release angelegt::Tag v{version} und «{title(cfg, version)}» auf {sha[:7]}")
+    start_after_release(cfg, f"v{version}")
     if "-" not in version and cfg.get("versionierung", {}).get("vorabversionen_aufraeumen", False):
         import cleanup  # noqa: E402  (liegt neben diesem Skript)
         try:
