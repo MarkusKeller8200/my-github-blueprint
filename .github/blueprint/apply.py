@@ -837,6 +837,19 @@ def target_workflows(cfg: dict, root: Path, gone: set[str]) -> dict[str, set[str
     return dict(workflow_info(t) for t in texts.values())
 
 
+def check_after_release(cfg: dict, root: Path, rep: Report, gone: set[str]) -> None:
+    """versionierung.nach_release (#46): Workflow vorhanden, mit workflow_dispatch und Eingabe «tag»?"""
+    folder = root / ".github" / "workflows"
+    files = {f: f.read_text(encoding="utf-8", errors="replace") for f in sorted(folder.glob("*.y*ml"))
+             if f.relative_to(root).as_posix() not in gone} if folder.exists() else {}
+    for name in cfg.get("versionierung", {}).get("nach_release", []):
+        text = next((x for f, x in files.items() if name in (f.name, f.stem) or workflow_info(x)[0] == name), None)
+        if text is None:
+            rep.warn(f"versionierung.nach_release nennt «{name}», diesen Workflow gibt es im Ziel nicht")
+        elif "workflow_dispatch" not in text or not re.search(r"(?m)^\s+tag:\s*$", text):
+            rep.warn(f"Workflow «{name}» (versionierung.nach_release) braucht «workflow_dispatch» mit der Eingabe «tag»")
+
+
 def check_gates(cfg: dict, root: Path, rep: Report, gone: set[str]) -> None:
     """Release-Gate und Pflichtprüfungen: gibt es die genannten Workflows bzw. Jobs im Ziel?"""
     state, message = release.release_gate(cfg)
@@ -847,6 +860,7 @@ def check_gates(cfg: dict, root: Path, rep: Report, gone: set[str]) -> None:
         if name not in workflows:
             hint = " – [ci] aktiv = true setzen" if name == "pruefungen" else ""
             rep.warn(f"versionierung.release_nach nennt «{name}», diesen Workflow gibt es im Ziel nicht – so entsteht nie ein Release{hint}")
+    check_after_release(cfg, root, rep, gone)
     if "installer" in cfg.get("versionierung", {}).get("release_nach", []) and not cfg.get("installer", {}).get("befehl", "").strip():
         rep.warn("[installer] befehl fehlt – ohne Bau-Befehl schlägt «installer» fehl und es entsteht kein Release")
     r = cfg.get("repository", {})

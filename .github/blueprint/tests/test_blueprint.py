@@ -598,6 +598,38 @@ class Ziel(unittest.TestCase):
         path.write_text(start.set_value(path.read_text(encoding="utf-8"), "versionierung", "ohne_pruefung", "Test"), encoding="utf-8")
         self.assertNotIn("Release ohne vorausgehende Prüfung", self.apply("--probelauf").stdout)
 
+    def test_nach_release_prueft_workflow(self):
+        self.start("web")
+        self.apply()
+        path = self.root / ".github" / "blueprint.toml"
+        path.write_text(start.set_value(path.read_text(encoding="utf-8"), "versionierung", "nach_release", ["paket"]), encoding="utf-8")
+        self.assertIn("nennt «paket», diesen Workflow gibt es im Ziel nicht", self.apply("--probelauf").stdout, "#46")
+        wf = self.root / ".github" / "workflows" / "paket.yml"
+        wf.write_text("name: paket\non:\n  release:\n    types: [published]\njobs:\n  paket:\n    runs-on: ubuntu-latest\n", encoding="utf-8")
+        self.assertIn("braucht «workflow_dispatch» mit der Eingabe «tag»", self.apply("--probelauf").stdout)
+        wf.write_text("name: paket\non:\n  workflow_dispatch:\n    inputs:\n      tag:\n        required: true\njobs:\n  paket:\n    runs-on: ubuntu-latest\n", encoding="utf-8")
+        out = self.apply("--probelauf").stdout
+        self.assertNotIn("nach_release", out)
+        self.assertNotIn("braucht «workflow_dispatch»", out)
+
+    def test_nach_release_startet_workflows(self):
+        """release.py startet die Workflows aus nach_release mit der Eingabe «tag» (#46); Fehler nur als Warnung."""
+        sys.path.insert(0, str(BP))
+        import release  # noqa: E402
+        calls = []
+        def fake_gh(*args, check_ok=True):
+            calls.append(args)
+            return subprocess.CompletedProcess(args, 1 if args[2] == "kaputt" else 0, "", "nicht gefunden")
+        original = release.gh
+        release.gh = fake_gh
+        try:
+            cfg = {"versionierung": {"nach_release": ["paket", "kaputt"]}, "repository": {"standard_branch": "main"}}
+            self.assertEqual(release.start_after_release(cfg, "v1.2.3"), ["paket"])
+            self.assertEqual(release.start_after_release({}, "v1.2.3"), [])
+        finally:
+            release.gh = original
+        self.assertEqual(calls[0], ("workflow", "run", "paket", "--ref", "main", "-f", "tag=v1.2.3"))
+
     def test_release_ohne_versionsdatei(self):
         self.start("web")
         self.apply()

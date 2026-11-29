@@ -61,7 +61,9 @@ eines Issues ist keine Release-Freigabe.
 3. Der Workflow **release** läuft bei jedem Push auf main. Gibt es für die Version schon einen Tag oder fehlt der
    Abschnitt im CHANGELOG, endet er nach wenigen Sekunden. Sonst wartet er, bis die konfigurierten Workflows für
    diesen Commit grün sind (`release_nach`), und legt Tag `v0.2.0` und das GitHub-Release «{{release_beispiel}}»
-   mit dem Text aus dem CHANGELOG an. Vorabversionen werden als Pre-Release markiert.
+   mit dem Text aus dem CHANGELOG an. Vorabversionen werden als Pre-Release markiert. Danach startet er die Workflows
+   aus `nach_release` (z. B. ein Paket oder Deployment) mit der Eingabe `tag`. Ein Workflow mit
+   `on: release: published` allein startet nicht, weil das Release mit dem `GITHUB_TOKEN` entsteht.
 4. Ist ein Workflow nicht grün (z. B. Formatfehler), entsteht kein Tag. Der nächste grüne Push auf main – etwa die
    Korrektur – holt das Release nach. Von Hand: Actions → release → Run workflow.
 5. Den Meilenstein schliessen und den nächsten anlegen.
