@@ -9,4 +9,4 @@ Danach den Stand übernehmen:
 3. Die passende `docs/KONZEPT-*.md` für den Bereich, an dem gearbeitet wird.
 
 Konzepte sind Entscheidungsgrundlagen, keine pauschale Freigabe: Punkte mit Status **OFFEN** oder **ZU PRÜFEN**
-werden vor der Umsetzung geklärt. Antworten auf {{sprache_name}}.
+werden vor der Umsetzung geklärt. Antworten auf {{sprache_name}}.{{claude_team}}

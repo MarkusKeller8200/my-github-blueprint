@@ -96,7 +96,9 @@ COLLECTIONS = {
 }
 
 # Entwicklungsteam als Claude-Code-Subagents ([agenten] team, #28): templates/agents/<rolle>.md → .claude/agents/
-TEAM_ROLLEN = ("product-owner", "architect", "developer", "tester", "reviewer", "doc-writer")
+TEAM_ROLLEN = ("product-owner", "architect", "database-designer", "ui-designer", "developer", "tester", "reviewer",
+               "privacy-reviewer", "doc-writer")
+TEAM_OHNE_DOKU = ("database-designer", "ui-designer")      # entfallen in reinen Doku-Repositorys (projekt.nur_doku)
 
 # Vorlage → Ziel (relativ zum Repository); Bedingung über zusatzvorlagen
 FILES = [
@@ -120,7 +122,7 @@ FILES = [
     ("docs/KONZEPT-VORLAGE.md", "docs/KONZEPT-VORLAGE.md", "konzepte"),
     ("docs/DATENSCHUTZ.md", "docs/DATENSCHUTZ.md", "datenschutz"),
     ("tests/test_dokumente.py", "tests/test_dokumente.py", "doku"),
-    *((f"agents/{r}.md", f".claude/agents/{r}.md", "team") for r in TEAM_ROLLEN),
+    *((f"agents/{r}.md", f".claude/agents/{r}.md", f"rolle:{r}") for r in TEAM_ROLLEN),
     ("copilot-instructions.md", ".github/copilot-instructions.md", None),
     ("devcontainer/devcontainer.json", ".devcontainer/devcontainer.json", "codespaces"),
     ("workflows/pages.yml", ".github/workflows/pages.yml", "pages"),
@@ -226,6 +228,14 @@ def is_public(cfg: dict) -> bool:
     return cfg.get("repository", {}).get("sichtbarkeit") == "oeffentlich"
 
 
+def team_rollen(cfg: dict) -> list[str]:
+    """Aktive Rollen des Entwicklungsteams: alle ausser agenten.ohne_rollen und, bei nur_doku, Datenbank und Oberfläche."""
+    ohne = set(cfg.get("agenten", {}).get("ohne_rollen", []))
+    if cfg.get("projekt", {}).get("nur_doku", False):
+        ohne.update(TEAM_OHNE_DOKU)
+    return [r for r in TEAM_ROLLEN if r not in ohne]
+
+
 def features(cfg: dict) -> set[str]:
     """Bedingungen für die Vorlagen in FILES (zusatzvorlagen und Schalter aus der Konfiguration)."""
     p, ag = cfg.get("projekt", {}), cfg.get("agenten", {})
@@ -242,6 +252,9 @@ def features(cfg: dict) -> set[str]:
         on.add("konzepte")
     if ag.get("team", False):
         on.add("team")
+        on.update(f"rolle:{r}" for r in team_rollen(cfg))
+        if ag.get("agent_team", False):
+            on.add("agent_team")
     if manifest.BEDINGUNGEN["installer"](cfg):
         on.add("installer")
     if personendaten(cfg):
@@ -430,7 +443,118 @@ def extra_context(cfg: dict, repo: str, root: Path | None, langs: list[str], tp:
                               "Orte nachführen.") if ag.get("projekt_kopie", False) else "",
         "sprache_name": LANG_NAMES.get(sprache.split("-")[0], sprache),
         "umgebungen_abschnitt": environments_section(cfg, a, envs),
+        "claude_team": ("\n\n" + team_section(cfg, feat)) if "team" in feat else "",
     }
+
+
+TEAM_START, TEAM_END = "<!-- blueprint:team -->", "<!-- /blueprint:team -->"
+AGENT_TEAM_VAR = "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS"
+
+
+def team_section(cfg: dict, feat: set[str]) -> str:
+    """Abschnitt «Entwicklungsteam» in CLAUDE.md (agenten.team), mit Agent-Team-Regeln bei agenten.agent_team."""
+    wer = cfg.get("projekt", {}).get("verantwortlich", "Projektverantwortliche:r")
+    rollen = team_rollen(cfg)
+    on = lambda r: r in rollen
+    code = lambda rs: [f"`{r}`" for r in rs if on(r)]
+    liste = code(TEAM_ROLLEN)
+    def kette(*rs: str) -> str:
+        return " + ".join(code(rs))
+    planen = kette("architect", "database-designer", "ui-designer")
+    pruefen = kette("reviewer", "privacy-reviewer", "ui-designer", "database-designer")
+    schritte = [s for s in (
+        "`product-owner` (Story, Akzeptanzkriterien)" if on("product-owner") else "",
+        (f"{planen} (Plan" + ("; Datenbank bzw. Oberfläche nur, wenn betroffen)" if planen != "`architect`" else ")"))
+        if planen else "",
+        "`privacy-reviewer` (prüft den Plan, wenn Personendaten betroffen sind)" if on("privacy-reviewer") else "",
+        f"Freigabe durch {wer}",
+        "`developer` (Umsetzung)" if on("developer") else "",
+        "`tester` (Tests, Akzeptanzkriterien)" if on("tester") else "",
+        f"{pruefen} (Prüfung vor jedem Abschluss)" if pruefen else "",
+        "`doc-writer` (Doku, Übergabe)" if on("doc-writer") else "") if s]
+    out = [TEAM_START, "## Entwicklungsteam", "",
+           "Die Rollen liegen als Subagents in `.claude/agents/`: " + ", ".join(liste[:-1]) + f" und {liste[-1]}. "
+           "Der Hauptchat ist die Teamleitung: Er verteilt die Arbeit, legt Issues an, holt pro Issue nur die nötigen "
+           f"Rollen dazu und fasst zusammen. Freigaben erteilt nur {wer}.", "",
+           "Ablauf je Issue: " + " → ".join(schritte) + "."]
+    if on("privacy-reviewer"):
+        out += ["", "Der `privacy-reviewer` (IDG Kanton Zürich) ist Pflicht, sobald ein Issue Personendaten, Anmeldung, "
+                "Rechte, Protokolle, Exporte, Schnittstellen oder externe Dienste berührt. Ohne sein Urteil «unbedenklich» "
+                "bzw. erfüllte Auflagen gilt eine solche Arbeit nicht als fertig."]
+    if on("database-designer") or on("ui-designer"):
+        out += ["", "Fragen zu Tabellen, Feldern, Indizes und Migrationen gehen an den `database-designer`, Fragen zu "
+                "Abläufen, Bildschirmen, Texten und Barrierefreiheit an den `ui-designer`."
+                if on("database-designer") and on("ui-designer") else
+                ("Fragen zu Tabellen, Feldern, Indizes und Migrationen gehen an den `database-designer`."
+                 if on("database-designer") else
+                 "Fragen zu Abläufen, Bildschirmen, Texten und Barrierefreiheit gehen an den `ui-designer`.")]
+    if "agent_team" in feat:
+        out += ["", "### Agent Team (experimentell)", "",
+                f"`.claude/settings.json` schaltet Agent Teams ein (`{AGENT_TEAM_VAR}`). Teammates werden aus den Rollen "
+                "oben gestartet und tragen deren Namen, zum Beispiel:", "",
+                "> Starte ein Agent Team für Issue #n mit Teammates vom Typ architect, developer und tester. "
+                "Nenne sie architect, developer und tester.", "",
+                "- Ein Team lohnt sich für Recherche, Reviews aus mehreren Blickwinkeln, Fehlersuche mit mehreren "
+                "Hypothesen und Arbeit über getrennte Schichten. Für kleine oder aufeinander aufbauende Aufgaben "
+                "reichen einzelne Subagents.",
+                "- Höchstens drei bis fünf Teammates gleichzeitig. Jede Datei gehört genau einem Teammate; zwei "
+                "Teammates bearbeiten nie dieselbe Datei.",
+                "- Code schreibt nur der `developer`. `tester` und `reviewer` melden Befunde an ihn, statt selbst zu ändern.",
+                "- Die Teamleitung wartet, bis die Teammates fertig sind, und setzt deren Aufgaben nicht selbst um.",
+                f"- Nachrichten zwischen Teammates sind keine Freigabe von {wer}. Was ohne Rückfrage verboten ist "
+                "(Löschen, Version, Tags, Releases), bleibt es auch im Team.",
+                "- Agent Teams laufen nur in interaktiven Sitzungen (nicht mit `claude -p`), und `/resume` holt "
+                "Teammates nicht zurück. Ausschalten: `agenten.agent_team = false` und den Eintrag in "
+                "`.claude/settings.json` entfernen."]
+    return "\n".join(out + [TEAM_END])
+
+
+def apply_team(cfg: dict, root: Path, ctx: dict[str, str], rep: Report) -> None:
+    """CLAUDE.md-Abschnitt «Entwicklungsteam» nachführen und Agent Teams in .claude/settings.json einschalten."""
+    feat = features(cfg)
+    claude = root / "CLAUDE.md"
+    if claude.exists():
+        text = claude.read_text(encoding="utf-8")
+        has = TEAM_START in text and TEAM_END in text
+        pattern = r"\n*" + re.escape(TEAM_START) + r".*?" + re.escape(TEAM_END)
+        if "team" in feat:
+            section = team_section(cfg, feat)
+            new = (re.sub(pattern, lambda _m: "\n\n" + section, text, flags=re.S) if has
+                   else text.rstrip() + "\n\n" + section + "\n")
+            what = "aktualisiert" if has else "ergänzt"
+        else:
+            new = re.sub(pattern, "", text, flags=re.S).rstrip() + "\n" if has else text
+            what = "entfernt (agenten.team = false)"
+        if new != text:
+            rep.do(f"CLAUDE.md: Abschnitt «Entwicklungsteam» {what}")
+            if not rep.dry:
+                claude.write_text(new, encoding="utf-8")
+
+    path = root / ".claude" / "settings.json"
+    data: dict = {}
+    if path.exists():
+        try:
+            data = json.loads(path.read_text(encoding="utf-8") or "{}")
+        except json.JSONDecodeError as e:
+            rep.warn(f".claude/settings.json ist kein gültiges JSON ({e}) – Agent Teams nicht geprüft")
+            return
+        if not isinstance(data, dict):
+            rep.warn(".claude/settings.json enthält kein JSON-Objekt – Agent Teams nicht geprüft")
+            return
+    env = data.get("env") if isinstance(data.get("env"), dict) else {}
+    if "agent_team" not in feat:
+        if str(env.get(AGENT_TEAM_VAR, "")) == "1":
+            rep.warn(f".claude/settings.json schaltet Agent Teams ein, agenten.agent_team ist aber aus – "
+                     f"«{AGENT_TEAM_VAR}» bei Bedarf von Hand entfernen")
+        return
+    if str(env.get(AGENT_TEAM_VAR, "")) == "1":
+        return
+    data["env"] = {**env, AGENT_TEAM_VAR: "1"}
+    rep.do(f".claude/settings.json: Agent Teams eingeschaltet ({AGENT_TEAM_VAR}=1)"
+           if path.exists() else f"Datei .claude/settings.json angelegt (Agent Teams, {AGENT_TEAM_VAR}=1)")
+    if not rep.dry:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 ENV_TEXT = {
@@ -497,6 +621,7 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
     """Dateien aus den Vorlagen erzeugen. «gone» = Pfade, die gerade als Ballast entfernt werden (gelten als fehlend)."""
     gone = gone or set()
     exists = lambda rel: (root / rel).exists() and rel not in gone
+    apply_team(cfg, root, ctx, rep)                  # vor dem Vergleich: CLAUDE.md mit Abschnitt entspricht der Vorlage
     extras = features(cfg)
     items = [(src, dst, cond, None) for src, dst, cond in FILES]
     if cfg.get("dependabot", {}).get("oekosysteme", ["github-actions"]):

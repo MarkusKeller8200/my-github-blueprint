@@ -228,9 +228,15 @@ actions_verlauf_tage = 0
 uebergabe = true
 projekt_kopie = false             # Kopien als claude/uebergabe.md und claude/projektstand.md im Claude-Projekt führen
 konzepte = true                   # docs/KONZEPT-VORLAGE.md (Verbindlichkeitsstufen BESCHLOSSEN/EMPFOHLEN/OFFEN/ZU PRÜFEN)
-# Entwicklungsteam als Claude-Code-Subagents in .claude/agents/: product-owner, architect, developer, tester,
-# reviewer, doc-writer (aus den Projektwerten erzeugt; bestehende Dateien bleiben unverändert)
+# Entwicklungsteam als Claude-Code-Subagents in .claude/agents/: product-owner, architect, database-designer,
+# ui-designer, developer, tester, reviewer, privacy-reviewer (Datenschutz nach IDG Kanton Zürich), doc-writer
+# (aus den Projektwerten erzeugt; bestehende Dateien bleiben unverändert)
 team = false
+ohne_rollen = []                  # Rollen weglassen, z. B. ["ui-designer"] für reine API-Repositorys; nur_doku: ohne Datenbank/Oberfläche
+# Agent Team (experimentell, nur mit team = true): .claude/settings.json schaltet CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS
+# ein; die Rollen oben arbeiten dann als Teammates parallel und schreiben sich gegenseitig. Kostet deutlich mehr Tokens;
+# benannte Subagents starten dann als Teammates. CLAUDE.md erhält den Abschnitt «Entwicklungsteam» mit den Regeln.
+agent_team = false
 regeln = []                       # eigene Leitplanken für AGENTS.md, z. B. ["Keine neue Pflicht-Abhängigkeit im Kern"]
 
 [betrieb]

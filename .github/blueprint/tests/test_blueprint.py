@@ -511,7 +511,7 @@ class Ziel(unittest.TestCase):
         self.assert_schlank()
         agents = self.root / ".claude" / "agents"
         self.assertEqual({p.stem for p in agents.glob("*.md")},
-                         {"product-owner", "architect", "developer", "tester", "reviewer", "doc-writer"})
+                         {"product-owner", "architect", "database-designer", "ui-designer", "developer", "tester", "reviewer", "privacy-reviewer", "doc-writer"})
         for f in agents.glob("*.md"):
             head = f.read_text(encoding="utf-8").split("---")[1]
             self.assertIn(f"name: {f.stem}\n", head)
@@ -521,6 +521,55 @@ class Ziel(unittest.TestCase):
         own.write_text("eigene Fassung\n", encoding="utf-8")
         self.apply()
         self.assertEqual(own.read_text(encoding="utf-8"), "eigene Fassung\n", "bestehende Datei bleibt unverändert")
+        claude = (self.root / "CLAUDE.md").read_text(encoding="utf-8")
+        self.assertIn("## Entwicklungsteam", claude)
+        self.assertNotIn("Agent Team (experimentell)", claude)
+        self.assertIn("`ui-designer`", claude)
+        # Rollen weglassen: keine neue Datei, Abschnitt nennt die Rolle nicht mehr
+        path = self.root / ".github" / "blueprint.toml"
+        path.write_text(start.set_value(path.read_text(encoding="utf-8"), "agenten", "ohne_rollen", ["ui-designer"]), encoding="utf-8")
+        (agents / "ui-designer.md").unlink()
+        self.apply()
+        self.assertFalse((agents / "ui-designer.md").exists())
+        self.assertNotIn("ui-designer", (self.root / "CLAUDE.md").read_text(encoding="utf-8"))
+        self.assertFalse((self.root / ".claude" / "settings.json").exists(), "ohne agent_team kein settings.json")
+
+    def test_agent_team(self):
+        self.start("web")
+        self.apply()
+        path = self.root / ".github" / "blueprint.toml"
+        claude = self.root / "CLAUDE.md"
+        alt = claude.read_text(encoding="utf-8")
+        self.assertNotIn("blueprint:team", alt)
+        settings = self.root / ".claude" / "settings.json"
+        settings.parent.mkdir(parents=True)
+        settings.write_text('{"permissions": {"allow": ["Bash(npm *)"]}}', encoding="utf-8")
+        text = start.set_value(path.read_text(encoding="utf-8"), "agenten", "team", True)
+        path.write_text(start.set_value(text, "agenten", "agent_team", True), encoding="utf-8")
+        r = self.apply()
+        self.assert_schlank()
+        data = json.loads(settings.read_text(encoding="utf-8"))
+        self.assertEqual(data["env"]["CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS"], "1")
+        self.assertEqual(data["permissions"]["allow"], ["Bash(npm *)"], "bestehende Einstellungen bleiben")
+        neu = claude.read_text(encoding="utf-8")
+        self.assertTrue(neu.startswith(alt.rstrip()), "Abschnitt wird angehängt, Rest bleibt")
+        self.assertIn("### Agent Team (experimentell)", neu)
+        self.assertNotIn("{{", neu)
+        self.assertNotIn("CLAUDE.md gibt es schon", r.stdout)
+        r = self.apply()
+        self.assertEqual(claude.read_text(encoding="utf-8"), neu, "zweiter Lauf ändert nichts")
+        self.assertNotIn("Entwicklungsteam", r.stdout)
+        self.assertNotIn("CLAUDE.md gibt es schon", r.stdout, "CLAUDE.md mit Abschnitt entspricht der Vorlage")
+        # frisches Repository: CLAUDE.md kommt mit Abschnitt aus der Vorlage
+        claude.unlink()
+        self.apply()
+        self.assertEqual(claude.read_text(encoding="utf-8"), neu)
+        # ausschalten: Abschnitt weg, settings.json bleibt mit Hinweis
+        path.write_text(start.set_value(path.read_text(encoding="utf-8"), "agenten", "team", False), encoding="utf-8")
+        r = self.apply()
+        self.assertEqual(claude.read_text(encoding="utf-8"), alt)
+        self.assertIn("agenten.agent_team ist aber aus", r.stdout)
+        self.assertTrue(settings.exists())
 
     def test_funktion_ausschalten_meldet_ballast(self):
         self.start("web")
