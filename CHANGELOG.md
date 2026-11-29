@@ -18,7 +18,7 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 - Datenschutz-Vorlagen je nach Schutzbedarf (#22); SBOM und Herkunftsnachweis für Releases (#23)
 - Entwicklungsteam als Claude-Subagents, Schalter `agenten.team` (#28)
 - Issue- und Meilensteinkonzept im Blueprint selbst: Formulare, Sammlungen, Release-Meilensteine, Admin-Issue
-- Workflows «Einstellungen anwenden» und «Branch aufräumen»
+- Workflows «Einstellungen anwenden» (#36) und «Branch aufräumen»; Anleitung dazu und Liste «Von Hand» mit Empfehlung (#41)
 - Marke bzw. CI-Farben im Vorschaubild (#30)
 
 ### Geändert
@@ -33,3 +33,4 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 - Desktop: `release_nach` nannte den Workflow «installer», den es nicht gab (#6)
 - milestone-admin funktionierte nicht in Repositorys von Organisationen (#10)
 - release.yml schlug im Blueprint fehl, solange keine Versionsdatei existierte (#18)
+- apply.py unter Windows: Ausgabe von gh und git als UTF-8 lesen (#37)
