@@ -1,0 +1,35 @@
+# Changelog – my-github-blueprint
+
+Änderungen am Blueprint selbst. Format angelehnt an [Keep a Changelog](https://keepachangelog.com/de/), Versionen
+nach [Semantic Versioning](https://semver.org/lang/de/). Die Version steht in `.github/blueprint/VERSION`; Projekte
+vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
+
+## [Unveröffentlicht]
+
+## [0.1.0] – 2026-11-29
+
+### Neu
+- Start-Checkliste vor dem Einrichten und vor dem Grundgerüst, mit Antworten zum Anklicken; Zielgruppe, öffentliche
+  Organe, Schutzbedarf, Topics, Website und Umgebungen (DEV/TEST/PROD)
+- Ziel-Repository ohne Ballast: nur die Dateien der eingeschalteten Funktionen (Manifest), `--aufraeumen` (#4)
+- Blueprint-Version im Projekt und `apply.py --aktualisieren` (#15); Migration älterer Konfigurationen, Konflikte (#24)
+- Pflichtregeln für alle Projekte und Konformitätsprüfung: `apply.py --pruefen`, `konformitaet.py --alle`, Workflow
+  «Konformität prüfen» mit Issue (#25)
+- Datenschutz-Vorlagen je nach Schutzbedarf (#22); SBOM und Herkunftsnachweis für Releases (#23)
+- Entwicklungsteam als Claude-Subagents, Schalter `agenten.team` (#28)
+- Issue- und Meilensteinkonzept im Blueprint selbst: Formulare, Sammlungen, Release-Meilensteine, Admin-Issue
+- Workflows «Einstellungen anwenden» und «Branch aufräumen»
+- Marke bzw. CI-Farben im Vorschaubild (#30)
+
+### Geändert
+- Release-Gate: kein Release ohne vorausgehende Prüfung, Pflichtprüfungen auf vorhandene Workflows abgestimmt (#20, #21)
+- Actions auf Commit-SHA gepinnt (#9), Dependabot für den Blueprint (#8), Selbsttests (#7)
+- Desktop-Vorgaben in der Start-Checkliste vervollständigt (#12), keine Platzhalter-Secrets (#11)
+- Meldungen von milestone_admin.py auf Deutsch (#14), Kommentare in blueprint.toml bleiben ausgerichtet (#13)
+- README als kurzer Einstieg (#16); Befunde aus dem ersten Praxistest umgesetzt (#27)
+
+### Behoben
+- Beispielwerte für das Deployment wurden in jedes Projekt übernommen (#5)
+- Desktop: `release_nach` nannte den Workflow «installer», den es nicht gab (#6)
+- milestone-admin funktionierte nicht in Repositorys von Organisationen (#10)
+- release.yml schlug im Blueprint fehl, solange keine Versionsdatei existierte (#18)
