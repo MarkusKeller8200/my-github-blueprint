@@ -22,6 +22,11 @@ art = "blueprint"
 nur_gleich = true
 
 [[eintrag]]
+muster = "CHANGELOG.md"
+art = "blueprint"
+nur_gleich = true       # Änderungen am Blueprint selbst; Projekte erhalten ihr eigenes CHANGELOG aus templates/
+
+[[eintrag]]
 muster = "CHECKLISTE.md"
 art = "blueprint"
 nur_gleich = true

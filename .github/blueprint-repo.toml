@@ -76,13 +76,13 @@ sammlungen = true
 erster_release = ""
 
 [versionierung]
-# Datei mit der Versionsnummer: VERSION, version.py, package.json, composer.json, pyproject.toml
-datei = "VERSION"
+# Version des Blueprints selbst (Projekte vermerken sie in ihrer .github/blueprint/VERSION)
+datei = ".github/blueprint/VERSION"
 startversion = "0.1.0"
 # Titel des GitHub-Releases
 release_titel = "{kurz} {version}"
 # Workflows (Namen), die für den Release-Commit grün sein müssen, z. B. ["deploy"]; leer = sofort
-release_nach = []
+release_nach = ["blueprint-selbsttest"]
 # Manifeste mit eigener «version», die bei Änderung erhöht werden muss (Glob), leer = keine Prüfung
 plugin_manifeste = []
 # Rückwirkende Tags: Datei mit Zeilen «Version Commit», leer = keine

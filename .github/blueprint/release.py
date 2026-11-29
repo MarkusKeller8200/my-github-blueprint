@@ -37,7 +37,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(Path(__file__).resolve().parent))   # release_checks, cleanup
-CONFIG = ROOT / ".github" / "blueprint.toml"
+# Im Blueprint selbst gilt dessen eigene Konfiguration (Version in .github/blueprint/VERSION), in Projekten blueprint.toml
+CONFIG = ROOT / ".github" / ("blueprint-repo.toml" if (ROOT / ".github" / "blueprint-repo.toml").exists() else "blueprint.toml")
 SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-[0-9A-Za-z.-]+)?$")
 UNRELEASED = "## [Unveröffentlicht]"
 SEC_START, SEC_END = "<!-- blueprint:versionen -->", "<!-- /blueprint:versionen -->"
