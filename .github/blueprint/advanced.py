@@ -46,7 +46,8 @@ def actions(cfg: dict, repo: str, rep, public: bool) -> None:
         if perm["allowed_actions"] == "selected":
             sel = {"github_owned_allowed": True, "verified_allowed": bool(a.get("verifizierte_erlauben", True)),
                    "patterns_allowed": list(a.get("zusaetzlich_erlaubt", []))}
-            cur_sel = _gh(f"repos/{repo}/actions/permissions/selected-actions")
+            # Im Probelauf ist «selected» noch nicht gesetzt: dann lässt sich die Richtlinie nicht lesen (409) – nur planen
+            cur_sel = None if (rep.dry and cur.get("allowed_actions") != "selected") else _gh(f"repos/{repo}/actions/permissions/selected-actions")
             if cur_sel != sel:
                 rep.do(f"Actions-Richtlinie: GitHub-eigene{' + verifizierte' if sel['verified_allowed'] else ''} Actions"
                        + (f" + {', '.join(sel['patterns_allowed'])}" if sel["patterns_allowed"] else ""))

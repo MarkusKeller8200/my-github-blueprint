@@ -258,6 +258,27 @@ class Einzelteile(unittest.TestCase):
         self.assertFalse(any("Include in the home page" in x for x in done), "erledigt → nicht mehr in der Liste")
         self.assertTrue((SOURCE / "ANLEITUNG-EINSTELLUNGEN.md").exists())
 
+    def test_von_hand_fuer_browser(self):
+        import von_hand, konformitaet as k
+        ids = [p["id"] for p in von_hand.PUNKTE]
+        self.assertEqual(len(ids), len(set(ids)), "Kennungen eindeutig")
+        for p in von_hand.PUNKTE:
+            if p["browser"]:
+                self.assertTrue(p["schalter"], f"{p['id']}: Schalter-Text nötig, damit ein Agent ihn im Browser findet")
+        offen = von_hand.liste({}, "o/r", True)
+        self.assertIn("release_immutability", [p["id"] for p in offen])
+        self.assertEqual(next(p for p in offen if p["id"] == "push_limit")["wert"], "an, 5")
+        self.assertEqual(next(p for p in von_hand.liste({}, "o/r", False) if p["id"] == "push_limit")["wert"], "aus")
+        self.assertNotIn("code_review_limits", [p["id"] for p in von_hand.liste({}, "o/r", False)])
+        cfg = {"konformitaet": {"von_hand_erledigt": ["release_immutability", "startseite"]}}
+        rest = [p["id"] for p in von_hand.liste(cfg, "o/r", True)]
+        self.assertNotIn("release_immutability", rest)
+        self.assertNotIn("startseite", rest)
+        st = {r["regel"]: r["status"] for r in k.check_von_hand(cfg, "o/r", True)}
+        self.assertEqual(st["Releases: «Enable release immutability»"], k.BESTANDEN)
+        self.assertEqual(st["Issues: «Auto-close issues with merged linked pull requests»"], k.OFFEN)
+        self.assertEqual(k.check_startseite(cfg, "o/r")["status"], k.BESTANDEN)
+
     def test_subprocess_immer_utf8(self):
         for py in BP.glob("*.py"):
             for line in py.read_text(encoding="utf-8").splitlines():

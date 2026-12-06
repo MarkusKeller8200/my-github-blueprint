@@ -41,6 +41,10 @@ Aus dem GitHub-Blueprint, Details in `docs/GITHUB-ABLAUF.md`.
 - **Repository-Einstellungen** (Merge-Optionen, Topics, Rulesets, Actions, Dependabot …) nur über
   `.github/blueprint.toml` ändern, per PR; nach dem Merge setzt sie der Workflow «Einstellungen anwenden»
   (Secret `BLUEPRINT_ADMIN_TOKEN` trägt {{verantwortlich}} ein). Nicht direkt über die API ändern.
+- **Einstellungen von Hand** (ohne API): `python3 .github/blueprint/von_hand.py` listet sie mit Seite, Schalter und
+  Sollwert. Ein Agent darf sie im eingebauten Browser setzen – **nur nach ausdrücklicher Zustimmung** von
+  {{verantwortlich}} im Chat; Bestätigungen (Passkey, Passwort) macht {{verantwortlich}} selbst. Danach die Kennung in
+  `[konformitaet] von_hand_erledigt` eintragen (per PR).
 - **Projektstart:** Vor dem Grundgerüst gilt der Steckbrief `docs/PROJEKTSTART.md` (aus der Start-Checkliste des
   Blueprints, `start.py --ziel .`). Das Grundgerüst entsteht erst, wenn {{verantwortlich}} ihn bestätigt hat; offene
   Punkte dort (OFFEN, ZU PRÜFEN) vorher klären.

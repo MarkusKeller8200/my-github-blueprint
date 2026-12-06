@@ -6,7 +6,15 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Einstellungen von Hand für den eingebauten Browser:** `von_hand.py` führt jeden Schalter ohne API mit Kennung,
+  Seite, Schalter-Text und Sollwert (`--json` für Agenten). Ein KI-Agent setzt sie im eingebauten Browser nur mit
+  Zustimmung der verantwortlichen Person und trägt die Kennung in `[konformitaet] von_hand_erledigt` ein; die
+  Konformität zeigt die Gruppe «Von Hand» (ANLEITUNG-EINSTELLUNGEN Teil D, Regel in AGENTS.md)
+
 ### Behoben
+- «Einstellungen anwenden» im Probelauf: Die Actions-Richtlinie meldete einen Fehler (409), solange «ausgewählte
+  Actions» noch nicht gesetzt war; jetzt wird sie nur geplant
 - Konformität prüft jetzt den **Branch- und Tag-Schutz** (Gruppe «Schutz»: Ruleset für den Standard-Branch, Versions-Tags
   `v*`, Pflicht-Prüfungen). Bisher blieb ein fehlendes Secret `BLUEPRINT_ADMIN_TOKEN` unbemerkt: «Einstellungen
   anwenden» endete grün mit einem Hinweis, GitHub zeigte weiter «Your main branch isn't protected»
