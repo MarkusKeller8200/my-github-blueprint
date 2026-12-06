@@ -6,6 +6,12 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.7.1] – 2026-12-06
+
+### Geändert
+- Herkunft und Beispiele anonymisiert: Webseite und README nennen statt des Schulprojekts eine «Schul-Webanwendung»,
+  der Beispielname in Start-Checkliste, `start.py` und `blueprint.toml` heisst «Schul-Intranet» (#99)
+
 ## [0.7.0] – 2026-12-06
 
 ### Neu

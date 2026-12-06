@@ -283,7 +283,7 @@ class Einzelteile(unittest.TestCase):
 
     def test_kurzname_und_frameworks(self):
         self.assertEqual(start._kurznamen("EduKSX-Architektur")[:2], ["Architektur", "EduKSX"], "mehr als eine Auswahl (#27)")
-        self.assertIn("SI", start._kurznamen("SekBülach Intranet"))
+        self.assertIn("SI", start._kurznamen("Schul-Intranet"))
         fw = start._frameworks({"art": "web", "technik": ["JavaScript / TypeScript", "PHP"]})
         self.assertIn("Laravel", fw, "Frameworks passend zu allen Sprachen (#27)")
         self.assertEqual(fw[-1], "offen")

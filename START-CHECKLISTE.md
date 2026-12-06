@@ -17,7 +17,7 @@ Die ausführliche [CHECKLISTE.md](CHECKLISTE.md) bleibt für Feineinstellungen.
 ## A · Projekt
 
 1. **Wie heisst das Projekt (voller Name)?** * – Freitext
-   <br>z. B. «SekBülach Intranet» oder «MarKusSXCH TagStudio»
+   <br>z. B. «Schul-Intranet» oder «MarKusSXCH TagStudio»
 2. **Was soll das Projekt leisten, und für wen? (ein bis zwei Sätze)** * – Freitext
    <br>wird zur Beschreibung bei «About» und zum Ziel im Steckbrief
 3. **Was gehört ausdrücklich nicht dazu (Nichtziele)?** – Freitext
