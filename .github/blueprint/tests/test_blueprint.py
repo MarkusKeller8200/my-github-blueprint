@@ -354,6 +354,20 @@ class Einzelteile(unittest.TestCase):
         self.assertTrue(all(r["status"] == k.BESTANDEN for r in voll))
         self.assertIn("ko_fi", voll[0]["hinweis"])
 
+    def test_konformitaet_pages(self):
+        import konformitaet as k
+
+        class Fake:
+            def get(self, sub=""):
+                return {"html_url": "https://o.github.io/r/"} if sub == "pages" else None
+
+        cfg = {"pages": {"aktiv": True}}
+        self.assertEqual(k.check_pages(cfg, None, None)[0]["status"], k.OFFEN)
+        self.assertEqual(k.check_pages(cfg, {"has_pages": False}, Fake())[0]["status"], k.NICHT)
+        self.assertEqual(k.check_pages(cfg, {"has_pages": True}, Fake(), lambda u: True)[0]["status"], k.BESTANDEN)
+        self.assertEqual(k.check_pages(cfg, {"has_pages": True}, Fake(), lambda u: False)[0]["status"], k.NICHT)
+        self.assertEqual(k.check_pages(cfg, {"has_pages": True}, Fake(), lambda u: None)[0]["status"], k.OFFEN)
+
     def test_konformitaet_lizenz(self):
         """#56: öffentlich Pflicht, privat nur empfohlen; massgebend ist die von GitHub erkannte Lizenz."""
         import konformitaet as k
@@ -501,6 +515,23 @@ class Ziel(unittest.TestCase):
             self.assertNotIn("storage.ko-fi.com", text, n)
             self.assertNotIn("ko-fi.com/widgets", text, n)
 
+    def test_pages_projektseite(self):
+        """#57: Pages in jedem Projekt (auch privat), Ordner «site» mit Startseite; eine eigene Seite bleibt."""
+        self.start("desktop")
+        cfg = config(self.root)
+        self.assertTrue(cfg["pages"]["aktiv"])
+        self.assertEqual(cfg["pages"]["ordner"], "site")
+        self.apply()
+        seite = (self.root / "site" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("<h1>Test Desktop</h1>", seite)
+        self.assertIn("https://github.com/test/projekt/releases/latest", seite)
+        self.assertIn('src="unterstuetzen-ko-fi.svg"', seite)
+        self.assertTrue((self.root / "site" / "unterstuetzen-ko-fi.svg").exists())
+        self.assertIn("path: 'site'", (self.root / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8"))
+        (self.root / "site" / "index.html").write_text("eigene Seite", encoding="utf-8")
+        self.apply()
+        self.assertEqual((self.root / "site" / "index.html").read_text(encoding="utf-8"), "eigene Seite")
+
     def test_sponsor_pflicht_in_start_checkliste(self):
         answers = Path(self.tmp.name) / "antworten.toml"
         answers.write_text(toml_dump({**ANTWORTEN["web"], "sponsor_github": "keines", "sponsor_ko_fi": "keines"}), encoding="utf-8")
@@ -640,7 +671,7 @@ class Ziel(unittest.TestCase):
         self.apply()
         self.assert_schlank()
         self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "milestone-admin.yml", "pruefungen.yml",
-                                            "fremdkomponenten.yml", "konformitaet.yml", "einstellungen.yml"})
+                                            "fremdkomponenten.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml"})
         cfg = config(self.root)
         self.assertEqual(len(cfg.get("umgebungen", [])), 2, "Web mit Server: Umgebungen test/produktion aktiv (#5)")
         self.assertTrue(cfg.get("variablen"), "Variablen für das Deployment vorbereitet")
@@ -652,7 +683,7 @@ class Ziel(unittest.TestCase):
         self.apply()
         self.assert_schlank()
         self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "milestone-admin.yml", "pruefungen.yml",
-                                            "fremdkomponenten.yml", "installer.yml", "konformitaet.yml", "einstellungen.yml"})
+                                            "fremdkomponenten.yml", "installer.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml"})
         cfg = config(self.root)
         self.assertEqual(cfg.get("umgebungen", []), [], "Desktop ohne Server: keine Umgebungen (#5)")
         self.assertEqual(cfg.get("variablen", []), [])
@@ -676,7 +707,7 @@ class Ziel(unittest.TestCase):
         (self.root / ".github" / "blueprint.toml").write_text(start.set_value(text, "ci", "aktiv", False), encoding="utf-8")
         r = self.apply()
         self.assert_schlank()
-        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "milestone-admin.yml", "konformitaet.yml", "einstellungen.yml"})
+        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "milestone-admin.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml"})
         self.assertIn("release_nach nennt «pruefungen», diesen Workflow gibt es im Ziel nicht", r.stdout, "#21")
 
     def test_entwicklungsteam(self):

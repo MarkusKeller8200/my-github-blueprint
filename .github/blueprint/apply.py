@@ -23,6 +23,7 @@ Für das Blueprint-Repository selbst (nur GitHub-Einstellungen):
 from __future__ import annotations
 
 import argparse
+import html
 import difflib
 import json
 import os
@@ -401,7 +402,9 @@ def context(cfg: dict, repo: str, root: Path | None = None) -> dict[str, str]:
         "unterstuetzen_knoepfe": knoepfe(cfg) or "Der Knopf **«Sponsor»** oben im Repository führt zu allen Möglichkeiten.",
         "readme_unterstuetzen": ("\n\n## Unterstützen\n\n" + knoepfe(cfg, "docs/") + "\n\nWeitere Wege, auch ohne Geld: "
                                  "[docs/UNTERSTUETZEN.md](docs/UNTERSTUETZEN.md)") if settings.funding(cfg) else "",
-        "seite_knoepfe": knoepfe(cfg, html=True),
+        "seite_knoepfe": knoepfe(cfg, html=True) or f'<a href="https://github.com/{repo}">Stern auf GitHub geben</a>',
+        "name_html": html.escape(p.get("name", "Projekt")),
+        "beschreibung_html": html.escape(cfg.get("repository", {}).get("beschreibung", "").strip() or "(Beschreibung folgt)"),
         "jahr": str(__import__("datetime").date.today().year),
         "ds_daten": cfg.get("datenschutz", {}).get("daten", "") or "–",
         "ds_schutzbedarf": cfg.get("datenschutz", {}).get("schutzbedarf", "") or "–",
@@ -693,6 +696,19 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
         if not rep.dry:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, encoding="utf-8")
+
+    # Projektseite für GitHub Pages (#57): Startseite und Knöpfe nur anlegen, wenn es dort noch keine Seite gibt
+    if "pages" in features(cfg):
+        ordner = str(cfg.get("pages", {}).get("ordner", "site")).strip("/") or "site"
+        seite = [(f"{ordner}/index.html", render((TEMPLATES / "site/index.html").read_text(encoding="utf-8"), ctx))] \
+            if not exists(f"{ordner}/index.html") else []
+        seite += [(f"{ordner}/{svg}", (TEMPLATES / "docs" / svg).read_text(encoding="utf-8")) for key, svg, *_ in KNOEPFE
+                  if f"sponsor:{key}" in features(cfg) and not exists(f"{ordner}/{svg}")]
+        for dst, content in seite:
+            rep.do(f"Datei {dst} angelegt (Projektseite für GitHub Pages)")
+            if not rep.dry:
+                (root / dst).parent.mkdir(parents=True, exist_ok=True)
+                (root / dst).write_text(content, encoding="utf-8")
 
     # Unterstützung (#59): in jedem Repository, auch privat (der Sponsor-Knopf erscheint erst öffentlich)
     fund = settings.funding(cfg)

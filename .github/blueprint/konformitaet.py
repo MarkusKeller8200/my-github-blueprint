@@ -14,11 +14,13 @@ nicht prüfbar (z. B. ohne gh-Anmeldung oder ohne API). Exit 1, wenn eine Regel 
 Pflichtregeln (Gruppen):
 - About: Beschreibung, Website, mindestens drei Topics, «Include in the home page» (von Hand, bestätigt in
   [konformitaet] startseite_geprueft)
-- Dokumente: README, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, LICENSE (öffentlich), CHANGELOG mit «Unveröffentlicht»
+- Dokumente: README, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, LICENSE (öffentlich; privat empfohlen), CHANGELOG mit
+  «Unveröffentlicht», Sponsor-Seite (FUNDING.yml, docs/UNTERSTUETZEN.md)
 - Issues und Meilensteine: Formulare Fehler/Verbesserung/Funktion, Status-Labels, Sammlungen bzw. Release-Meilenstein
 - Versionierung: Versionsdatei mit SemVer, Release-Gate, Workflow release.yml
 - Umgebungen: DEV/TEST/PROD wie in [betrieb] umgebungen festgelegt (Web); Kanäle über Vorabversionen (Desktop)
 - Von Hand: empfohlene Schalter ohne API (von_hand.py), bestätigt in [konformitaet] von_hand_erledigt
+- Pages: GitHub-Pages-Seite eingeschaltet und erreichbar (Pflicht, auch privat)
 - Schutz: Standard-Branch und Versions-Tags per Ruleset geschützt, Pflicht-Prüfungen vor dem Merge (wie
   [repository] branch_schutz und pflicht_pruefungen); fehlt das, wirkt «Einstellungen anwenden» nicht (Secret)
 - KI-Übergabe: AGENTS.md mit Abschnitt «GitHub-Ablauf», docs/UEBERGABE.md, docs/PROJEKTSTAND.md
@@ -35,7 +37,9 @@ import re
 import subprocess
 import sys
 import tomllib
+import urllib.error
 import urllib.parse
+import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -393,6 +397,38 @@ def check_schutz(cfg: dict, gh_: GitHub | None) -> list[dict]:
     return out
 
 
+def erreichbar(url: str) -> bool | None:
+    """True/False = Seite antwortet (nicht) mit 2xx/3xx; None = Netz nicht verfügbar (nicht prüfbar)."""
+    req = urllib.request.Request(url, method="GET", headers={"User-Agent": "github-blueprint-konformitaet"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return r.status < 400
+    except urllib.error.HTTPError:
+        return False
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return None
+
+
+def check_pages(cfg: dict, info: dict | None, gh_: GitHub | None, fetch=erreichbar) -> list[dict]:
+    """GitHub-Pages-Seite (#57): Pflicht in jedem Repository, auch privat (die Seite selbst ist dann öffentlich)."""
+    g = "Pages"
+    if info is None:
+        return [_result(g, "GitHub-Pages-Seite", OFFEN, "GitHub nicht erreichbar")]
+    if not info.get("has_pages"):
+        hint = "[pages] aktiv = true setzen und apply.py ausführen" if not cfg.get("pages", {}).get("aktiv") else \
+            "Pages ist nicht eingeschaltet – apply.py als Eigentümer:in bzw. «Einstellungen anwenden» (Secret)"
+        return [_result(g, "GitHub-Pages-Seite", NICHT, hint)]
+    data = gh_.get("pages") if gh_ else None
+    url = (data or {}).get("html_url") or ""
+    if not url:
+        return [_result(g, "GitHub-Pages-Seite", OFFEN, "Adresse nicht lesbar")]
+    ok = fetch(url)
+    status = OFFEN if ok is None else (BESTANDEN if ok else NICHT)
+    hint = url if ok else (f"{url} nicht erreichbar – Workflow «pages» starten bzw. Ordner [pages] ordner prüfen"
+                           if ok is False else f"{url} (Netz nicht verfügbar)")
+    return [_result(g, "GitHub-Pages-Seite erreichbar", status, hint)]
+
+
 def check_handover(cfg: dict, files) -> list[dict]:
     g = "KI-Übergabe"
     agents = files.read("AGENTS.md")
@@ -448,7 +484,7 @@ def run_checks(files, repo: str, blueprint_version: str = "", use_github: bool =
     cfg = cfg or {}
     return (check_about(cfg, info, repo) + check_documents(cfg, files, public, info) + check_issues(cfg, files, gh_)
             + check_versioning(cfg, files) + check_environments(cfg, gh_) + check_schutz(cfg, gh_)
-            + check_von_hand(cfg, repo, public) + check_handover(cfg, files) + base)
+            + check_pages(cfg, info, gh_) + check_von_hand(cfg, repo, public) + check_handover(cfg, files) + base)
 
 
 # --- Bericht -------------------------------------------------------------------------------------------------

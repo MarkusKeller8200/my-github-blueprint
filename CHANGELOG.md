@@ -14,6 +14,11 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 - **About ist zwingend (#55):** `apply.py` bricht ab (ausser im Probelauf), solange die Beschreibung fehlt oder weniger
   als drei Topics gesetzt sind; die Website fällt auf «auto» zurück. «Include in the home page» gilt 14 Tage nach
   `[start] datum` ohne Bestätigung als «nicht bestanden», die Konformität legt dann ein Issue an
+- **GitHub-Pages-Seite in jedem Projekt (#57):** `[pages] aktiv = true` und Ordner `site` als Vorgabe, auch privat;
+  fehlt `site/index.html`, legt `apply.py` eine einfache Projektseite an (Name, Zweck, Releases, Doku, Issues, Knöpfe
+  «Unterstützen»), eine eigene Seite bleibt unberührt. «About» zeigt die Pages-Adresse; die Konformität prüft, ob die
+  Seite eingeschaltet und erreichbar ist. Bewusst nicht `docs/`: Übergabe, Projektstand und Datenschutz würden sonst
+  öffentlich
 - **Sponsor-Seite in jedem Projekt (#59):** `.github/FUNDING.yml` und `docs/UNTERSTUETZEN.md` entstehen auch in
   privaten Repositorys; Vorgabe GitHub Sponsors `MarkusKeller8200` und Ko-fi `markussxch`, die Start-Checkliste fragt
   danach (mindestens ein Weg). Die Knöpfe `docs/unterstuetzen-*.svg` stehen in `docs/UNTERSTUETZEN.md` (neu mit

@@ -544,8 +544,7 @@ def settings_from(a: dict) -> list[tuple[str, str, object]]:
     # Pflichtprüfung vor dem Merge: im Team bzw. öffentlich (Admins bleiben über das Ruleset ausgenommen)
     shared = a.get("team") == "team" or a.get("sichtbarkeit") == "öffentlich"
     out.append(("repository", "pflicht_pruefungen", ["pruefungen"] if shared and a.get("pruefbefehl") else []))
-    if DELIVERY[1] in delivery:
-        out.append(("pages", "aktiv", True))
+    out += [("pages", "aktiv", True), ("pages", "ordner", "site")]      # Projektseite in jedem Repository (#57)
     # Vorlagen und Pflege
     extras = []
     if len(langs) > 1:
