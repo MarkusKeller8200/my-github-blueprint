@@ -208,6 +208,40 @@ class Einzelteile(unittest.TestCase):
         lang = [dict(rows[1], offen=[f"Regel {i}" for i in range(60)])]
         self.assertIn(", …", k.uebersicht_markdown(lang, "0.3.0"))
 
+    def test_uebersicht_issue_nur_bei_befunden(self):
+        """#105: offen nur mit Befunden; sonst aktualisiert und geschlossen."""
+        import konformitaet as k
+        z = lambda n: {k.BESTANDEN: 20, k.NICHT: n, k.NA: 0, k.OFFEN: 0}
+        gut = [{"repo": "o/a", "privat": False, "stand": "1.0.0", "zahlen": z(0), "offen": []}]
+        privat_offen = gut + [{"repo": "o/p", "privat": True, "stand": "1.0.0", "zahlen": z(1), "offen": ["X"]}]
+        self.assertFalse(k.hat_befunde(k.uebersicht_markdown(gut, "1.0.0", "anzahl", "jetzt")))
+        self.assertTrue(k.hat_befunde(k.uebersicht_markdown(privat_offen, "1.0.0", "anzahl", "jetzt")),
+                        "private Befunde zählen, auch wenn nur als Anzahl gezeigt")
+        self.assertTrue(k.hat_befunde("ohne Daten"))
+        aufrufe = []
+
+        def gh(pfad, *args):
+            aufrufe.append((pfad, args))
+            if "issues?state=all" in pfad:
+                return [{"number": 82, "state": "open", "body": k.UEBERSICHT_MARK + " alt"}]
+            return {}
+        alt, k.gh = k.gh, gh
+        try:
+            k.publish_uebersicht("o/bp", k.uebersicht_markdown(gut, "1.0.0", "anzahl", "jetzt"), "uebersicht")
+            patch = [a for p, a in aufrufe if p.endswith("/issues/82")][0]
+            self.assertIn("state=closed", patch)
+            aufrufe.clear()
+            k.gh = lambda pfad, *args: (aufrufe.append((pfad, args)) or
+                                        ([{"number": 82, "state": "closed", "body": "x " + k.UEBERSICHT_MARK}]
+                                         if "issues?state=all" in pfad else {}))
+            k.publish_uebersicht("o/bp", k.uebersicht_markdown(privat_offen, "1.0.0", "anzahl", "jetzt"), "uebersicht")
+            patch = [a for p, a in aufrufe if p.endswith("/issues/82")][0]
+            self.assertIn("state=open", patch, "mit Befunden wieder geöffnet")
+        finally:
+            k.gh = alt
+        wf = (SOURCE / ".github" / "workflows" / "blueprint-site.yml").read_text(encoding="utf-8")
+        self.assertIn("state=all", wf, "Webseite liest auch das geschlossene Issue")
+
     def test_projekte_uebersicht_auf_der_webseite(self):
         import konformitaet as k
         import site_bauen

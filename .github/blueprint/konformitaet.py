@@ -728,24 +728,48 @@ def uebersicht_markdown(rows: list[dict], bp_version: str, private: str = "zeige
     return "\n".join(teile) + "\n"
 
 
+def hat_befunde(body: str) -> bool:
+    """Besteht mindestens ein Projekt (auch privat gezählt) Pflichtregeln nicht? Aus den Daten im Text (#105)."""
+    m = re.search(re.escape(DATEN_MARK) + r"(.*?) -->", body, re.S)
+    if not m:
+        return True                                    # ohne Daten lieber offen lassen
+    try:
+        d = json.loads(m.group(1))
+    except json.JSONDecodeError:
+        return True
+    return any(int(p.get("nicht", 0)) for p in d.get("projekte", [])) or int((d.get("privat") or {}).get("offen", 0)) > 0
+
+
 def publish_uebersicht(repo: str, body: str, label: str) -> None:
-    """Ein Issue «Projekte: Übersicht» im Blueprint anlegen bzw. aktualisieren (bleibt offen)."""
+    """Issue «Projekte: Übersicht» im Blueprint: offen und aktualisiert, solange ein Projekt Pflichtregeln nicht
+    besteht; ohne Befunde aktualisiert und geschlossen (#105). Die Webseite liest die Daten auch aus dem geschlossenen."""
+    befunde = hat_befunde(body)
     try:
         gh(f"repos/{repo}/labels", "-X", "POST", "-f", f"name={label}", "-f", "color=0b3d63",
            "-f", "description=Übersicht über alle Projekte (Blueprint-Stand, Konformität)")
     except RuntimeError:
         pass                                           # gibt es schon
     try:
-        issues = gh(f"repos/{repo}/issues?state=open&per_page=100&labels={urllib.parse.quote(label)}") or []
-        cur = next((i for i in issues if UEBERSICHT_MARK in (i.get("body") or "")), None)
+        issues = gh(f"repos/{repo}/issues?state=all&per_page=100&labels={urllib.parse.quote(label)}") or []
+        alle = sorted((i for i in issues if UEBERSICHT_MARK in (i.get("body") or "") and not i.get("pull_request")),
+                      key=lambda i: (i.get("state") != "open", -i["number"]))
+        cur = alle[0] if alle else None
         if cur:
-            if (cur.get("body") or "") != body:
-                gh(f"repos/{repo}/issues/{cur['number']}", "-X", "PATCH", "-f", f"body={body}")
-            print(f"Issue #{cur['number']} aktualisiert.")
-        else:
+            args = ["-f", f"body={body}"]
+            if befunde and cur.get("state") != "open":
+                args += ["-f", "state=open"]
+            elif not befunde and cur.get("state") == "open":
+                args += ["-f", "state=closed", "-f", "state_reason=completed"]
+            if (cur.get("body") or "") != body or len(args) > 2:
+                gh(f"repos/{repo}/issues/{cur['number']}", "-X", "PATCH", *args)
+            zustand = "offen – Befunde" if befunde else "geschlossen – alle Projekte in Ordnung"
+            print(f"Issue #{cur['number']} aktualisiert ({zustand}).")
+        elif befunde:
             new = gh(f"repos/{repo}/issues", "-X", "POST", "-f", f"title={UEBERSICHT_TITEL}", "-f", f"body={body}",
                      "-f", f"labels[]={label}")
             print(f"Issue #{new and new.get('number')} angelegt.")
+        else:
+            print("Alle Projekte in Ordnung – kein Issue nötig.")
     except RuntimeError as e:
         print(f"::warning title=Übersicht::Issue nicht geschrieben ({e})")
 
