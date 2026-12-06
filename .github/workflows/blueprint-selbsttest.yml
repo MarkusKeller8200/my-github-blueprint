@@ -39,6 +39,23 @@ jobs:
       - name: Selbsttests
         run: python3 -m unittest discover -s .github/blueprint/tests -v
 
+  version:
+    # Jede Änderung, die in Projekte kommt, bekommt eine neue Version (VERSION höher, CHANGELOG-Abschnitt);
+    # nach dem Merge legt release.yml Tag und Release an. Dependabot-PRs sind ausgenommen (gehen in die nächste Version).
+    if: ${{ github.repository == 'MarkusKeller8200/my-github-blueprint' && github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]' }}
+    name: Blueprint-Version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Version erhöht?
+        env:
+          BASIS: ${{ github.event.pull_request.base.sha }}
+        run: python3 .github/blueprint/versionspruefung.py "$BASIS"
+
   actionlint:
     if: ${{ github.repository == 'MarkusKeller8200/my-github-blueprint' }}
     runs-on: ubuntu-latest

@@ -13,7 +13,7 @@
 #   (README.md, .gitignore … darf ein Projekt selbst haben)
 #
 # Bedingungen (manifest.py → BEDINGUNGEN): sammlungen, milestone_admin, ci, codeql, fremdkomponenten, aufraeumen,
-# vorabversionen, release_dateien, installer, konformitaet, einstellungen
+# vorabversionen, release_dateien, installer, konformitaet, einstellungen, web (art web bzw. beides)
 
 # --- nur Blueprint -------------------------------------------------------------------------------------------
 [[eintrag]]
@@ -146,6 +146,15 @@ art = "laufzeit"
 [[eintrag]]
 muster = ".github/blueprint/release.py"
 art = "laufzeit"
+
+[[eintrag]]
+muster = ".github/blueprint/versionspruefung.py"
+art = "blueprint"          # nur im Blueprint: jede Änderung bekommt eine Version (Workflow blueprint-selbsttest)
+
+[[eintrag]]
+muster = ".github/blueprint/vorlagen_bereinigen.py"
+art = "laufzeit"
+wenn = ["web"]             # Metadaten fremder Vorlagen entfernen (#65)
 
 [[eintrag]]
 muster = ".github/blueprint/release_checks.py"

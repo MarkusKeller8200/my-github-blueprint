@@ -6,7 +6,22 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.2.0] – 2026-12-06
+
 ### Neu
+- **Jede Änderung bekommt eine Version:** Ändert ein Pull Request etwas, das in Projekte kommt oder sie einrichtet,
+  verlangt der Selbsttest (Job «Blueprint-Version», `versionspruefung.py`) eine höhere `.github/blueprint/VERSION` und
+  einen CHANGELOG-Abschnitt dafür; nach dem Merge entsteht das Release. Projekte vermerken den übernommenen Stand
+  weiterhin in ihrer `.github/blueprint/VERSION` (Version und Commit), die Konformität vergleicht ihn
+- **Lizenzübersicht (#66):** `docs/LIZENZEN.md` aus der Liste der Fremdkomponenten (`third_party.py --lizenzen`), mit
+  Feld «vermarkten» (ja, nein, prüfen); die monatliche Prüfung meldet eine veraltete Übersicht und verlangt bei einem
+  Lizenzwechsel einer vermarktbaren Komponente eine neue Prüfung
+- **Fremde Vorlagen (#65):** Regel für Web-Projekte (nie unter `public/`, Auslieferung über Allowlist hinter der
+  Anmeldung) und `vorlagen_bereinigen.py` entfernt Autor, Firma usw. aus docx/xlsx/pptx (`--pruefen` meldet nur)
+- **Testdaten (#64):** Regel in AGENTS.md: nur erfundene Daten, `.example`-Adressen, keine zufälligen Personennamen in
+  Feldern, die auf Personendaten geprüft werden
+- **Kein paths-ignore bei Pflichtprüfungen (#63):** Regel in AGENTS.md; die Konformität meldet `paths-ignore` in
+  Workflows, sobald Pflichtprüfungen gesetzt sind
 - **Lizenz (#56):** Öffentlich Pflicht, privat empfohlen. Die Konformität prüft die Lizenz, die GitHub in der
   Seitenleiste erkennt (`license.spdx_id`), privat ohne Lizenz nur mit Hinweis; `apply.py --sichtbarkeit` bricht ab,
   wenn ein Repository ohne Lizenz öffentlich gestellt werden soll; die Start-Checkliste führt «keine» als nicht

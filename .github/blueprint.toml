@@ -225,6 +225,7 @@ doku_muster = []                  # leer = ci.doku_muster bzw. *.md, docs/**, LI
 aktiv = false
 datei = "docs/third-party.json"
 label = "abhaengigkeiten"
+lizenzuebersicht = "docs/LIZENZEN.md"   # aus der Liste erzeugt (third_party.py --lizenzen); Feld «vermarkten»: ja/nein/prüfen
 
 [aufraeumen]
 # Workflow «Aufräumen»: abgeschlossene Workflow-Durchläufe löschen, die älter sind als … Tage (neuester je Workflow

@@ -469,6 +469,16 @@ def extra_context(cfg: dict, repo: str, root: Path | None, langs: list[str], tp:
                                        "Zugänge und Konfiguration je Umgebung); " if envs else "")
                       + "Ausrollen auf «produktion» nur über die Umgebung mit Freigabe; keine echten Personendaten in "
                       "Tests, Protokollen oder Bildschirmfotos.")
+        agents.append("- **Fremde Vorlagen (docx, pdf …):** nie unter `public/` bzw. im ausgelieferten Web-Ordner ablegen; "
+                      "vor dem Einchecken Metadaten bereinigen (`python3 .github/blueprint/vorlagen_bereinigen.py datei.docx`) und nur über "
+                      "eine Allowlist hinter der Anmeldung ausliefern (#65).")
+    agents.append("- **Testdaten:** nur erfundene Daten; E-Mails nur an `.example`-Adressen (z. B. `name@schule.example`). "
+                  "In Feldern, die Tests auf Personendaten prüfen (z. B. Schulhaus- oder Ortsname neben Kindernamen), keine "
+                  "zufälligen Personennamen aus Faker o. Ä. – sonst schlagen Tests zufällig fehl; feste, erfundene Werte "
+                  "verwenden (#64).")
+    agents.append("- **Prüfungen nie mit `paths-ignore`:** Workflows mit Pflichtprüfungen laufen bei jedem Pull Request; reine "
+                  "Doku-Änderungen überspringt der Job selbst (bleibt grün), sonst blockiert die fehlende Prüfung den "
+                  "Merge (#63, `docs/GITHUB-ABLAUF.md` §6).")
     agents += [f"- {x}" for x in ag.get("regeln", [])]
     trans_langs = i.get("uebersetzung_sprachen") or [LANG_NAMES.get(x.split("-")[0], x) for x in langs[1:]] or ["Englisch", "Französisch", "Italienisch"]
     sprache = p.get("sprache", "de-CH")
@@ -768,12 +778,20 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
         if not target.exists():
             data = third_party.empty(ctx["name"], ctx["repo"], cfg.get("projekt", {}).get("lizenz", ""))
             deps = third_party.manifest_deps(root)
-            data["items"] += [{"id": d["id"], "group": d["group"], "name": d["name"], "use": "", "license": "", "url": "",
+            data["items"] += [{"id": d["id"], "group": d["group"], "name": d["name"], "use": "", "license": "", "vermarkten": "", "url": "",
                                "check": d["check"]} for d in deps]
             rep.do(f"Datei {target.relative_to(root)} angelegt ({len(deps)} Abhängigkeit(en) aus den Paketdateien)")
             if not rep.dry:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(third_party.dump(data), encoding="utf-8")
+        else:
+            data = json.loads(target.read_text(encoding="utf-8"))
+        uebersicht = root / tp.get("lizenzuebersicht", "docs/LIZENZEN.md")
+        if not uebersicht.exists():                       # Lizenzübersicht (#66), danach mit third_party.py --lizenzen
+            rep.do(f"Datei {uebersicht.relative_to(root)} angelegt (Lizenzübersicht aus {target.relative_to(root)})")
+            if not rep.dry:
+                uebersicht.parent.mkdir(parents=True, exist_ok=True)
+                uebersicht.write_text(third_party.lizenzen_md(data, target.relative_to(root).as_posix()), encoding="utf-8")
     if not has_license(cfg, root):
         if is_public(cfg):
             rep.warn("Öffentliches Repository ohne LICENSE (Pflicht) – projekt.lizenz setzen (z. B. \"MIT\" oder \"GPL-3.0-or-later\").")

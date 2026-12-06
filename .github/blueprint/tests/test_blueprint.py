@@ -403,6 +403,72 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(alt["Mindestens ein Release"], k.NICHT)
         self.assertEqual(k.check_releases(Files(log), None, None)[0]["status"], k.OFFEN)
 
+    def test_konformitaet_paths_ignore(self):
+        import konformitaet as k
+
+        class Files:
+            def __init__(self, wf):
+                self.wf = wf
+            def listdir(self, rel):
+                return sorted(self.wf) if rel == ".github/workflows" else []
+            def read(self, rel):
+                return self.wf.get(rel.rsplit("/", 1)[-1]) if rel.startswith(".github/workflows/") else ("x" if rel.endswith("VERSION") else None)
+
+        cfg = {"start": {"erledigt": True}, "repository": {"pflicht_pruefungen": ["pruefungen"]}}
+        wf = {"ci.yml": "on:\n  pull_request:\n    paths-ignore: ['**/*.md']\n"}
+        res = {r["regel"]: r["status"] for r in k.check_blueprint(cfg, Files(wf), False, "")}
+        self.assertEqual(res["Pflichtprüfungen ohne paths-ignore"], k.NICHT)
+        res = {r["regel"]: r["status"] for r in k.check_blueprint(cfg, Files({"ci.yml": "on: pull_request\n"}), False, "")}
+        self.assertEqual(res["Pflichtprüfungen ohne paths-ignore"], k.BESTANDEN)
+
+    def test_versionspruefung(self):
+        """Jede Änderung, die in Projekte kommt, braucht eine höhere Version und einen CHANGELOG-Abschnitt."""
+        import versionspruefung as vp
+        log = "## [Unveröffentlicht]\n\n## [0.2.1] – 2026-12-07\n"
+        self.assertEqual(vp.pruefen(["README.md", "CHECKLISTE.md", ".github/blueprint/tests/test_blueprint.py"], "0.2.0", "0.2.0", ""), [],
+                         "nur Doku bzw. Selbsttests: keine Version nötig")
+        self.assertEqual(vp.pruefen([".github/blueprint/apply.py"], "0.2.0", "0.2.1", log), [])
+        fehler = vp.pruefen([".github/blueprint/apply.py"], "0.2.0", "0.2.0", log)
+        self.assertTrue(any("höher" in f for f in fehler))
+        self.assertTrue(any("CHANGELOG" in f for f in vp.pruefen([".github/blueprint/templates/README.md"], "0.2.0", "0.3.0", log)))
+        self.assertEqual(vp.pruefen([".github/blueprint/start.py"], "0.9.0", "0.10.0", "## [0.10.0]\n"), [], "numerisch vergleichen")
+
+    def test_blueprint_version_im_changelog(self):
+        version = (BP / "VERSION").read_text(encoding="utf-8").split()[0]
+        self.assertIn(f"## [{version}]", (SOURCE / "CHANGELOG.md").read_text(encoding="utf-8"))
+
+    def test_vorlagen_bereinigen(self):
+        """#65: Autor, Firma usw. aus docx entfernen; --pruefen meldet sie, Kommentare nur als Hinweis."""
+        import zipfile
+        import vorlagen_bereinigen as vb
+        with tempfile.TemporaryDirectory() as tmp:
+            doc = Path(tmp) / "vorlage.docx"
+            with zipfile.ZipFile(doc, "w") as z:
+                z.writestr("docProps/core.xml", '<cp:coreProperties xmlns:cp="c" xmlns:dc="d"><dc:creator>Erika Muster</dc:creator>'
+                                                '<cp:lastModifiedBy>Max</cp:lastModifiedBy></cp:coreProperties>')
+                z.writestr("docProps/app.xml", "<Properties><Company>Schule X</Company></Properties>")
+                z.writestr("word/document.xml", "<w:document/>")
+            self.assertEqual(vb.main(["--pruefen", str(doc)]), 1)
+            self.assertEqual(vb.main([str(doc)]), 0)
+            with zipfile.ZipFile(doc) as z:
+                core, app = z.read("docProps/core.xml").decode(), z.read("docProps/app.xml").decode()
+            self.assertNotIn("Erika", core)
+            self.assertNotIn("Schule X", app)
+            self.assertEqual(vb.main(["--pruefen", str(doc)]), 0)
+
+    def test_lizenzuebersicht(self):
+        """#66: docs/LIZENZEN.md aus der Liste, Feld «vermarkten», Lizenzwechsel bei «ja» verlangt neue Prüfung."""
+        import third_party as tp
+        data = tp.empty("Projekt", "o/r", "MIT")
+        data["items"].append({"id": "lib", "group": "laufzeit", "name": "Lib", "use": "PDF", "license": "MIT",
+                              "vermarkten": "ja", "url": "https://x", "check": "pypi:lib", "checked": {"version": "1", "license": "MIT"}})
+        data["items"].append({"id": "font", "group": "vorlage", "name": "Schrift", "license": "OFL-1.1", "vermarkten": ""})
+        md = tp.lizenzen_md(data)
+        self.assertIn("| [Lib](https://x) | PDF | MIT | ✅ ja |", md)
+        self.assertIn("**Noch zu klären (Vermarkten):** Schrift", md)
+        changes = tp.compare(data["items"], fetch=lambda chk: {"version": "1", "license": "AGPL-3.0"})
+        self.assertIn("⚠ Vermarkten neu prüfen (bisher «ja»)", changes[0]["what"])
+
     def test_konformitaet_lizenz(self):
         """#56: öffentlich Pflicht, privat nur empfohlen; massgebend ist die von GitHub erkannte Lizenz."""
         import konformitaet as k
@@ -549,6 +615,12 @@ class Ziel(unittest.TestCase):
             text = (self.root / n).read_text(encoding="utf-8", errors="replace")
             self.assertNotIn("storage.ko-fi.com", text, n)
             self.assertNotIn("ko-fi.com/widgets", text, n)
+
+    def test_lizenzuebersicht_im_projekt(self):
+        self.start("desktop")
+        self.apply()
+        self.assertTrue((self.root / "docs" / "third-party.json").exists())
+        self.assertTrue((self.root / "docs" / "LIZENZEN.md").read_text(encoding="utf-8").startswith("# Lizenzen"))
 
     def test_pages_projektseite(self):
         """#57: Pages in jedem Projekt (auch privat), Ordner «site» mit Startseite; eine eigene Seite bleibt."""

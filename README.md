@@ -97,7 +97,13 @@ Details: [docs/GITHUB-ABLAUF.md](.github/blueprint/templates/docs/GITHUB-ABLAUF.
 Verbesserungen am Ablauf kommen hierher. In einem Projekt übernimmt
 `python3 .github/blueprint/apply.py --ziel ../mein-projekt --aktualisieren --probelauf` (danach ohne `--probelauf`)
 die neuen Laufzeitdateien. Es zeigt die Unterschiede je Datei. Welcher Stand im Projekt steckt, steht in dessen
-`.github/blueprint/VERSION`.
+`.github/blueprint/VERSION` («Version Commit»); die Konformität meldet, wenn er hinter dem Blueprint liegt.
+
+**Versionen des Blueprints:** Jede Änderung, die in Projekte kommt oder sie einrichtet, bekommt eine eigene Version
+(Patch für Korrekturen, Minor für neue Regeln und Funktionen): `.github/blueprint/VERSION` erhöhen und die Einträge im
+CHANGELOG unter `## [X.Y.Z] – Datum` führen. Der Selbsttest prüft das bei jedem Pull Request (Dependabot ausgenommen),
+nach dem Merge legt `release.yml` Tag und Release an. Anhand des CHANGELOG lässt sich je Projekt entscheiden, ob es
+nachgeführt werden soll. Reine Doku des Blueprints (README, Checklisten, Webseite) braucht keine neue Version.
 
 ## Dieses Repository
 
