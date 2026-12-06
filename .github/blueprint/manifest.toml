@@ -253,6 +253,16 @@ art = "laufzeit"
 wenn = ["einstellungen"]
 
 [[eintrag]]
+muster = ".github/blueprint/aktualisieren.py"
+art = "laufzeit"
+wenn = ["aktualisieren"]
+
+[[eintrag]]
+muster = ".github/workflows/blueprint-aktualisieren.yml"
+art = "laufzeit"
+wenn = ["aktualisieren"]
+
+[[eintrag]]
 muster = ".github/workflows/branch-aufraeumen.yml"
 art = "laufzeit"           # immer: Branch nach Merge löschen, auch wenn delete_branch_on_merge nicht gesetzt ist
 

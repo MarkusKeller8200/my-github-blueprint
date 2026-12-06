@@ -63,7 +63,9 @@ python3 .github/blueprint/konformitaet.py --alle OWNER                       # �
 
 Stufen: bestanden, nicht bestanden, nicht anwendbar, nicht prüfbar. Bestehende Projekte bringt
 `apply.py --ziel … --aktualisieren` auf den neuen Stand – auch die Konfiguration (neue Einstellungen mit Kommentar,
-bestehende Werte bleiben). Mehrfaches Anwenden ändert nichts; angepasste Dateien zeigt `--unterschiede`.
+bestehende Werte bleiben). Mehrfaches Anwenden ändert nichts; angepasste Dateien zeigt `--unterschiede`, im Projekt
+angepasste Laufzeitdateien meldet `--aktualisieren` als Konflikt statt sie zu ersetzen. Im Projekt schlägt der Workflow
+«Blueprint aktualisieren» jeden neuen Stand montags als Pull Request vor.
 
 ## Was ins Projekt kommt
 

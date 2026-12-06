@@ -44,6 +44,9 @@ jobs:
     # nach dem Merge legt release.yml Tag und Release an. Dependabot-PRs sind ausgenommen (gehen in die nächste Version).
     if: ${{ github.repository == 'MarkusKeller8200/my-github-blueprint' && github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]' }}
     name: Blueprint-Version
+    permissions:
+      contents: read
+      issues: read          # Meilensteine lesen
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -51,9 +54,10 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - name: Version erhöht?
+      - name: Version erhöht, Release-Meilenstein vorhanden?
         env:
           BASIS: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
         run: python3 .github/blueprint/versionspruefung.py "$BASIS"
 
   actionlint:

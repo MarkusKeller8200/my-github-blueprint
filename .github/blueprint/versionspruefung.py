@@ -13,6 +13,7 @@ Nur Standardbibliothek.
 from __future__ import annotations
 
 import re
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -57,6 +58,20 @@ def pruefen(pfade: list[str], alt: str, neu: str, changelog: str, entries: list[
     return fehler
 
 
+def meilenstein_fehlt(neu: str, titel: list[str]) -> str:
+    """Eigenes Meilensteinkonzept (Release-Meilensteine «X.Y.Z – …»): Fehler, wenn es für die neue Version keinen gibt."""
+    if any(t == neu or t.startswith(f"{neu} ") for t in titel):
+        return ""
+    return (f"Release-Meilenstein «{neu} – …» fehlt: anlegen und die Issues dieser Version zuordnen "
+            "(Meilenstein- und Issue-Konzept gilt auch für den Blueprint)")
+
+
+def meilensteine(repo: str) -> list[str] | None:
+    r = subprocess.run(["gh", "api", f"repos/{repo}/milestones?state=all&per_page=100", "--jq", ".[].title"],
+                       capture_output=True, text=True, encoding="utf-8")
+    return r.stdout.splitlines() if r.returncode == 0 else None
+
+
 def _git(*args: str) -> str:
     return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, encoding="utf-8", check=True).stdout
 
@@ -70,6 +85,13 @@ def main(argv: list[str]) -> int:
     alt = (_git("show", f"{basis}:{VERSION_DATEI}").split() or ["0.0.0"])[0]
     neu = ((ROOT / VERSION_DATEI).read_text(encoding="utf-8").split() or [""])[0]
     fehler = pruefen(pfade, alt, neu, (ROOT / "CHANGELOG.md").read_text(encoding="utf-8"))
+    repo = os.environ.get("GITHUB_REPOSITORY", "")
+    if neu != alt and repo and os.environ.get("GH_TOKEN"):
+        titel = meilensteine(repo)
+        if titel is None:
+            print("::warning title=Blueprint-Version::Meilensteine nicht lesbar – Release-Meilenstein nicht geprüft")
+        elif meilenstein_fehlt(neu, titel):
+            fehler.append(meilenstein_fehlt(neu, titel))
     for f in fehler:
         print(f"::error title=Blueprint-Version::{f}")
     if not fehler:

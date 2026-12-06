@@ -691,8 +691,13 @@ def unterschied(alt: str, neu: str, name: str, voll: bool) -> tuple[str, str]:
     return f"+{plus} −{minus} Zeilen gegenüber der Vorlage", "\n".join("    " + z for z in gezeigt)
 
 
+def workflows_schreibbar() -> bool:
+    """Lokal immer; in Actions nur mit einem Token, das Workflows schreiben darf (BLUEPRINT_WORKFLOWS_SCHREIBEN=1, #54)."""
+    return not os.environ.get("GITHUB_ACTIONS") or os.environ.get("BLUEPRINT_WORKFLOWS_SCHREIBEN") == "1"
+
+
 def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: bool, gone: set[str] | None = None,
-                diff: bool = False) -> None:
+                diff: bool = False, update: bool = False) -> None:
     """Dateien aus den Vorlagen erzeugen. «gone» = Pfade, die gerade als Ballast entfernt werden (gelten als fehlend)."""
     gone = gone or set()
     exists = lambda rel: (root / rel).exists() and rel not in gone
@@ -704,7 +709,7 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
     for src, dst, cond, generated in items:
         if cond and cond not in extras:
             continue
-        if dst.startswith(".github/workflows/") and os.environ.get("GITHUB_ACTIONS"):
+        if dst.startswith(".github/workflows/") and not workflows_schreibbar():
             if not exists(dst):
                 rep.warn(f"{dst} kann in Actions nicht angelegt werden (GITHUB_TOKEN darf keine Workflows schreiben) – lokal ausführen")
             continue
@@ -715,6 +720,15 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
         if exists(dst):
             if target.read_text(encoding="utf-8") == content:
                 continue
+            if update and not force and src.startswith("workflows/"):
+                alt = target.read_text(encoding="utf-8")
+                neu = pins_einsetzen(alt)              # eigene Anpassungen bleiben, nur die Action-Stände kommen nach (#51)
+                if neu != alt:
+                    rep.do(f"Datei {dst}: Action-Stände nachgeführt")
+                    if not rep.dry:
+                        target.write_text(neu, encoding="utf-8")
+                if neu == content:
+                    continue
             if not force:
                 hint = " – Abschnitt «## [Unveröffentlicht]» fehlt" if dst == "CHANGELOG.md" and "## [Unveröffentlicht]" not in target.read_text(encoding="utf-8") else ""
                 zahl, text = unterschied(target.read_text(encoding="utf-8"), content, dst, diff)
@@ -869,12 +883,35 @@ def _diffstat(old: Path, new: Path) -> str:
     return f"+{plus} −{minus} Zeilen"
 
 
-def sync_runtime(cfg: dict, root: Path, rep: Report, update: bool, gone: set[str]) -> None:
+def frueherer_stand(root: Path) -> str:
+    """Commit des Blueprints, mit dem das Ziel zuletzt eingerichtet wurde (.github/blueprint/VERSION, 2. Wert)."""
+    f = root / ".github" / "blueprint" / "VERSION"
+    teile = f.read_text(encoding="utf-8").split() if f.exists() else []
+    return teile[1] if len(teile) > 1 and re.fullmatch(r"[0-9a-f]{7,40}", teile[1]) else ""
+
+
+def blueprint_datei(commit: str, rel: str) -> bytes | None:
+    """Inhalt einer Blueprint-Datei auf einem früheren Stand (None, wenn unbekannt)."""
+    if not commit:
+        return None
+    r = subprocess.run(["git", "-C", str(SOURCE), "show", f"{commit}:{rel}"], capture_output=True)
+    return r.stdout if r.returncode == 0 else None
+
+
+def _gleich(a: bytes, b: bytes) -> bool:
+    return a.replace(b"\r\n", b"\n") == b.replace(b"\r\n", b"\n")
+
+
+def sync_runtime(cfg: dict, root: Path, rep: Report, update: bool, gone: set[str], force: bool = False) -> list[str]:
     """Laufzeitdateien der eingeschalteten Funktionen aus dem Blueprint ins Ziel kopieren (manifest.toml).
-    Abweichende Dateien nur mit --aktualisieren (bzw. --ueberschreiben) ersetzen."""
+    Abweichende Dateien nur mit --aktualisieren (bzw. --ueberschreiben) ersetzen. Wurde eine Datei im Projekt angepasst
+    (weicht vom früheren Blueprint-Stand ab), ersetzt --aktualisieren sie nicht, sondern meldet einen Konflikt (#54).
+    → Liste der Konflikte."""
+    konflikte: list[str] = []
+    stand = frueherer_stand(root) if update and not force else ""
     for rel in manifest.runtime_files(cfg):
         src, dst = SOURCE / rel, root / rel
-        if os.environ.get("GITHUB_ACTIONS") and rel.startswith(".github/workflows/"):
+        if rel.startswith(".github/workflows/") and not workflows_schreibbar():
             if not dst.exists():
                 rep.warn(f"{rel} kann in Actions nicht angelegt werden (GITHUB_TOKEN darf keine Workflows schreiben) – lokal ausführen")
             continue
@@ -884,12 +921,20 @@ def sync_runtime(cfg: dict, root: Path, rep: Report, update: bool, gone: set[str
             if not update:
                 rep.warn(f"{rel} weicht vom Blueprint ab ({_diffstat(dst, src)}) – nicht ersetzt (--aktualisieren)")
                 continue
+            alt = blueprint_datei(stand, rel)
+            if alt is not None and not _gleich(dst.read_bytes(), alt):
+                konflikte.append(rel)
+                rep.warn(f"Konflikt: {rel} wurde im Projekt angepasst (weicht vom Blueprint-Stand {stand} ab) – nicht "
+                         f"ersetzt ({_diffstat(dst, src)} gegenüber dem neuen Stand); von Hand zusammenführen oder mit "
+                         "--ueberschreiben ersetzen")
+                continue
             rep.do(f"Datei {rel} aktualisiert ({_diffstat(dst, src)})")
         else:
             rep.do(f"Datei {rel} kopiert")
         if not rep.dry:
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
+    return konflikte
 
 
 def ensure_config(root: Path, rep: Report) -> Path:
@@ -1309,8 +1354,9 @@ def main() -> int:
     try:
         if not args.nur_github and not self_mode:
             gone = remove_ballast(cfg, root, rep, args.aufraeumen, args.ja)
-            sync_runtime(cfg, root, rep, args.aktualisieren or args.ueberschreiben, gone)
-            apply_files(cfg, root, context(cfg, repo or "OWNER/REPO", root), rep, args.ueberschreiben, gone, args.unterschiede)
+            sync_runtime(cfg, root, rep, args.aktualisieren or args.ueberschreiben, gone, args.ueberschreiben)
+            apply_files(cfg, root, context(cfg, repo or "OWNER/REPO", root), rep, args.ueberschreiben, gone, args.unterschiede,
+                        args.aktualisieren)
             write_blueprint_version(root, rep)
             check_gates(cfg, root, rep, gone)
         manual: list[str] = []
@@ -1331,7 +1377,6 @@ def main() -> int:
             print(f"  ✗ {f}")
     print(f"\nZusammenfassung: {len(rep.done())} {'geplant' if rep.dry else 'erledigt'}, {len(rep.failures)} fehlgeschlagen, "
           f"{len(manual)} von Hand, {len(rep.warnings)} Hinweis(e).")
-    print(f"{len(rep.lines)} Schritt(e), {len(rep.warnings)} Hinweis(e).")
     if rep.dry:
         print("Probelauf – nichts geändert. Ohne --probelauf ausführen, um anzuwenden.")
     elif not self_mode and not args.nur_github:
