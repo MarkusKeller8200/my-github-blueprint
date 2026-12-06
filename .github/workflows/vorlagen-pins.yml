@@ -1,0 +1,25 @@
+name: vorlagen-pins
+
+# Nur für Dependabot (#51): Actions, die ausschliesslich in den Workflow-Vorlagen der Projekte vorkommen
+# (.github/blueprint/templates/workflows), stehen hier, damit Dependabot sie aktuell hält. apply.py setzt beim Anwenden
+# in jeder Vorlage den Stand ein, der in den Workflows des Blueprints gepinnt ist – Vorlagen müssen bei einem
+# Dependabot-Update nicht mehr von Hand nachgezogen werden. Der Job läuft nie.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pins:
+    if: ${{ false }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 1
+    steps:
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nie
+          path: nie
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: nie

@@ -1,7 +1,8 @@
 # Dependabot für das Repository my-github-blueprint selbst (in Ziel-Repositorys erzeugt apply.py eine eigene Datei
 # aus [dependabot] der .github/blueprint.toml). Hält die Actions in .github/workflows aktuell – auch die gepinnten
-# Commit-SHAs samt Versions-Kommentar. Die Workflow-Vorlagen in .github/blueprint/templates/workflows danach
-# nachführen; der Selbsttest «test_actions_ueberall_gleich_gepinnt» meldet vergessene Stellen.
+# Commit-SHAs samt Versions-Kommentar. Die Workflow-Vorlagen in .github/blueprint/templates/workflows muss niemand
+# nachführen: apply.py setzt beim Anwenden den Stand aus .github/workflows ein (#51). Actions, die nur in Vorlagen
+# vorkommen, stehen in vorlagen-pins.yml; der Selbsttest «test_actions_ueberall_gleich_gepinnt» meldet fehlende.
 version: 2
 updates:
   - package-ecosystem: "github-actions"

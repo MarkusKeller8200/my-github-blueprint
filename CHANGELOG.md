@@ -6,6 +6,19 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.3.0] – 2026-12-06
+
+### Neu
+- **Release-Texte aus dem CHANGELOG nachführen (#52):** Der Workflow «release» gleicht bei jedem Push die Texte
+  bestehender Releases mit ihrem CHANGELOG-Abschnitt ab und führt sie nach; angehängte Dateien und der Zusatz nach
+  «---» (Prüfsummen, SBOM, VirusTotal) bleiben. Umbrochene Zeilen werden für GitHub zusammengezogen
+
+### Geändert
+- **Actions in Workflow-Vorlagen immer aktuell (#51):** `apply.py` setzt beim Anwenden in jeder Workflow-Vorlage den
+  Stand ein, den Dependabot in den Workflows des Blueprints hält; Vorlagen müssen nicht mehr von Hand nachgezogen
+  werden. Actions, die nur in Vorlagen vorkommen, stehen in `vorlagen-pins.yml` (Job läuft nie). Projekte erhalten
+  neue Stände mit `apply.py --aktualisieren`
+
 ## [0.2.1] – 2026-12-06
 
 ### Neu
