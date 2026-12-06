@@ -2,18 +2,28 @@ name: branch-aufraeumen
 
 # GitHub-Blueprint: löscht nach einem Merge in main den Branch des PR. Doppelt die Repo-Einstellung
 # «Automatically delete head branches» (pr_profil, settings.py) ab, falls diese aus ist oder nicht gesetzt werden konnte.
-# Nie gelöscht: main, gh-pages, Branches aus Forks, geschützte Branches.
+# Von Hand gestartet: holt das für alle Branches nach, deren PR schon gemergt ist (z. B. aus der Zeit vor dem Workflow).
+# Nie gelöscht: main, gh-pages, Branches aus Forks, geschützte Branches, Branches mit Commits nach dem Merge
+# und Branches mit einem offenen PR.
 on:
   pull_request:
     types: [closed]
     branches: [main]
+  workflow_dispatch:
+    inputs:
+      probelauf:
+        description: "Nur anzeigen, welche Branches gelöscht würden"
+        type: boolean
+        default: true
 
 permissions:
   contents: write
+  pull-requests: read
 
 jobs:
   loeschen:
     if: >-
+      github.event_name == 'pull_request' &&
       github.event.pull_request.merged == true &&
       github.event.pull_request.head.repo.full_name == github.repository &&
       github.event.pull_request.head.ref != 'main' &&
@@ -37,3 +47,56 @@ jobs:
           fi
           gh api -X DELETE "repos/$REPO/git/refs/heads/$BRANCH"
           echo "Branch $BRANCH gelöscht."
+
+  nachholen:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Gemergte Branches löschen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PROBELAUF: ${{ inputs.probelauf }}
+        run: |
+          set -euo pipefail
+          standard=$(gh api "repos/$REPO" --jq .default_branch)
+          # Branches mit offenem PR nie anfassen
+          offen=$(gh api "repos/$REPO/pulls?state=open&per_page=100" --jq '.[].head.ref')
+          # Kopf-Commit jedes gemergten PR aus diesem Repository: "branch sha"
+          gemergt=$(mktemp)
+          seite=1
+          while :; do
+            teil=$(gh api "repos/$REPO/pulls?state=closed&per_page=100&page=$seite" \
+              --jq ".[] | select(.merged_at != null and .head.repo.full_name == \"$REPO\") | \"\(.head.ref) \(.head.sha)\"")
+            [ -z "$teil" ] && break
+            echo "$teil" >> "$gemergt"
+            seite=$((seite + 1))
+          done
+          # Erst alle Branches lesen, dann löschen (Löschen verschiebt sonst die Seiten)
+          alle=$(mktemp)
+          seite=1
+          while :; do
+            teil=$(gh api "repos/$REPO/branches?per_page=100&page=$seite" --jq '.[] | "\(.name) \(.commit.sha) \(.protected)"')
+            [ -z "$teil" ] && break
+            echo "$teil" >> "$alle"
+            seite=$((seite + 1))
+          done
+          geloescht=0
+          while read -r name sha geschuetzt; do
+            case "$name" in "$standard"|main|gh-pages) continue;; esac
+            if [ "$geschuetzt" = true ]; then echo "bleibt (geschützt): $name"; continue; fi
+            if grep -qxF "$name" <<< "$offen"; then echo "bleibt (offener PR): $name"; continue; fi
+            if ! grep -qxF "$name $sha" "$gemergt"; then echo "bleibt (nicht gemergt oder neue Commits): $name"; continue; fi
+            if [ "$PROBELAUF" = true ]; then
+              echo "würde löschen: $name"
+            else
+              gh api -X DELETE "repos/$REPO/git/refs/heads/$name" > /dev/null
+              echo "gelöscht: $name"
+            fi
+            geloescht=$((geloescht + 1))
+          done < "$alle"
+          if [ "$PROBELAUF" = true ]; then
+            echo "::notice::Probelauf: $geloescht Branches würden gelöscht."
+          else
+            echo "::notice::$geloescht Branches gelöscht."
+          fi

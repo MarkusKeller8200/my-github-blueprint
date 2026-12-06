@@ -6,6 +6,10 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+### Neu
+- Workflow «Branch aufräumen» von Hand startbar: löscht nachträglich alle Branches, deren PR schon gemergt ist
+  (Kopf-Commit unverändert, kein offener PR, nicht geschützt); Probelauf ist voreingestellt
+
 ## [0.1.0] – 2026-11-29
 
 ### Neu
