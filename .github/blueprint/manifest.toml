@@ -88,6 +88,10 @@ muster = ".github/workflows/blueprint-site.yml"
 art = "blueprint"
 
 [[eintrag]]
+muster = ".github/workflows/projekte-uebersicht.yml"
+art = "blueprint"
+
+[[eintrag]]
 muster = ".github/blueprint/site_bauen.py"
 art = "blueprint"
 

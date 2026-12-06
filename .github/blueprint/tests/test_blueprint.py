@@ -144,6 +144,30 @@ class Grundlagen(unittest.TestCase):
 
 
 class Einzelteile(unittest.TestCase):
+    def test_projekte_uebersicht(self):
+        import konformitaet as k
+        z = lambda n: {k.BESTANDEN: 20, k.NICHT: n, k.NA: 0, k.OFFEN: 0}
+        rows = [{"repo": "o/offen", "privat": False, "stand": "0.3.0", "zahlen": z(0), "offen": []},
+                {"repo": "o/alt", "privat": False, "stand": "0.1.0", "zahlen": z(2), "offen": ["Lizenz", "Pages"]},
+                {"repo": "o/geheim", "privat": True, "stand": "", "zahlen": z(1), "offen": ["About"]}]
+        voll = k.uebersicht_markdown(rows, "0.3.0")
+        self.assertIn("| o/geheim 🔒 | – ⚠ | 20 | 1 | About |", voll)
+        self.assertIn("| o/alt | 0.1.0 ⚠ | 20 | 2 | Lizenz, Pages |", voll)
+        self.assertIn("| o/offen | 0.3.0 | 20 | 0 | – |", voll)
+        self.assertIn("3 Projekte, davon 2 mit offenen Pflichtregeln und 2 nicht auf dem aktuellen Stand", voll)
+        oeffentlich = k.uebersicht_markdown(rows, "0.3.0", "anzahl")
+        self.assertNotIn("geheim", oeffentlich, "private Namen nie in öffentlicher Ausgabe (#53)")
+        self.assertNotIn("About", oeffentlich)
+        self.assertIn("Dazu 1 private Repositorys (1 mit offenen Pflichtregeln, 1 nicht aktuell)", oeffentlich)
+        self.assertTrue(oeffentlich.startswith(k.UEBERSICHT_MARK))
+        neu = rows + [{"repo": "o/roh", "privat": False, "stand": "", "eingerichtet": False, "zahlen": z(0), "offen": []},
+                      {"repo": "o/roh2", "privat": True, "stand": "", "eingerichtet": False, "zahlen": z(0), "offen": []}]
+        text = k.uebersicht_markdown(neu, "0.3.0", "anzahl")
+        self.assertIn("Nicht mit dem Blueprint eingerichtet (2): o/roh, 1 private.", text)
+        self.assertIn("3 Projekte", text, "nicht eingerichtete zählen nicht als Projekte")
+        lang = [dict(rows[1], offen=[f"Regel {i}" for i in range(60)])]
+        self.assertIn(", …", k.uebersicht_markdown(lang, "0.3.0"))
+
     def test_site_bauen_version_und_release_notes(self):
         import site_bauen
         with tempfile.TemporaryDirectory() as d:

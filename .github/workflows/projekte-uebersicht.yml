@@ -1,0 +1,47 @@
+name: Projekte-Übersicht
+
+# Nur im Blueprint (#53): monatlich alle eigenen Repositorys prüfen (Blueprint-Stand, Pflichtregeln) und die Übersicht
+# in das Issue «Projekte: Übersicht» schreiben. Lesen braucht das Secret BLUEPRINT_LESE_TOKEN (fein abgestuftes Token,
+# alle Repositorys, nur lesen: Administration, Contents, Issues, Actions, Metadata); ohne Secret nur ein Hinweis.
+# Der Blueprint ist öffentlich: private Repositorys erscheinen nur als Anzahl (--private anzahl). Die volle Liste lokal:
+#   python3 .github/blueprint/konformitaet.py --alle MarkusKeller8200
+on:
+  schedule:
+    - cron: "17 6 3 * *"   # am 3. jedes Monats, nach den Konformitätsprüfungen der Projekte
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: projekte-uebersicht
+  cancel-in-progress: false
+
+jobs:
+  uebersicht:
+    if: ${{ github.repository == 'MarkusKeller8200/my-github-blueprint' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Alle Projekte prüfen
+        id: pruefen
+        env:
+          GH_TOKEN: ${{ secrets.BLUEPRINT_LESE_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::notice title=Projekte-Übersicht::Secret BLUEPRINT_LESE_TOKEN fehlt – keine Übersicht (siehe Kommentar im Workflow)."
+            exit 0
+          fi
+          python3 .github/blueprint/konformitaet.py --alle "$OWNER" --private anzahl --datei "$RUNNER_TEMP/uebersicht.md"
+          echo "datei=$RUNNER_TEMP/uebersicht.md" >> "$GITHUB_OUTPUT"
+      - name: "Issue «Projekte: Übersicht»"
+        if: ${{ steps.pruefen.outputs.datei != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DATEI: ${{ steps.pruefen.outputs.datei }}
+        run: python3 .github/blueprint/konformitaet.py --uebersicht-issue "$DATEI"

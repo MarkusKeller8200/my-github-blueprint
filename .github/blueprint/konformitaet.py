@@ -5,6 +5,9 @@
     python3 .github/blueprint/konformitaet.py --ziel ../projekt   geklontes Ziel prüfen (vom Blueprint aus)
     python3 .github/blueprint/konformitaet.py --repo owner/name   nur über die GitHub-API prüfen (ohne Klon)
     python3 .github/blueprint/konformitaet.py --alle OWNER        alle eigenen Repositorys von OWNER (Übersicht)
+    … --alle OWNER --private anzahl                               private Repositorys nur zählen (öffentliche Ausgabe)
+    … --alle OWNER --datei uebersicht.md                          Übersicht zusätzlich in eine Datei
+    python3 .github/blueprint/konformitaet.py --uebersicht-issue uebersicht.md   als Issue im Blueprint (Workflow, #53)
     … --markdown                                                  Bericht als Markdown
     … --issue                                                     (Workflow) Issue anlegen/aktualisieren bzw. schliessen
 
@@ -599,6 +602,10 @@ def publish_issue(repo: str, results: list[dict], label: str) -> None:
 
 
 def all_repos(owner: str) -> list[str]:
+    return [r["full_name"] for r in all_repo_infos(owner)]
+
+
+def all_repo_infos(owner: str) -> list[dict]:
     """Eigene, nicht archivierte Repositorys (keine Forks) von OWNER – zuerst als angemeldete:r Nutzer:in."""
     try:
         me = (gh("user") or {}).get("login", "")
@@ -621,8 +628,93 @@ def all_repos(owner: str) -> list[str]:
             repos, last = None, str(e)
     if repos is None:
         raise RuntimeError(f"Repositorys von {owner} nicht lesbar: {last}")
-    return sorted(r["full_name"] for r in repos if not r.get("archived") and not r.get("fork")
-                  and r["owner"]["login"].lower() == owner.lower())
+    return sorted((r for r in repos if not r.get("archived") and not r.get("fork")
+                   and r["owner"]["login"].lower() == owner.lower()), key=lambda r: r["full_name"])
+
+
+# --- Übersicht über alle Projekte (#53) ------------------------------------------------------------------------
+
+UEBERSICHT_MARK = "<!-- blueprint:uebersicht -->"
+UEBERSICHT_TITEL = "Projekte: Übersicht"
+UEBERSICHT_LABEL = "uebersicht"
+
+
+def uebersicht(owner: str, bp_version: str) -> list[dict]:
+    """Je eigenem Repository: Sichtbarkeit, Blueprint-Stand, Zahlen und nicht bestandene Regeln."""
+    rows = []
+    for info in all_repo_infos(owner):
+        repo = info["full_name"]
+        files = RemoteFiles(repo)
+        if files.read(".github/blueprint-repo.toml") is not None:
+            continue                                   # der Blueprint selbst ist eine Vorlage, kein Projekt
+        stand = (files.read(".github/blueprint/VERSION") or "").split()
+        if files.read(".github/blueprint.toml") is None and not stand:
+            rows.append({"repo": repo, "privat": bool(info.get("private")), "stand": "", "eingerichtet": False,
+                         "zahlen": {BESTANDEN: 0, NICHT: 0, NA: 0, OFFEN: 0}, "offen": []})
+            continue                                   # nie mit dem Blueprint eingerichtet: nur auflisten
+        res = run_checks(files, repo, bp_version)
+        rows.append({"repo": repo, "privat": bool(info.get("private")), "stand": stand[0] if stand else "",
+                     "eingerichtet": True, "zahlen": counts(res), "offen": [r["regel"] for r in res if r["status"] == NICHT]})
+    return rows
+
+
+def uebersicht_markdown(rows: list[dict], bp_version: str, private: str = "zeigen") -> str:
+    """private = «zeigen» (alles) oder «anzahl» (private Repositorys nur gezählt – für öffentliche Ausgaben)."""
+    ohne = [r for r in rows if not r.get("eingerichtet", True)]
+    rows = [r for r in rows if r.get("eingerichtet", True)]
+    sichtbar = [r for r in rows if private == "zeigen" or not r["privat"]]
+    versteckt = [r for r in rows if r not in sichtbar]
+
+    def kurz(regeln: list[str], n: int = 300) -> str:
+        text = ", ".join(regeln)
+        return text if len(text) <= n else text[:n].rsplit(", ", 1)[0] + ", …"
+
+    tab = "\n".join(
+        f"| {r['repo']}{' 🔒' if r['privat'] else ''} | {r['stand'] or '–'}"
+        f"{'' if not bp_version or r['stand'] == bp_version else ' ⚠'} | {r['zahlen'][BESTANDEN]} | {r['zahlen'][NICHT]} | "
+        f"{kurz(r['offen']) or '–'} |" for r in sichtbar)
+    teile = [UEBERSICHT_MARK, "## Projekte: Blueprint-Stand und Konformität", "",
+             f"Aktueller Blueprint: **{bp_version or '?'}** · {len(rows)} Projekte, davon "
+             f"{sum(1 for r in rows if r['zahlen'][NICHT])} mit offenen Pflichtregeln und "
+             f"{sum(1 for r in rows if bp_version and r['stand'] != bp_version)} nicht auf dem aktuellen Stand.", ""]
+    if sichtbar:
+        teile += ["| Repository | Stand | bestanden | nicht bestanden | offene Regeln |", "|---|---|---|---|---|", tab, ""]
+    if versteckt:
+        offen = sum(1 for r in versteckt if r["zahlen"][NICHT])
+        alt = sum(1 for r in versteckt if bp_version and r["stand"] != bp_version)
+        teile += [f"Dazu {len(versteckt)} private Repositorys ({offen} mit offenen Pflichtregeln, {alt} nicht aktuell) – "
+                  "Namen und Befunde hier nicht öffentlich. Vollständig lokal: "
+                  "`python3 .github/blueprint/konformitaet.py --alle OWNER`.", ""]
+    if ohne:
+        namen = [r["repo"] for r in ohne if private == "zeigen" or not r["privat"]]
+        rest = len(ohne) - len(namen)
+        teile += [f"Nicht mit dem Blueprint eingerichtet ({len(ohne)}): " + ", ".join(namen)
+                  + (f"{', ' if namen else ''}{rest} private" if rest else "") + ".", ""]
+    teile += ["Archivierte Repositorys und Forks sind nicht aufgeführt, der Blueprint selbst ist ausgenommen. "
+              "Aktualisieren: `apply.py --ziel ../projekt --aktualisieren`."]
+    return "\n".join(teile) + "\n"
+
+
+def publish_uebersicht(repo: str, body: str, label: str) -> None:
+    """Ein Issue «Projekte: Übersicht» im Blueprint anlegen bzw. aktualisieren (bleibt offen)."""
+    try:
+        gh(f"repos/{repo}/labels", "-X", "POST", "-f", f"name={label}", "-f", "color=0b3d63",
+           "-f", "description=Übersicht über alle Projekte (Blueprint-Stand, Konformität)")
+    except RuntimeError:
+        pass                                           # gibt es schon
+    try:
+        issues = gh(f"repos/{repo}/issues?state=open&per_page=100&labels={urllib.parse.quote(label)}") or []
+        cur = next((i for i in issues if UEBERSICHT_MARK in (i.get("body") or "")), None)
+        if cur:
+            if (cur.get("body") or "") != body:
+                gh(f"repos/{repo}/issues/{cur['number']}", "-X", "PATCH", "-f", f"body={body}")
+            print(f"Issue #{cur['number']} aktualisiert.")
+        else:
+            new = gh(f"repos/{repo}/issues", "-X", "POST", "-f", f"title={UEBERSICHT_TITEL}", "-f", f"body={body}",
+                     "-f", f"labels[]={label}")
+            print(f"Issue #{new and new.get('number')} angelegt.")
+    except RuntimeError as e:
+        print(f"::warning title=Übersicht::Issue nicht geschrieben ({e})")
 
 
 def own_blueprint_version() -> str:
@@ -648,27 +740,34 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--ohne-github", action="store_true", help="nur Dateien prüfen")
     ap.add_argument("--markdown", action="store_true")
     ap.add_argument("--issue", action="store_true", help="Issue anlegen/aktualisieren/schliessen (Workflow)")
+    ap.add_argument("--private", choices=["zeigen", "anzahl"], default="zeigen",
+                    help="mit --alle: private Repositorys zeigen oder nur zählen")
+    ap.add_argument("--uebersicht-issue", default="", metavar="DATEI",
+                    help="Übersicht aus DATEI als Issue «Projekte: Übersicht» in diesem Repository (Workflow)")
+    ap.add_argument("--datei", default="", help="mit --alle: Übersicht (Markdown) zusätzlich in diese Datei schreiben")
     args = ap.parse_args(argv)
     bp_version = own_blueprint_version()
 
+    if args.uebersicht_issue:
+        repo = args.repo or detect_repo(ROOT)
+        publish_uebersicht(repo, Path(args.uebersicht_issue).read_text(encoding="utf-8"), UEBERSICHT_LABEL)
+        return 0
+
     if args.alle:
-        failing = 0
         try:
-            names = all_repos(args.alle)
+            rows = uebersicht(args.alle, bp_version)
         except RuntimeError as e:
             print(f"✗ {e}", file=sys.stderr)
             return 2
-        print(f"| Repository | bestanden | nicht bestanden | nicht prüfbar | offene Regeln |\n|---|---|---|---|---|")
-        for repo in names:
-            if RemoteFiles(repo).read(".github/blueprint-repo.toml") is not None:
-                print(f"| {repo} | – | – | – | Blueprint selbst (Vorlage, nicht geprüft) |")
-                continue
-            res = run_checks(RemoteFiles(repo), repo, bp_version)
-            c = counts(res)
-            failing += c[NICHT] > 0
-            bad = ", ".join(r["regel"] for r in res if r["status"] == NICHT)
-            print(f"| {repo} | {c[BESTANDEN]} | {c[NICHT]} | {c[OFFEN]} | {bad[:180]} |")
-        return 1 if failing else 0
+        body = uebersicht_markdown(rows, bp_version, args.private)
+        print(body)
+        if args.datei:
+            Path(args.datei).write_text(body, encoding="utf-8")
+        summary = os.environ.get("GITHUB_STEP_SUMMARY")
+        if summary:
+            with open(summary, "a", encoding="utf-8") as fh:
+                fh.write(body.replace(UEBERSICHT_MARK, "") + "\n")
+        return 1 if any(r["zahlen"][NICHT] for r in rows) and not os.environ.get("GITHUB_ACTIONS") else 0
 
     if args.repo and not args.ziel:
         files, repo = RemoteFiles(args.repo), args.repo
