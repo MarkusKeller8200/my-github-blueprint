@@ -648,20 +648,31 @@ def uebersicht(owner: str, bp_version: str) -> list[dict]:
         if files.read(".github/blueprint-repo.toml") is not None:
             continue                                   # der Blueprint selbst ist eine Vorlage, kein Projekt
         stand = (files.read(".github/blueprint/VERSION") or "").split()
+        if files.read(".github/blueprint.toml") is None and not stand:
+            rows.append({"repo": repo, "privat": bool(info.get("private")), "stand": "", "eingerichtet": False,
+                         "zahlen": {BESTANDEN: 0, NICHT: 0, NA: 0, OFFEN: 0}, "offen": []})
+            continue                                   # nie mit dem Blueprint eingerichtet: nur auflisten
         res = run_checks(files, repo, bp_version)
         rows.append({"repo": repo, "privat": bool(info.get("private")), "stand": stand[0] if stand else "",
-                     "zahlen": counts(res), "offen": [r["regel"] for r in res if r["status"] == NICHT]})
+                     "eingerichtet": True, "zahlen": counts(res), "offen": [r["regel"] for r in res if r["status"] == NICHT]})
     return rows
 
 
 def uebersicht_markdown(rows: list[dict], bp_version: str, private: str = "zeigen") -> str:
     """private = «zeigen» (alles) oder «anzahl» (private Repositorys nur gezählt – für öffentliche Ausgaben)."""
+    ohne = [r for r in rows if not r.get("eingerichtet", True)]
+    rows = [r for r in rows if r.get("eingerichtet", True)]
     sichtbar = [r for r in rows if private == "zeigen" or not r["privat"]]
     versteckt = [r for r in rows if r not in sichtbar]
+
+    def kurz(regeln: list[str], n: int = 300) -> str:
+        text = ", ".join(regeln)
+        return text if len(text) <= n else text[:n].rsplit(", ", 1)[0] + ", …"
+
     tab = "\n".join(
         f"| {r['repo']}{' 🔒' if r['privat'] else ''} | {r['stand'] or '–'}"
         f"{'' if not bp_version or r['stand'] == bp_version else ' ⚠'} | {r['zahlen'][BESTANDEN]} | {r['zahlen'][NICHT]} | "
-        f"{', '.join(r['offen'])[:300] or '–'} |" for r in sichtbar)
+        f"{kurz(r['offen']) or '–'} |" for r in sichtbar)
     teile = [UEBERSICHT_MARK, "## Projekte: Blueprint-Stand und Konformität", "",
              f"Aktueller Blueprint: **{bp_version or '?'}** · {len(rows)} Projekte, davon "
              f"{sum(1 for r in rows if r['zahlen'][NICHT])} mit offenen Pflichtregeln und "
@@ -674,6 +685,11 @@ def uebersicht_markdown(rows: list[dict], bp_version: str, private: str = "zeige
         teile += [f"Dazu {len(versteckt)} private Repositorys ({offen} mit offenen Pflichtregeln, {alt} nicht aktuell) – "
                   "Namen und Befunde hier nicht öffentlich. Vollständig lokal: "
                   "`python3 .github/blueprint/konformitaet.py --alle OWNER`.", ""]
+    if ohne:
+        namen = [r["repo"] for r in ohne if private == "zeigen" or not r["privat"]]
+        rest = len(ohne) - len(namen)
+        teile += [f"Nicht mit dem Blueprint eingerichtet ({len(ohne)}): " + ", ".join(namen)
+                  + (f"{', ' if namen else ''}{rest} private" if rest else "") + ".", ""]
     teile += ["Archivierte Repositorys und Forks sind nicht aufgeführt, der Blueprint selbst ist ausgenommen. "
               "Aktualisieren: `apply.py --ziel ../projekt --aktualisieren`."]
     return "\n".join(teile) + "\n"

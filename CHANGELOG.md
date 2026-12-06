@@ -15,6 +15,7 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   sie in das Issue «Projekte: Übersicht» (Label `uebersicht`). Lesen braucht das Secret `BLUEPRINT_LESE_TOKEN`
   (fein abgestuftes Token, nur lesen); ohne Secret gibt es nur einen Hinweis. Weil der Blueprint öffentlich ist,
   erscheinen private Repositorys dort nur als Anzahl (`--private anzahl`); die volle Liste gibt es lokal
+  Repositorys, die nie mit dem Blueprint eingerichtet wurden, werden nur aufgezählt, nicht geprüft
 
 ## [0.3.0] – 2026-12-06
 

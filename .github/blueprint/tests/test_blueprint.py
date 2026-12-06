@@ -160,6 +160,13 @@ class Einzelteile(unittest.TestCase):
         self.assertNotIn("About", oeffentlich)
         self.assertIn("Dazu 1 private Repositorys (1 mit offenen Pflichtregeln, 1 nicht aktuell)", oeffentlich)
         self.assertTrue(oeffentlich.startswith(k.UEBERSICHT_MARK))
+        neu = rows + [{"repo": "o/roh", "privat": False, "stand": "", "eingerichtet": False, "zahlen": z(0), "offen": []},
+                      {"repo": "o/roh2", "privat": True, "stand": "", "eingerichtet": False, "zahlen": z(0), "offen": []}]
+        text = k.uebersicht_markdown(neu, "0.3.0", "anzahl")
+        self.assertIn("Nicht mit dem Blueprint eingerichtet (2): o/roh, 1 private.", text)
+        self.assertIn("3 Projekte", text, "nicht eingerichtete zählen nicht als Projekte")
+        lang = [dict(rows[1], offen=[f"Regel {i}" for i in range(60)])]
+        self.assertIn(", …", k.uebersicht_markdown(lang, "0.3.0"))
 
     def test_site_bauen_version_und_release_notes(self):
         import site_bauen
