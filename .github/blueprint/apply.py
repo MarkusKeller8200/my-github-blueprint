@@ -128,7 +128,12 @@ FILES = [
     ("workflows/pages.yml", ".github/workflows/pages.yml", "pages"),
     ("workflows/installer.yml", ".github/workflows/installer.yml", "installer"),
     ("README.md", "README.md", None),
+    ("docs/unterstuetzen-github-sponsors.svg", "docs/unterstuetzen-github-sponsors.svg", "sponsor:github"),
+    ("docs/unterstuetzen-ko-fi.svg", "docs/unterstuetzen-ko-fi.svg", "sponsor:ko_fi"),
 ]
+# Knöpfe «Unterstützen» (#59): eigene SVGs ohne Skripte und ohne Nachladen fremder Server
+KNOEPFE = (("github", "unterstuetzen-github-sponsors.svg", "GitHub Sponsors", "https://github.com/sponsors/{}"),
+           ("ko_fi", "unterstuetzen-ko-fi.svg", "Unterstützen auf Ko-fi", "https://ko-fi.com/{}"))
 # Versionsdateien, die angelegt werden, wenn sie fehlen ({name}, {slug}, {version})
 VERSION_FILES = {
     "VERSION": "{version}\n",
@@ -278,7 +283,23 @@ def features(cfg: dict) -> set[str]:
         on.add("datenschutz")
     if p.get("nur_doku", False):
         on.add("doku")
+    for key, *_ in KNOEPFE:
+        if str(cfg.get("sponsoring", {}).get(key, "")).strip():
+            on.add(f"sponsor:{key}")
     return on
+
+
+def knoepfe(cfg: dict, prefix: str = "", html: bool = False) -> str:
+    """Knöpfe «Unterstützen» als Markdown bzw. HTML; prefix = Pfad zu den SVG-Dateien (z. B. «docs/»)."""
+    s, out = cfg.get("sponsoring", {}), []
+    for key, svg, label, url in KNOEPFE:
+        name = str(s.get(key, "")).strip()
+        if not name:
+            continue
+        link = url.format(name)
+        out.append(f'<a href="{link}"><img src="{prefix}{svg}" alt="{label}" height="38"></a>' if html
+                   else f"[![{label}]({prefix}{svg})]({link})")
+    return (" " if html else "\n").join(out)
 
 
 PERSONENDATEN = ("Personendaten", "besonders schützenswert")
@@ -377,6 +398,11 @@ def context(cfg: dict, repo: str, root: Path | None = None) -> dict[str, str]:
         "ablauf": ablauf,
         "bereiche": "\n".join(f"        - {b}" for b in i.get("bereiche", ["Allgemein", "anderes"])),
         "pages_ordner": cfg.get("pages", {}).get("ordner", "docs"),
+        "unterstuetzen_knoepfe": knoepfe(cfg) or "Der Knopf **«Sponsor»** oben im Repository führt zu allen Möglichkeiten.",
+        "readme_unterstuetzen": ("\n\n## Unterstützen\n\n" + knoepfe(cfg, "docs/") + "\n\nWeitere Wege, auch ohne Geld: "
+                                 "[docs/UNTERSTUETZEN.md](docs/UNTERSTUETZEN.md)") if settings.funding(cfg) else "",
+        "seite_knoepfe": knoepfe(cfg, html=True),
+        "jahr": str(__import__("datetime").date.today().year),
         "ds_daten": cfg.get("datenschutz", {}).get("daten", "") or "–",
         "ds_schutzbedarf": cfg.get("datenschutz", {}).get("schutzbedarf", "") or "–",
         "ds_recht": ", ".join(cfg.get("datenschutz", {}).get("recht", [])) or "noch festzulegen",
@@ -668,21 +694,20 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, encoding="utf-8")
 
-    # Unterstützung (nur öffentliche Repositorys)
-    if cfg.get("repository", {}).get("sichtbarkeit") == "oeffentlich":
-        fund = settings.funding(cfg)
-        for dst, content in ((".github/FUNDING.yml", fund), ("docs/UNTERSTUETZEN.md", render((TEMPLATES / "docs/UNTERSTUETZEN.md").read_text(encoding="utf-8"), ctx) if fund else "")):
-            if not content:
-                continue
-            target = root / dst
-            if exists(dst) and target.read_text(encoding="utf-8") != content and not force:
-                rep.warn(f"{dst} gibt es schon und weicht ab – nicht überschrieben")
-                continue
-            if not exists(dst) or target.read_text(encoding="utf-8") != content:
-                rep.do(f"Datei {dst} {'überschrieben' if exists(dst) else 'angelegt'}")
-                if not rep.dry:
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_text(content, encoding="utf-8")
+    # Unterstützung (#59): in jedem Repository, auch privat (der Sponsor-Knopf erscheint erst öffentlich)
+    fund = settings.funding(cfg)
+    for dst, content in ((".github/FUNDING.yml", fund), ("docs/UNTERSTUETZEN.md", render((TEMPLATES / "docs/UNTERSTUETZEN.md").read_text(encoding="utf-8"), ctx) if fund else "")):
+        if not content:
+            continue
+        target = root / dst
+        if exists(dst) and target.read_text(encoding="utf-8") != content and not force:
+            rep.warn(f"{dst} gibt es schon und weicht ab – nicht überschrieben")
+            continue
+        if not exists(dst) or target.read_text(encoding="utf-8") != content:
+            rep.do(f"Datei {dst} {'überschrieben' if exists(dst) else 'angelegt'}")
+            if not rep.dry:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(content, encoding="utf-8")
 
     # AGENTS.md: Abschnitt zwischen Markierungen
     section = render((TEMPLATES / "AGENTS-github.md").read_text(encoding="utf-8"), ctx).strip() + "\n"

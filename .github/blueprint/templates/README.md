@@ -11,4 +11,4 @@ Sicherheitslücken bitte nicht öffentlich melden, sondern wie in [SECURITY.md](
 ## Versionen
 
 Änderungen stehen im [CHANGELOG.md](CHANGELOG.md). Releases entstehen nach Freigabe automatisch (`{{versionsdatei}}`,
-Workflow `release.yml`).
+Workflow `release.yml`).{{readme_unterstuetzen}}

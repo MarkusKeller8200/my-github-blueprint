@@ -339,6 +339,21 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(k.check_startseite(cfg, "o/r", datetime.date(2026, 11, 20))["status"], k.BESTANDEN)
         self.assertEqual(k.check_startseite({"start": {"datum": ""}}, "o/r")["status"], k.OFFEN, "ohne Datum keine Frist")
 
+    def test_konformitaet_sponsoring(self):
+        import konformitaet as k
+
+        class Files:
+            def __init__(self, data):
+                self.data = data
+            def read(self, rel):
+                return self.data.get(rel)
+
+        leer = k.check_sponsoring(Files({".github/FUNDING.yml": "# nur Kommentar\n"}))
+        self.assertTrue(all(r["status"] == k.NICHT for r in leer))
+        voll = k.check_sponsoring(Files({".github/FUNDING.yml": "github: x\nko_fi: y\n", "docs/UNTERSTUETZEN.md": "x"}))
+        self.assertTrue(all(r["status"] == k.BESTANDEN for r in voll))
+        self.assertIn("ko_fi", voll[0]["hinweis"])
+
     def test_konformitaet_lizenz(self):
         """#56: öffentlich Pflicht, privat nur empfohlen; massgebend ist die von GitHub erkannte Lizenz."""
         import konformitaet as k
@@ -462,6 +477,36 @@ class Ziel(unittest.TestCase):
 
     def apply(self, *extra: str, check: bool = True) -> subprocess.CompletedProcess:
         return run(PY, str(BP / "apply.py"), "--ziel", str(self.root), "--repo", "test/projekt", "--nur-dateien", *extra, check=check)
+
+    def test_sponsor_seite_auch_privat(self):
+        """#59: FUNDING.yml, docs/UNTERSTUETZEN.md und die Knöpfe in jedem Projekt, ohne Nachladen von ko-fi.com."""
+        self.start("web")
+        cfg = config(self.root)
+        self.assertEqual(cfg["repository"]["sichtbarkeit"], "privat")
+        self.assertEqual(cfg["sponsoring"]["github"], "MarkusKeller8200")
+        self.assertEqual(cfg["sponsoring"]["ko_fi"], "markussxch")
+        self.apply()
+        funding = (self.root / ".github" / "FUNDING.yml").read_text(encoding="utf-8")
+        self.assertIn("github: MarkusKeller8200", funding)
+        self.assertIn("ko_fi: markussxch", funding)
+        seite = (self.root / "docs" / "UNTERSTUETZEN.md").read_text(encoding="utf-8")
+        self.assertIn("(unterstuetzen-ko-fi.svg)](https://ko-fi.com/markussxch)", seite)
+        self.assertIn("## Unterstützt von", seite)
+        for svg in ("unterstuetzen-ko-fi.svg", "unterstuetzen-github-sponsors.svg"):
+            self.assertTrue((self.root / "docs" / svg).exists(), svg)
+        readme = (self.root / "README.md").read_text(encoding="utf-8")
+        self.assertIn("(docs/unterstuetzen-github-sponsors.svg)](https://github.com/sponsors/MarkusKeller8200)", readme)
+        for n in manifest.files(self.root):
+            text = (self.root / n).read_text(encoding="utf-8", errors="replace")
+            self.assertNotIn("storage.ko-fi.com", text, n)
+            self.assertNotIn("ko-fi.com/widgets", text, n)
+
+    def test_sponsor_pflicht_in_start_checkliste(self):
+        answers = Path(self.tmp.name) / "antworten.toml"
+        answers.write_text(toml_dump({**ANTWORTEN["web"], "sponsor_github": "keines", "sponsor_ko_fi": "keines"}), encoding="utf-8")
+        r = run(PY, str(BP / "start.py"), "--ziel", str(self.root), "--antworten", str(answers), check=False)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("mindestens ein Weg zum Unterstützen", r.stdout + r.stderr)
 
     def test_about_unvollstaendig_bricht_ab(self):
         """#55: ohne Beschreibung bzw. mit weniger als 3 Topics bricht apply.py ab; der Probelauf zeigt nur den Hinweis."""
@@ -913,7 +958,10 @@ class Vorlagenkopie(unittest.TestCase):
     def test_aufraeumen(self):
         self.apply("--aufraeumen", "--ja")
         Ziel.assert_schlank(self)
-        for n in ("CHECKLISTE.md", "START-CHECKLISTE.md", ".github/blueprint-repo.toml", ".github/FUNDING.yml",
+        funding = (self.root / ".github" / "FUNDING.yml").read_text(encoding="utf-8")
+        self.assertNotEqual(funding, (SOURCE / ".github" / "FUNDING.yml").read_text(encoding="utf-8"),
+                            "FUNDING.yml des Projekts (#59) statt der des Blueprints")
+        for n in ("CHECKLISTE.md", "START-CHECKLISTE.md", ".github/blueprint-repo.toml",
                   ".github/blueprint/apply.py", ".github/blueprint/start.py", ".github/workflows/blueprint-site.yml",
                   ".github/workflows/blueprint-anwenden.yml", ".github/blueprint/templates/README.md"):
             self.assertFalse((self.root / n).exists(), f"{n} ist noch da")

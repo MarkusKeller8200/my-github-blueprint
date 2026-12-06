@@ -223,6 +223,21 @@ def check_license(cfg: dict, files, public: bool, info: dict | None = None) -> d
                                     "erleichtert das spätere Öffentlich-Stellen")
 
 
+def check_sponsoring(files) -> list[dict]:
+    """Sponsor-Seite (#59): in jedem Repository FUNDING.yml mit mindestens einem Eintrag und docs/UNTERSTUETZEN.md."""
+    g = "Dokumente"
+    fund = files.read(".github/FUNDING.yml") or ""
+    eintraege = [l.split(":", 1)[0].strip() for l in fund.splitlines()
+                 if re.match(r"^\s*[a-z_]+\s*:\s*\S", l) and not l.lstrip().startswith("#")]
+    out = [_result(g, "Sponsor-Seite: .github/FUNDING.yml", BESTANDEN if eintraege else NICHT,
+                   ", ".join(eintraege) if eintraege else ("FUNDING.yml fehlt" if not fund else "ohne Eintrag")
+                   + " – [sponsoring] ausfüllen (z. B. github, ko_fi) und apply.py ausführen")]
+    ok = files.read("docs/UNTERSTUETZEN.md") is not None
+    out.append(_result(g, "Sponsor-Seite: docs/UNTERSTUETZEN.md", BESTANDEN if ok else NICHT,
+                       "" if ok else "fehlt – [sponsoring] ausfüllen und apply.py ausführen"))
+    return out
+
+
 def check_documents(cfg: dict, files, public: bool, info: dict | None = None) -> list[dict]:
     g = "Dokumente"
     out = []
@@ -235,6 +250,7 @@ def check_documents(cfg: dict, files, public: bool, info: dict | None = None) ->
         hit = first(files, names)
         out.append(_result(g, label, BESTANDEN if hit else NICHT, hit or f"{names[0]} fehlt – apply.py anwenden"))
     out.append(check_license(cfg, files, public, info))
+    out += check_sponsoring(files)
     log = files.read("CHANGELOG.md")
     ok = bool(log and release.UNRELEASED in log)
     out.append(_result(g, "CHANGELOG mit «Unveröffentlicht»", BESTANDEN if ok else NICHT,

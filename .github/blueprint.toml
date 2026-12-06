@@ -81,10 +81,11 @@ pflicht_pruefungen = []           # Status-Checks vor dem Merge (Job-Namen, z. B
 lineare_historie = "auto"         # keine Merge-Commits auf dem Standard-Branch; auto: öffentlich an
 
 [sponsoring]
-# Nur bei öffentlichen Repositorys: erzeugt .github/FUNDING.yml und docs/UNTERSTUETZEN.md. Leer = nicht anzeigen.
-github = ""                       # GitHub-Benutzer mit GitHub Sponsors (Profil muss freigeschaltet sein)
+# Pflicht in jedem Repository, auch privat (#59): erzeugt .github/FUNDING.yml, docs/UNTERSTUETZEN.md und die Knöpfe
+# (docs/unterstuetzen-*.svg, README, Pages-Seite). Mindestens ein Eintrag; die Start-Checkliste fragt danach.
+github = "MarkusKeller8200"       # GitHub-Benutzer mit GitHub Sponsors (Profil muss freigeschaltet sein)
 buy_me_a_coffee = ""              # Benutzername bei buymeacoffee.com
-ko_fi = ""                        # Benutzername bei ko-fi.com
+ko_fi = "markussxch"              # Benutzername bei ko-fi.com
 liberapay = ""                    # Benutzername bei liberapay.com
 links = []                        # bis 4 eigene Links, z. B. TWINT-/PayPal-Spendenlink oder Projektseite
 

@@ -14,6 +14,11 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 - **About ist zwingend (#55):** `apply.py` bricht ab (ausser im Probelauf), solange die Beschreibung fehlt oder weniger
   als drei Topics gesetzt sind; die Website fällt auf «auto» zurück. «Include in the home page» gilt 14 Tage nach
   `[start] datum` ohne Bestätigung als «nicht bestanden», die Konformität legt dann ein Issue an
+- **Sponsor-Seite in jedem Projekt (#59):** `.github/FUNDING.yml` und `docs/UNTERSTUETZEN.md` entstehen auch in
+  privaten Repositorys; Vorgabe GitHub Sponsors `MarkusKeller8200` und Ko-fi `markussxch`, die Start-Checkliste fragt
+  danach (mindestens ein Weg). Die Knöpfe `docs/unterstuetzen-*.svg` stehen in `docs/UNTERSTUETZEN.md` (neu mit
+  «Unterstützt von») und im README neuer Projekte; die Konformität prüft beide Dateien, öffentlich ist der Schalter
+  «Sponsorships» ein Punkt «Von Hand» zum Erledigen. Der Blueprint zeigt jetzt auch GitHub Sponsors
 - **Branch-Schutz (#60):** `branch_schutz = false` nur noch mit Begründung (`branch_schutz_ohne`), sonst «nicht
   bestanden»; ohne Admin-Rechte meldet `apply.py` den fehlenden Schutz als «fehlgeschlagen» mit Anleitung
 - **CodeQL bei reinen Doku-Änderungen überspringen:** «CodeQL erweitert» analysiert keine Pull Requests bzw. Pushes

@@ -97,7 +97,7 @@ Wie jede Einstellung angewendet wird: **API** setzt `apply.py`, sofern es mit Ad
 | Wiki | Braucht es ein Wiki? Bei privaten Repositorys nur mit kostenpflichtigem Plan. | `repository.wiki` | aus / an | API |
 | Issues | Issues eingeschaltet? «Auto-close issues with merged linked pull requests»? | `repository.issues` | an / an | API; Auto-close von Hand |
 | Issue-Rechte | Wer darf Issues anlegen? Privat nur Mitwirkende, öffentlich alle mit GitHub-Konto. Bei Spam vorübergehend «Interaction limits». | – | – | von Hand bei Bedarf |
-| Sponsoring | Wie kann man unterstützen? GitHub Sponsors, Buy Me a Coffee, Ko-fi, Liberapay, eigene Links (z. B. TWINT, PayPal) | `[sponsoring]` | – / nach Wahl | Dateien `FUNDING.yml` und `docs/UNTERSTUETZEN.md`; Schalter «Sponsorships» von Hand |
+| Sponsoring | Wie kann man unterstützen? GitHub Sponsors, Buy Me a Coffee, Ko-fi, Liberapay, eigene Links (z. B. TWINT, PayPal) | `[sponsoring]` | Pflicht in jedem Repository, auch privat; Vorgabe GitHub Sponsors `MarkusKeller8200` und Ko-fi `markussxch` | Dateien `FUNDING.yml`, `docs/UNTERSTUETZEN.md` (mit «Unterstützt von»), Knöpfe `docs/unterstuetzen-*.svg` in README und Pages-Seite; öffentlich Schalter «Sponsorships» von Hand |
 | Preserve this repository | Soll das Repository ins GitHub Archive Program? Nur öffentlich. | – | – / an | von Hand |
 | Discussions | Gibt es ein Forum für Fragen und Ideen? | `repository.diskussionen` | aus / an | API |
 | Projects | Sollen Planungs-Boards verfügbar sein? | `repository.projekte` | an / an | API |

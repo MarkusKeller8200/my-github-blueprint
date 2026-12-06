@@ -94,6 +94,18 @@ def _owner() -> str:
     return m.group(1) if m else ""
 
 
+def _sponsoring_vorgabe(key: str) -> str:
+    """Vorgabe für [sponsoring] aus der Konfigurationsvorlage des Blueprints (GitHub Sponsors, Ko-fi)."""
+    try:
+        with open(SOURCE / ".github" / "blueprint.toml", "rb") as fh:
+            return str(tomllib.load(fh).get("sponsoring", {}).get(key, ""))
+    except (OSError, tomllib.TOMLDecodeError):
+        return ""
+
+
+KEIN_KONTO = "keines"
+
+
 def _first_tech(a: dict) -> str:
     return (a.get("technik") or [""])[0]
 
@@ -217,6 +229,17 @@ FRAGEN = [
          vorgabe=lambda a: _owner() or a.get("name", ""),
          klick=lambda a: _uniq([_owner(), a.get("name", ""), "Die Mitwirkenden des Projekts"])[:4],
          hilfe="Person bzw. Organisation, der die Rechte gehören – meist die Eigentümerin bzw. der Eigentümer des Repositorys"),
+    dict(id="sponsor_github", chip="GitHub Sponsors", teil="B · Verantwortung und Sichtbarkeit",
+         frage="Über welches Konto kann man das Projekt mit GitHub Sponsors unterstützen?", typ="text",
+         vorgabe=lambda a: _sponsoring_vorgabe("github") or _owner(),
+         klick=lambda a: _uniq([_sponsoring_vorgabe("github"), _owner(), KEIN_KONTO])[:4],
+         hilfe="Sponsor-Seite ist Pflicht in jedem Projekt, auch privat (FUNDING.yml, docs/UNTERSTUETZEN.md, Knöpfe); "
+               "«keines» = ohne GitHub Sponsors"),
+    dict(id="sponsor_ko_fi", chip="Ko-fi", teil="B · Verantwortung und Sichtbarkeit",
+         frage="Und über welchen Namen bei Ko-fi?", typ="text",
+         vorgabe=lambda a: _sponsoring_vorgabe("ko_fi") or KEIN_KONTO,
+         klick=lambda a: _uniq([_sponsoring_vorgabe("ko_fi"), KEIN_KONTO])[:4],
+         hilfe="mindestens einer der beiden Wege; weitere (Buy Me a Coffee, Liberapay, TWINT-Link) in [sponsoring]"),
     # --- C · Technik und Grundgerüst --------------------------------------------------------------------------------
     dict(id="technik", ab=["art"], chip="Technik", teil="C · Technik und Grundgerüst", frage="In welchen Programmiersprachen wird entwickelt?",
          typ="mehrfach", optionen=TECH, pflicht=True,
@@ -374,6 +397,11 @@ def parse(q: dict, raw: str, answers: dict | None = None):
     return pick(raw)
 
 
+def _konto(value) -> str:
+    v = str(value or "").strip()
+    return "" if v.lower() in ("", KEIN_KONTO, "keine", "-") else v
+
+
 def check(q: dict, value, answers: dict) -> str:
     if required(q, answers) and value in (None, "", []):
         return "Pflichtangabe"
@@ -386,6 +414,8 @@ def check(q: dict, value, answers: dict) -> str:
             return f"unbekannt: {', '.join(bad)}"
     if q["id"] == "lizenz" and value == "keine" and answers.get("sichtbarkeit") == "öffentlich":
         return "öffentliche Repositorys brauchen eine Lizenz"
+    if q["id"] == "sponsor_ko_fi" and _konto(value) == "" and _konto(answers.get("sponsor_github")) == "":
+        return "mindestens ein Weg zum Unterstützen (GitHub Sponsors oder Ko-fi) – Pflicht in jedem Projekt"
     if q["id"] == "themen" and value is not None and len({topic(v) for v in value if topic(v)}) < 3:
         return "mindestens drei Topics"
     if q["id"] == "webseite" and value and value not in ("automatisch", "Doku-Ordner", "auto", "docs") \
@@ -441,6 +471,7 @@ def settings_from(a: dict) -> list[tuple[str, str, object]]:
         ("projekt", "sprachen_auslieferung", langs if len(langs) > 1 else []),
         ("projekt", "lizenz", "" if a.get("lizenz") in (None, "", "keine") else a["lizenz"]), ("projekt", "lizenz_inhaber", a.get("lizenz_inhaber") or ""),
         ("repository", "sichtbarkeit", "oeffentlich" if a.get("sichtbarkeit") == "öffentlich" else "privat"),
+        ("sponsoring", "github", _konto(a.get("sponsor_github"))), ("sponsoring", "ko_fi", _konto(a.get("sponsor_ko_fi"))),
         ("repository", "beschreibung", a.get("zweck") or ""),
         ("repository", "themen", _uniq([topic(x) for x in a.get("themen") or [] if topic(x)])[:20]),
         ("repository", "webseite", {"automatisch": "auto", "Doku-Ordner": "docs", "": "auto"}.get(a.get("webseite") or "", a.get("webseite"))),

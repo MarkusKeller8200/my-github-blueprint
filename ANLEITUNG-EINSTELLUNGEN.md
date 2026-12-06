@@ -63,7 +63,8 @@ API. Empfehlung:
 | Social Preview (1280×640) | nach Bedarf – Bild mit `social_preview.py` erzeugen, von Hand hochladen | Settings → General → Social preview |
 | Planung: GitHub-Projekt (Board) | nach Bedarf – für kleine Projekte genügen Meilensteine | `gh project create …`, docs/GITHUB-ABLAUF.md |
 | Codespaces-Prebuilds | nach Bedarf | Settings → Codespaces |
-| Sponsorships, Preserve (Archive Program) | nach Bedarf (öffentlich) | Settings → Features / Archives |
+| Sponsorships | erledigen (öffentlich) | Settings → Features |
+| Preserve (Archive Program) | nach Bedarf (öffentlich) | Settings → Archives |
 | Interaction limits | nur vorübergehend bei Spam | Settings → Interaction limits |
 
 ### Mit Claude im eingebauten Browser (mit Zustimmung)

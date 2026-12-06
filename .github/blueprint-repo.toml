@@ -41,8 +41,8 @@ pflicht_pruefungen = []           # Status-Checks, die vor dem Merge grün sein 
 lineare_historie = "auto"         # keine Merge-Commits auf dem Standard-Branch; auto: öffentlich an
 
 [sponsoring]
-# Nur bei öffentlichen Repositorys: erzeugt .github/FUNDING.yml und docs/UNTERSTUETZEN.md. Leer = nicht anzeigen.
-github = ""                       # GitHub-Benutzer mit GitHub Sponsors (Profil muss freigeschaltet sein)
+# Unterstützungsmöglichkeiten des Blueprints selbst (.github/FUNDING.yml)
+github = "MarkusKeller8200"       # GitHub-Benutzer mit GitHub Sponsors (Profil muss freigeschaltet sein)
 buy_me_a_coffee = ""              # Benutzername bei buymeacoffee.com
 ko_fi = "markussxch"              # Benutzername bei ko-fi.com
 liberapay = ""                    # Benutzername bei liberapay.com

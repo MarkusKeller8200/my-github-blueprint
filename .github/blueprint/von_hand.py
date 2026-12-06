@@ -65,7 +65,7 @@ PUNKTE: list[dict] = [
     {"id": "codespaces", "art": "nach Bedarf", "bereich": "Codespaces", "browser": False,
      "seite": "https://github.com/{repo}/settings/codespaces", "ort": "Codespaces", "schalter": [], "wert": "Prebuilds nur bei Bedarf",
      "titel": "Codespaces: Prebuilds nur bei Bedarf"},
-    {"id": "sponsorships", "art": "nach Bedarf", "bereich": "Features", "browser": True, "nur": "oeffentlich",
+    {"id": "sponsorships", "art": "erledigen", "bereich": "Features", "browser": True, "nur": "oeffentlich",
      "seite": "https://github.com/{repo}/settings", "ort": "General → Features", "schalter": ["Sponsorships"], "wert": "an",
      "titel": "Sponsorships: Sponsor-Knopf aus .github/FUNDING.yml zeigen"},
     {"id": "archive_program", "art": "nach Bedarf", "bereich": "Archives", "browser": True, "nur": "oeffentlich",
