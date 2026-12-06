@@ -134,7 +134,10 @@ def rulesets(cfg: dict, public: bool) -> list[dict]:
 
 
 def funding(cfg: dict) -> str:
-    """Inhalt für .github/FUNDING.yml (leer = keine Unterstützungsmöglichkeiten konfiguriert)."""
+    """Inhalt für .github/FUNDING.yml (leer = keine Unterstützungsmöglichkeiten konfiguriert oder proprietäre Lizenz, #94)."""
+    lic = str(cfg.get("projekt", {}).get("lizenz", "")).strip()
+    if lic.lower() in ("proprietär", "proprietaer", "proprietary", "alle rechte vorbehalten") or lic.startswith("LicenseRef-"):
+        return ""
     s = cfg.get("sponsoring", {})
     lines = []
     for key in FUNDING_KEYS:

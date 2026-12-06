@@ -473,6 +473,7 @@ class Einzelteile(unittest.TestCase):
 
     def test_konformitaet_sponsoring(self):
         import konformitaet as k
+        import settings
 
         class Files:
             def __init__(self, data):
@@ -485,6 +486,10 @@ class Einzelteile(unittest.TestCase):
         voll = k.check_sponsoring(Files({".github/FUNDING.yml": "github: x\nko_fi: y\n", "docs/UNTERSTUETZEN.md": "x"}))
         self.assertTrue(all(r["status"] == k.BESTANDEN for r in voll))
         self.assertIn("ko_fi", voll[0]["hinweis"])
+        # #94: proprietäre Lizenz – keine Sponsor-Seite nötig
+        prop = k.check_sponsoring(Files({}), {"projekt": {"lizenz": "proprietär"}})
+        self.assertEqual([r["status"] for r in prop], [k.NA])
+        self.assertEqual(settings.funding({"projekt": {"lizenz": "proprietär"}, "sponsoring": {"github": "x"}}), "")
 
     def test_konformitaet_pages(self):
         import konformitaet as k
@@ -499,6 +504,10 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(k.check_pages(cfg, {"has_pages": True}, Fake(), lambda u: True)[0]["status"], k.BESTANDEN)
         self.assertEqual(k.check_pages(cfg, {"has_pages": True}, Fake(), lambda u: False)[0]["status"], k.NICHT)
         self.assertEqual(k.check_pages(cfg, {"has_pages": True}, Fake(), lambda u: None)[0]["status"], k.OFFEN)
+        # #94: Schutzbedarf vertraulich – Pages freiwillig; wer es trotzdem einschaltet, wird geprüft
+        vertr = {"pages": {"aktiv": False}, "datenschutz": {"schutzbedarf": "vertraulich"}}
+        self.assertEqual(k.check_pages(vertr, {"has_pages": False}, Fake())[0]["status"], k.NA)
+        self.assertEqual(k.check_pages({**vertr, "pages": {"aktiv": True}}, {"has_pages": False}, Fake())[0]["status"], k.NICHT)
 
     def test_konformitaet_releases(self):
         """#58: freigegebene Version ohne Release, geschlossener Meilenstein ohne Release, 60 Tage ohne Release."""
@@ -724,6 +733,19 @@ class Ziel(unittest.TestCase):
 
     def apply(self, *extra: str, check: bool = True) -> subprocess.CompletedProcess:
         return run(PY, str(BP / "apply.py"), "--ziel", str(self.root), "--repo", "test/projekt", "--nur-dateien", *extra, check=check)
+
+    def test_proprietaer_vertraulich(self):
+        """#94: proprietäre Lizenz ohne Sponsor-Seite, Schutzbedarf «vertraulich» ohne Pflicht-Pages."""
+        self.start("web", {"lizenz": "proprietär", "lizenz_inhaber": "Markus Keller",
+                           "daten": "besonders schützenswert", "schutzbedarf": "vertraulich"})
+        self.assertFalse(config(self.root)["pages"]["aktiv"])
+        self.apply()
+        self.assertFalse((self.root / ".github" / "FUNDING.yml").exists())
+        self.assertFalse((self.root / "docs" / "UNTERSTUETZEN.md").exists())
+        self.assertFalse((self.root / ".github" / "workflows" / "pages.yml").exists())
+        lizenz = (self.root / "LICENSE").read_text(encoding="utf-8")
+        self.assertIn("Markus Keller", lizenz)
+        self.assertIn("Alle Rechte vorbehalten", lizenz)
 
     def test_sponsor_seite_auch_privat(self):
         """#59: FUNDING.yml, docs/UNTERSTUETZEN.md und die Knöpfe in jedem Projekt, ohne Nachladen von ko-fi.com."""

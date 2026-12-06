@@ -44,6 +44,20 @@ UNRELEASED = "## [Unveröffentlicht]"
 SEC_START, SEC_END = "<!-- blueprint:versionen -->", "<!-- /blueprint:versionen -->"
 
 
+PROPRIETAER = {"proprietär", "proprietaer", "proprietary", "alle rechte vorbehalten"}
+
+
+def proprietaer(cfg: dict) -> bool:
+    """Proprietäre Lizenz (projekt.lizenz «proprietär» bzw. «LicenseRef-…»): keine Sponsor-Seite nötig."""
+    lic = str(cfg.get("projekt", {}).get("lizenz", "")).strip()
+    return lic.lower() in PROPRIETAER or lic.startswith("LicenseRef-")
+
+
+def vertraulich(cfg: dict) -> bool:
+    """Schutzbedarf «vertraulich» oder «geheim»: GitHub Pages ist freiwillig, weil die Seite öffentlich ist."""
+    return str(cfg.get("datenschutz", {}).get("schutzbedarf", "")).strip().lower() in ("vertraulich", "geheim")
+
+
 def config() -> dict:
     with open(CONFIG, "rb") as fh:
         return tomllib.load(fh)

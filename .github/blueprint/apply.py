@@ -285,7 +285,7 @@ def features(cfg: dict) -> set[str]:
     if p.get("nur_doku", False):
         on.add("doku")
     for key, *_ in KNOEPFE:
-        if str(cfg.get("sponsoring", {}).get(key, "")).strip():
+        if str(cfg.get("sponsoring", {}).get(key, "")).strip() and not release.proprietaer(cfg):
             on.add(f"sponsor:{key}")
     return on
 
@@ -293,6 +293,8 @@ def features(cfg: dict) -> set[str]:
 def knoepfe(cfg: dict, prefix: str = "", html: bool = False) -> str:
     """Knöpfe «Unterstützen» als Markdown bzw. HTML; prefix = Pfad zu den SVG-Dateien (z. B. «docs/»)."""
     s, out = cfg.get("sponsoring", {}), []
+    if release.proprietaer(cfg):                         # proprietär: keine Unterstützungsknöpfe (#94)
+        return ""
     for key, svg, label, url in KNOEPFE:
         name = str(s.get(key, "")).strip()
         if not name:
@@ -755,7 +757,8 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
                 (root / dst).parent.mkdir(parents=True, exist_ok=True)
                 (root / dst).write_text(content, encoding="utf-8")
 
-    # Unterstützung (#59): in jedem Repository, auch privat (der Sponsor-Knopf erscheint erst öffentlich)
+    # Unterstützung (#59): in jedem Repository, auch privat (der Sponsor-Knopf erscheint erst öffentlich);
+    # nicht bei proprietärer Lizenz (#94)
     fund = settings.funding(cfg)
     for dst, content in ((".github/FUNDING.yml", fund), ("docs/UNTERSTUETZEN.md", render((TEMPLATES / "docs/UNTERSTUETZEN.md").read_text(encoding="utf-8"), ctx) if fund else "")):
         if not content:
@@ -849,6 +852,13 @@ def license_file(cfg: dict, root: Path, rep: Report) -> None:
         return
     key = re.sub(r"-(or-later|only)$", "", spdx.lower())
     holder = p.get("lizenz_inhaber") or p.get("name", "")
+    if release.proprietaer(cfg):                         # proprietär (#94): kurzer eigener Text statt GitHub-Vorlage
+        import datetime
+        rep.do("Datei LICENSE angelegt (proprietär" + (f", {holder}" if holder else "") + ")")
+        if not rep.dry:
+            target.write_text(f"Copyright (c) {datetime.date.today().year} {holder}\n\nAlle Rechte vorbehalten. "
+                              "Nutzung, Weitergabe und Änderung nur mit schriftlicher Erlaubnis.\n", encoding="utf-8")
+        return
     r = subprocess.run(["gh", "api", f"licenses/{key}", "--jq", ".body"], capture_output=True, text=True, encoding="utf-8")
     quelle = "Vorlage von GitHub"
     body = r.stdout if r.returncode == 0 else ""
