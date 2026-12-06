@@ -6,6 +6,16 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.2.1] – 2026-12-06
+
+### Neu
+- **Webseite mit Version und Release-Notes:** Die Blueprint-Seite zeigt die aktuelle Version und die Neuerungen; die
+  Seite `versionen.html` listet alle Versionen mit den Notes aus diesem CHANGELOG. `site_bauen.py` baut beides, der
+  Workflow «blueprint-site» läuft auch bei Änderungen an VERSION und CHANGELOG. In Projekte kommt davon nichts
+
+### Geändert
+- CHANGELOG 0.2.0: doppelter Abschnitt «Neu» zusammengeführt
+
 ## [0.2.0] – 2026-12-06
 
 ### Neu
