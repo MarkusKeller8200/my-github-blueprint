@@ -39,7 +39,7 @@ jobs:
           fi
           python3 .github/blueprint/konformitaet.py --alle "$OWNER" --private anzahl --datei "$RUNNER_TEMP/uebersicht.md"
           echo "datei=$RUNNER_TEMP/uebersicht.md" >> "$GITHUB_OUTPUT"
-      - name: Issue «Projekte: Übersicht»
+      - name: "Issue «Projekte: Übersicht»"
         if: ${{ steps.pruefen.outputs.datei != '' }}
         env:
           GH_TOKEN: ${{ github.token }}
