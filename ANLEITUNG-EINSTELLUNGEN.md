@@ -54,7 +54,7 @@ API. Empfehlung:
 
 | Punkt | Empfehlung | Wo |
 |---|---|---|
-| About → «Include in the home page» | **erledigen:** Releases an, Deployments an (bei Umgebungen oder GitHub Pages), Packages nur bei veröffentlichten Paketen. Danach in `.github/blueprint.toml` `[konformitaet] startseite_geprueft = true` (per PR) | Repo-Startseite → Zahnrad bei «About» |
+| About → «Include in the home page» | **erledigen:** Releases an, Deployments an (bei Umgebungen oder GitHub Pages), Packages nur bei veröffentlichten Paketen. Danach in `.github/blueprint.toml` `[konformitaet] von_hand_erledigt` um `startseite` ergänzen (per PR; `startseite_geprueft = true` gilt weiter) | Repo-Startseite → Zahnrad bei «About» |
 | Releases: «Enable release immutability» | **erledigen** | Settings → General → Releases |
 | Pushes: «Limit how many branches and tags can be updated in a single push» | **erledigen** (öffentlich: an, 5) | Settings → General → Pushes |
 | Issues: «Auto-close issues with merged linked pull requests» | **erledigen.** Achtung: schliesst Issues, die im PR mit «Closes/Fixes #n» verlinkt sind – Agenten schreiben darum nur «Refs #n», geschlossen wird nach dem Test | Settings → General → Issues |
@@ -66,6 +66,23 @@ API. Empfehlung:
 | Sponsorships, Preserve (Archive Program) | nach Bedarf (öffentlich) | Settings → Features / Archives |
 | Interaction limits | nur vorübergehend bei Spam | Settings → Interaction limits |
 
+### Mit Claude im eingebauten Browser (mit Zustimmung)
+
+Die Punkte stehen mit **Kennung, Seite, Schalter-Text und Sollwert** in `.github/blueprint/von_hand.py`
+(`python3 .github/blueprint/von_hand.py` zeigt die offenen, `--json` liefert sie für Agenten). Damit kann ein
+KI-Agent sie im **eingebauten Browser** der Claude-Desktop-App setzen, in dem die verantwortliche Person bei GitHub
+angemeldet ist:
+
+1. Agent zeigt die offenen Punkte (Art «erledigen», Sollwert) und fragt um **Zustimmung** – je Punkt oder für die
+   ganze Liste. Ohne ausdrückliches Ja im Chat ändert er nichts.
+2. Agent öffnet die Seite, setzt genau den genannten Schalter auf den Sollwert und speichert. Verlangt GitHub eine
+   Bestätigung (Passkey, Passwort, 2FA), macht das die Person selbst; der Agent gibt nie Zugangsdaten ein.
+3. Agent prüft den gespeicherten Wert auf der Seite und trägt die Kennung in `.github/blueprint.toml`
+   `[konformitaet] von_hand_erledigt` ein (per PR). «Konformität prüfen» zeigt danach die Gruppe «Von Hand» als
+   bestanden.
+
+Punkte «nach Bedarf» und «nichts tun» setzt der Agent nur auf ausdrücklichen Wunsch.
+
 ## E · Danach
 
 - **Einstellungen ändern:** Wert in `.github/blueprint.toml` anpassen → PR → Merge. Der Workflow läuft beim Push auf
@@ -75,4 +92,4 @@ API. Empfehlung:
 - **Token abgelaufen:** neues Token wie in Teil A, Wert in Teil B ersetzen. Ohne gültiges Token meldet der Workflow
   nur einen Hinweis und ändert nichts.
 - **Abschluss prüfen:** `python3 .github/blueprint/apply.py --ziel ../projekt --pruefen` – offen bleibt höchstens
-  «Include in the home page», bis `startseite_geprueft = true` gesetzt ist.
+  «Include in the home page», bis `startseite` in `von_hand_erledigt` steht (bzw. `startseite_geprueft = true`).

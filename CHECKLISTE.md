@@ -32,7 +32,7 @@ Teil B nur für neue Repositorys, Teil C nur für bestehende.
 
 ### About und Umgebungen (Pflicht)
 - [ ] Mindestens drei Topics für «About» (`repository.themen`) und eine Website (`repository.webseite`: eigene Adresse, `"auto"` oder `"docs"`)?
-- [ ] «Include in the home page» (Releases, Deployments, Packages) von Hand gesetzt? Danach `[konformitaet] startseite_geprueft = true`.
+- [ ] «Include in the home page» (Releases, Deployments, Packages) von Hand gesetzt? Danach `[konformitaet] von_hand_erledigt` um `startseite` ergänzen. Übrige Punkte von Hand: `von_hand.py` – auch mit Claude im eingebauten Browser (mit Zustimmung).
 - [ ] **Web:** Braucht es Entwicklung, Test und Produktion getrennt? (`[betrieb] umgebungen`, z. B. `["entwicklung", "test", "produktion"]`; `[]` = bewusst keine). Details je Umgebung in `[[umgebungen]]`.
 - [ ] **Desktop:** Kanäle Entwicklung, Beta, Stabil (`[betrieb] kanaele`) – über Developer Releases, Vorabversionen und finale Versionen.
 - [ ] Workflow «Konformität prüfen» monatlich (`[konformitaet] workflow`, Label `blueprint`)?

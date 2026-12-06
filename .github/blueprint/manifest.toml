@@ -217,6 +217,10 @@ muster = ".github/blueprint/konformitaet.py"
 art = "laufzeit"           # immer: auch für «apply.py --pruefen» und lokale Prüfungen im Projekt
 
 [[eintrag]]
+muster = ".github/blueprint/von_hand.py"
+art = "laufzeit"           # immer: Liste «von Hand» für Menschen und Agenten (eingebauter Browser, mit Zustimmung)
+
+[[eintrag]]
 muster = ".github/workflows/einstellungen.yml"
 art = "laufzeit"
 wenn = ["einstellungen"]

@@ -18,6 +18,7 @@ Pflichtregeln (Gruppen):
 - Issues und Meilensteine: Formulare Fehler/Verbesserung/Funktion, Status-Labels, Sammlungen bzw. Release-Meilenstein
 - Versionierung: Versionsdatei mit SemVer, Release-Gate, Workflow release.yml
 - Umgebungen: DEV/TEST/PROD wie in [betrieb] umgebungen festgelegt (Web); Kanäle über Vorabversionen (Desktop)
+- Von Hand: empfohlene Schalter ohne API (von_hand.py), bestätigt in [konformitaet] von_hand_erledigt
 - Schutz: Standard-Branch und Versions-Tags per Ruleset geschützt, Pflicht-Prüfungen vor dem Merge (wie
   [repository] branch_schutz und pflicht_pruefungen); fehlt das, wirkt «Einstellungen anwenden» nicht (Secret)
 - KI-Übergabe: AGENTS.md mit Abschnitt «GitHub-Ablauf», docs/UEBERGABE.md, docs/PROJEKTSTAND.md
@@ -166,10 +167,25 @@ def check_about(cfg: dict, info: dict | None, repo: str) -> list[dict]:
 
 
 def check_startseite(cfg: dict, repo: str) -> dict:
-    done = bool(cfg.get("konformitaet", {}).get("startseite_geprueft", False))
+    done = bool(cfg.get("konformitaet", {}).get("startseite_geprueft", False)) or \
+        "startseite" in cfg.get("konformitaet", {}).get("von_hand_erledigt", [])
     return _result("About", "Include in the home page (Releases, Packages, Deployments)", BESTANDEN if done else OFFEN,
                    "" if done else f"GitHub bietet keine API: von Hand prüfen (https://github.com/{repo or 'OWNER/REPO'} → "
-                                   "Zahnrad bei «About»), danach [konformitaet] startseite_geprueft = true")
+                                   "Zahnrad bei «About»), danach [konformitaet] von_hand_erledigt um «startseite» ergänzen")
+
+
+def check_von_hand(cfg: dict, repo: str, public: bool) -> list[dict]:
+    """Empfohlene Schalter ohne API (von_hand.py, Art «erledigen»): bestätigt über [konformitaet] von_hand_erledigt.
+    Lassen sich im eingebauten Browser mit Zustimmung der verantwortlichen Person setzen (ANLEITUNG Teil D)."""
+    import von_hand
+    out = []
+    for p in von_hand.liste(cfg, repo, public, alle=True):
+        if p["art"] != "erledigen" or p["id"] == "startseite":
+            continue
+        out.append(_result("Von Hand", p["titel"].split(" (")[0], BESTANDEN if p["erledigt"] else OFFEN,
+                           "" if p["erledigt"] else f"Sollwert {p['wert']} – {p['seite']} → {p['ort']}; danach "
+                           f"[konformitaet] von_hand_erledigt um «{p['id']}» ergänzen (auch mit Claude im eingebauten Browser)"))
+    return out
 
 
 def check_documents(cfg: dict, files, public: bool) -> list[dict]:
@@ -381,7 +397,7 @@ def run_checks(files, repo: str, blueprint_version: str = "", use_github: bool =
     cfg = cfg or {}
     return (check_about(cfg, info, repo) + check_documents(cfg, files, public) + check_issues(cfg, files, gh_)
             + check_versioning(cfg, files) + check_environments(cfg, gh_) + check_schutz(cfg, gh_)
-            + check_handover(cfg, files) + base)
+            + check_von_hand(cfg, repo, public) + check_handover(cfg, files) + base)
 
 
 # --- Bericht -------------------------------------------------------------------------------------------------
