@@ -7,8 +7,9 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 ## [Unveröffentlicht]
 
 ### Neu
-- Workflow «Branch aufräumen» von Hand startbar: löscht nachträglich alle Branches, deren PR schon gemergt ist
-  (Kopf-Commit unverändert, kein offener PR, nicht geschützt); Probelauf ist voreingestellt
+- Workflow «Branch aufräumen» nach dem Vorbild von EduKSX-Glossary: zusätzlich sonntags und von Hand (Probelauf
+  voreingestellt) für liegengebliebene Branches; gelöscht wird nur, was gemergt ist und seither keinen neuen Commit hat,
+  nie Branches mit offenem Pull Request. Gilt für PRs auf jeden Ziel-Branch, nicht nur main
 
 ## [0.1.0] – 2026-11-29
 
