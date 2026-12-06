@@ -10,7 +10,7 @@ erledigt = false
 datum = ""
 
 [projekt]
-name = "Mein Projekt"                       # voller Name, z. B. «SekBülach Intranet»
+name = "Mein Projekt"                       # voller Name, z. B. «Schul-Intranet»
 kurz = "Projekt"                            # kurzer Name für Release-Titel («Projekt 0.2.0»)
 # Art der Anwendung: «web» (Server/Browser), «desktop» (Installer/App für Windows, macOS, Linux) oder «beides».
 # Bestimmt die Vorgaben für «Fehler melden» (Browser bzw. Betriebssystem), die Betriebssysteme der Prüfungen,

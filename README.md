@@ -1,7 +1,7 @@
 # my-github-blueprint
 
 Vorlage für GitHub-Projekte: Meldungen als Issues mit Freigabe, Status-Labels, Meilensteine, Versionierung und
-Releases. Entstanden aus **TagStudio** (Desktop-Anwendung) und **SekBülach Intranet** (Web-Anwendung) und für
+Releases. Entstanden aus **TagStudio** (Desktop-Anwendung) und einer **Schul-Webanwendung** und für
 beide Arten gedacht.
 
 Der Blueprint bleibt hier. Ins Projekt kommt **nur, was es braucht**: die Workflows und Skripte der eingeschalteten

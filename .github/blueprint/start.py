@@ -178,7 +178,7 @@ def _version_files(a: dict) -> list[str]:
 FRAGEN = [
     # --- A · Projekt ---------------------------------------------------------------------------------------------
     dict(id="name", chip="Name", teil="A · Projekt", frage="Wie heisst das Projekt (voller Name)?", typ="text", pflicht=True,
-         hilfe="z. B. «SekBülach Intranet» oder «MarKusSXCH TagStudio»"),
+         hilfe="z. B. «Schul-Intranet» oder «MarKusSXCH TagStudio»"),
     dict(id="zweck", chip="Zweck", teil="A · Projekt", frage="Was soll das Projekt leisten, und für wen? (ein bis zwei Sätze)",
          typ="text", pflicht=True, hilfe="wird zur Beschreibung bei «About» und zum Ziel im Steckbrief"),
     dict(id="nichtziele", chip="Nichtziele", teil="A · Projekt", frage="Was gehört ausdrücklich nicht dazu (Nichtziele)?", typ="liste",
