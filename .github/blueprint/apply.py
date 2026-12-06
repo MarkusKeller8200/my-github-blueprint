@@ -815,7 +815,7 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
             deps = third_party.manifest_deps(root)
             data["items"] += [{"id": d["id"], "group": d["group"], "name": d["name"], "use": "", "license": "", "vermarkten": "", "url": "",
                                "check": d["check"]} for d in deps]
-            rep.do(f"Datei {target.relative_to(root)} angelegt ({len(deps)} Abhängigkeit(en) aus den Paketdateien)")
+            rep.do(f"Datei {target.relative_to(root).as_posix()} angelegt ({len(deps)} Abhängigkeit(en) aus den Paketdateien)")
             if not rep.dry:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(third_party.dump(data), encoding="utf-8")
@@ -823,7 +823,8 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
             data = json.loads(target.read_text(encoding="utf-8"))
         uebersicht = root / tp.get("lizenzuebersicht", "docs/LIZENZEN.md")
         if not uebersicht.exists():                       # Lizenzübersicht (#66), danach mit third_party.py --lizenzen
-            rep.do(f"Datei {uebersicht.relative_to(root)} angelegt (Lizenzübersicht aus {target.relative_to(root)})")
+            rep.do(f"Datei {uebersicht.relative_to(root).as_posix()} angelegt (Lizenzübersicht aus "
+                   f"{target.relative_to(root).as_posix()})")
             if not rep.dry:
                 uebersicht.parent.mkdir(parents=True, exist_ok=True)
                 uebersicht.write_text(third_party.lizenzen_md(data, target.relative_to(root).as_posix()), encoding="utf-8")
@@ -937,15 +938,48 @@ def sync_runtime(cfg: dict, root: Path, rep: Report, update: bool, gone: set[str
     return konflikte
 
 
-def ensure_config(root: Path, rep: Report) -> Path:
-    """.github/blueprint.toml im Ziel; fehlt sie, aus der Vorlage des Blueprints anlegen (Start-Checkliste offen)."""
+def github_visibility(repo: str) -> str:
+    """Tatsächliche Sichtbarkeit auf GitHub als Wert für repository.sichtbarkeit («oeffentlich»/«privat»); «» ohne Zugriff."""
+    if not repo:
+        return ""
+    try:
+        r = subprocess.run(["gh", "api", f"repos/{repo}", "-q", ".visibility"],
+                           capture_output=True, text=True, encoding="utf-8", timeout=60)
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+    return {"public": "oeffentlich", "private": "privat", "internal": "privat"}.get(r.stdout.strip().lower(), "") \
+        if r.returncode == 0 else ""
+
+
+def set_visibility(text: str, wert: str) -> str:
+    """repository.sichtbarkeit im TOML-Text setzen; Kommentar und übrige Zeilen bleiben."""
+    zeilen, im_abschnitt = text.splitlines(), False
+    for n, zeile in enumerate(zeilen):
+        if zeile.startswith("["):
+            im_abschnitt = re.match(r"^\[repository\]\s*(#.*)?$", zeile) is not None
+            continue
+        m = re.match(r'^(sichtbarkeit\s*=\s*)"[^"]*"(.*)$', zeile) if im_abschnitt else None
+        if m:
+            zeilen[n] = f'{m.group(1)}"{wert}"{m.group(2)}'
+            break
+    return "\n".join(zeilen) + "\n"
+
+
+def ensure_config(root: Path, rep: Report, sichtbarkeit: str = "") -> tuple[Path, str | None]:
+    """.github/blueprint.toml im Ziel; fehlt sie, aus der Vorlage des Blueprints anlegen (Start-Checkliste offen).
+    Die Sichtbarkeit kommt dann von GitHub (#78). → (Pfad, Text der neuen Datei bzw. None, wenn es sie schon gab)."""
     cfg_dst = root / ".github" / "blueprint.toml"
-    if not cfg_dst.exists():
-        rep.do("Datei .github/blueprint.toml angelegt (Vorlage – zuerst Start-Checkliste: start.py --ziel …)")
-        if not rep.dry:
-            cfg_dst.parent.mkdir(parents=True, exist_ok=True)
-            cfg_dst.write_text(config_template(), encoding="utf-8")
-    return cfg_dst
+    if cfg_dst.exists():
+        return cfg_dst, None
+    text = config_template()
+    if sichtbarkeit:
+        text = set_visibility(text, sichtbarkeit)
+    rep.do("Datei .github/blueprint.toml angelegt (Vorlage – zuerst Start-Checkliste: start.py --ziel …"
+           + (f"; Sichtbarkeit «{sichtbarkeit}» von GitHub übernommen" if sichtbarkeit else "") + ")")
+    if not rep.dry:
+        cfg_dst.parent.mkdir(parents=True, exist_ok=True)
+        cfg_dst.write_text(text, encoding="utf-8")
+    return cfg_dst, text
 
 
 # Schlüssel, deren Fehlen etwas bedeutet (Entscheid offen) – nie mit Vorgabewert ergänzen, sondern melden
@@ -1013,18 +1047,26 @@ def migrate_config(alt: str, vorlage: str) -> tuple[str, list[str]]:
     return text, added
 
 
-def migrate(config_path: Path, rep: Report) -> None:
-    """Konfiguration des Projekts um neue Abschnitte und Schlüssel der Vorlage ergänzen (nur mit --aktualisieren)."""
-    if not config_path.exists():
-        return
-    alt = config_path.read_text(encoding="utf-8")
+def migrate(config_path: Path, rep: Report, alt: str | None = None, sichtbarkeit: str = "") -> str | None:
+    """Konfiguration des Projekts um neue Abschnitte und Schlüssel der Vorlage ergänzen (nur mit --aktualisieren).
+    Fehlte repository.sichtbarkeit, gilt die Sichtbarkeit auf GitHub (#78). → ergänzter Text (auch im Probelauf, damit
+    er dieselben Prüfungen sieht wie der echte Lauf, #83) bzw. None ohne Konfiguration."""
+    if alt is None:
+        if not config_path.exists():
+            return None
+        alt = config_path.read_text(encoding="utf-8")
     neu, added = migrate_config(alt, (SOURCE / ".github" / "blueprint.toml").read_text(encoding="utf-8"))
     if not added:
-        return
+        return alt
+    if sichtbarkeit and "repository.sichtbarkeit" in added:
+        neu = set_visibility(neu, sichtbarkeit)
     rep.do(f".github/blueprint.toml: {len(added)} neue Einstellung(en) mit Vorgabewert ergänzt ({', '.join(added[:8])}"
-           + (f" … +{len(added) - 8}" if len(added) > 8 else "") + ")")
+           + (f" … +{len(added) - 8}" if len(added) > 8 else "") + ")"
+           + (f"; Sichtbarkeit «{sichtbarkeit}» von GitHub übernommen"
+              if sichtbarkeit and "repository.sichtbarkeit" in added else ""))
     if not rep.dry:
         config_path.write_text(neu, encoding="utf-8")
+    return neu
 
 
 def config_template() -> str:
@@ -1325,11 +1367,28 @@ def main() -> int:
             results = konformitaet.run_checks(konformitaet.LocalFiles(root), repo, version, not args.nur_dateien)
             print(konformitaet.text_report(results, repo))
             return 1 if konformitaet.counts(results)[konformitaet.NICHT] else 0
-        config_path = Path(args.config).resolve() if args.config else ensure_config(root, rep)
+    text: str | None = None                                  # Konfiguration, wie sie der echte Lauf sähe (#83)
+    sichtbarkeit = ""
+    if not self_mode:
+        cfg_datei = root / ".github" / "blueprint.toml"
+        alt = tomllib.loads(cfg_datei.read_text(encoding="utf-8")) if cfg_datei.exists() and not args.config else None
+        if alt is None or "sichtbarkeit" not in alt.get("repository", {}):
+            sichtbarkeit = github_visibility(args.repo or detect_repo(root))     # fehlt sie, gilt GitHub (#78)
+        if args.config:
+            config_path = Path(args.config).resolve()
+        else:
+            config_path, text = ensure_config(root, rep, sichtbarkeit)
 
     if args.aktualisieren and not self_mode and not args.nur_github:
-        migrate(config_path, rep)
-    cfg = load_config(config_path if config_path.exists() else SOURCE / ".github" / "blueprint.toml")
+        text = migrate(config_path, rep, text, sichtbarkeit) or text
+    if text is not None:
+        cfg = tomllib.loads(text)
+    else:
+        cfg = load_config(config_path if config_path.exists() else SOURCE / ".github" / "blueprint.toml")
+    if sichtbarkeit and "sichtbarkeit" not in cfg.get("repository", {}):
+        cfg.setdefault("repository", {})["sichtbarkeit"] = sichtbarkeit
+        rep.warn(f"repository.sichtbarkeit fehlt – «{sichtbarkeit}» von GitHub angenommen; in .github/blueprint.toml "
+                 "eintragen (oder mit --aktualisieren ergänzen lassen)")
     start = cfg.get("start")
     if not self_mode and start is not None and not start.get("erledigt", False):
         msg = ("Die Start-Checkliste ist noch nicht beantwortet ([start] erledigt = false). Zuerst "
@@ -1337,7 +1396,7 @@ def main() -> int:
         if not args.probelauf:
             print(f"✗ {msg}", file=sys.stderr)
             return 1
-        print(f"⚠ {msg}\n")
+        print(f"✗ {msg} Ohne --probelauf bricht apply.py hier ab.\n")      # wie der echte Lauf melden (#83)
     fehlt = [] if self_mode else about_problems(cfg)
     if fehlt and not args.probelauf:
         print("✗ About unvollständig (Pflicht, #55): " + "; ".join(fehlt) + ". In .github/blueprint.toml ergänzen bzw. "

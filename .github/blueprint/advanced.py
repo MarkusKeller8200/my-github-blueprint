@@ -9,6 +9,7 @@ Name sichtbar ist. Platzhalter müssen vor dem ersten Einsatz ersetzt werden.
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 from pathlib import Path
 from urllib.parse import quote
@@ -253,6 +254,13 @@ def security(cfg: dict, repo: str, rep, public: bool, current: dict, root: Path 
 
 # --- Deploy-Keys -----------------------------------------------------------------------------------------------
 
+def deploy_key_slug(titel: str) -> str:
+    """Dateiname für den Schlüssel: nur a–z, 0–9 und einfache Bindestriche («Server – Pull» → «server-pull», #80)."""
+    ersatz = {"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss"}
+    text = "".join(ersatz.get(c, c) for c in titel.lower())
+    return re.sub(r"[^a-z0-9]+", "-", text).strip("-") or "deploy-key"
+
+
 def deploy_keys(cfg: dict, repo: str, rep, root: Path) -> list[str]:
     """Vorgesehene Deploy-Keys: mit öffentlichem Schlüssel (Datei) anlegen, sonst als offener Punkt melden."""
     todo = []
@@ -275,7 +283,7 @@ def deploy_keys(cfg: dict, repo: str, rep, root: Path) -> list[str]:
             if not rep.dry:
                 _gh("-X", "POST", f"repos/{repo}/keys", input_json={"title": k["titel"], "key": path.read_text().strip(), "read_only": bool(k.get("nur_lesen", True))})
         else:
-            slug = k["titel"].lower().replace(" ", "-")
+            slug = deploy_key_slug(k["titel"])
             todo.append(f"Deploy-Key «{k['titel']}» ({k.get('zweck', '')}): ssh-keygen -t ed25519 -N '' -C '{repo} {k['titel']}' -f ~/.ssh/{slug} "
                         f"→ öffentlichen Teil eintragen: gh repo deploy-key add ~/.ssh/{slug}.pub -R {repo} -t '{k['titel']}'"
                         + ("" if k.get("nur_lesen", True) else " -w") + " (privaten Teil nur dort hinterlegen, wo er gebraucht wird)")

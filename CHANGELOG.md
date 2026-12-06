@@ -6,6 +6,19 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.6.0] – 2026-12-06
+
+### Behoben
+- **Sichtbarkeit von GitHub übernehmen (#78):** Fehlt `repository.sichtbarkeit` (neue Konfiguration aus der Vorlage oder
+  alte Konfiguration ohne den Schlüssel), übernimmt `apply.py` die tatsächliche Sichtbarkeit auf GitHub und schreibt sie
+  in `.github/blueprint.toml`. Ein öffentliches Repository endet so nicht mehr mit «✗ Sichtbarkeit». Ein ausdrücklich
+  gesetzter Widerspruch bleibt ein Fehler mit Hinweis auf `--sichtbarkeit`
+- **Probelauf wie der echte Lauf (#83):** Der Probelauf ergänzt die Konfiguration im Speicher genauso wie
+  `--aktualisieren` und meldet eine offene Start-Checkliste mit ✗ («ohne --probelauf bricht apply.py hier ab»), auch
+  wenn eine alte Konfiguration den Abschnitt `[start]` noch nicht hat
+- **Pfade mit / (#79):** Meldungen und erzeugte Dateien zeigen Pfade auch unter Windows mit `/`
+- **Deploy-Key-Dateiname (#80):** nur a–z, 0–9 und Bindestriche («Server – Pull» → `~/.ssh/server-pull`)
+
 ## [0.5.0] – 2026-12-06
 
 ### Neu

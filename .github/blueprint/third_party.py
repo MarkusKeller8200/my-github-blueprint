@@ -404,7 +404,7 @@ def publish(text: str, changed: bool, label: str) -> None:
 
 def main(argv: list[str]) -> int:
     path, conf = data_path(), settings()
-    rel = os.path.relpath(path, ROOT)
+    rel = Path(os.path.relpath(path, ROOT)).as_posix()        # auch unter Windows mit / (#79)
     dry = "--probelauf" in argv or "--dry-run" in argv
     if argv[:1] == ["--apply"] and len(argv) > 1:
         print(f"{apply(argv[1], path)} Einträge übernommen.")
@@ -422,7 +422,7 @@ def main(argv: list[str]) -> int:
         else:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(text, encoding="utf-8")
-            print(f"{os.path.relpath(target, ROOT)} geschrieben.")
+            print(f"{Path(os.path.relpath(target, ROOT)).as_posix()} geschrieben.")
         return 0
     if os.environ.get("GITHUB_ACTIONS") and not conf.get("aktiv", False):
         print("::notice title=Fremdkomponenten::[fremdkomponenten] aktiv = false – nichts zu tun")

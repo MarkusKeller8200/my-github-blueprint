@@ -144,6 +144,39 @@ class Grundlagen(unittest.TestCase):
 
 
 class Einzelteile(unittest.TestCase):
+    def test_sichtbarkeit_von_github(self):
+        """#78: Fehlt repository.sichtbarkeit, gilt die Sichtbarkeit auf GitHub; ein gesetzter Wert bleibt."""
+        import apply
+        vorlage = apply.config_template()
+        text = apply.set_visibility(vorlage, "oeffentlich")
+        self.assertEqual(tomllib.loads(text)["repository"]["sichtbarkeit"], "oeffentlich")
+        self.assertEqual(len(text.splitlines()), len(vorlage.splitlines()), "nur die eine Zeile ersetzt")
+        alt = re.sub(r'(?m)^sichtbarkeit = .*\n', "", vorlage)
+        self.assertNotIn("sichtbarkeit", tomllib.loads(alt)["repository"])
+
+        class Rep:
+            dry, lines = True, []
+
+            def do(self, t):
+                self.lines.append(t)
+
+        rep = Rep()
+        neu = apply.migrate(Path("gibt-es-nicht.toml"), rep, alt, "oeffentlich")
+        self.assertEqual(tomllib.loads(neu)["repository"]["sichtbarkeit"], "oeffentlich")
+        self.assertIn("von GitHub übernommen", rep.lines[0])
+        gesetzt = apply.migrate(Path("gibt-es-nicht.toml"), Rep(), apply.set_visibility(vorlage, "privat"), "oeffentlich")
+        self.assertEqual(tomllib.loads(gesetzt)["repository"]["sichtbarkeit"], "privat", "ausdrücklich gesetzt bleibt")
+        import settings
+        _, _, notes = settings.target({"repository": {"sichtbarkeit": "privat"}}, {"visibility": "public"}, False)
+        self.assertTrue(any("nur mit --sichtbarkeit" for n in notes), "Widerspruch bleibt gemeldet")
+
+    def test_deploy_key_dateiname(self):
+        """#80: «Server – Pull» → server-pull."""
+        import advanced
+        self.assertEqual(advanced.deploy_key_slug("Server – Pull"), "server-pull")
+        self.assertEqual(advanced.deploy_key_slug("Größe  Prüfung!"), "groesse-pruefung")
+        self.assertEqual(advanced.deploy_key_slug("– –"), "deploy-key")
+
     def test_release_meilenstein_pflicht(self):
         import versionspruefung as v
         titel = ["Fehler", "0.4.0 – Übersicht", "0.5.0 – Aktualisieren per PR"]
@@ -1155,6 +1188,28 @@ class Ziel(unittest.TestCase):
         r = self.apply(check=False)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("Start-Checkliste", r.stderr)
+
+    def test_probelauf_meldet_start_wie_echter_lauf(self):
+        """#83: Alte toml ohne [start] – der Probelauf migriert im Speicher und meldet ✗ wie der echte Lauf."""
+        self.start("web")
+        path = self.root / ".github" / "blueprint.toml"
+        path.write_text(re.sub(r"(?ms)^\[start\].*?(?=^\[)", "", path.read_text(encoding="utf-8")), encoding="utf-8")
+        self.assertNotIn("start", config(self.root))
+        before = snapshot(self.root)
+        r = self.apply("--aktualisieren", "--probelauf", check=False)
+        self.assertIn("✗ Die Start-Checkliste ist noch nicht beantwortet", r.stdout)
+        self.assertIn("Ohne --probelauf bricht apply.py hier ab", r.stdout)
+        self.assertEqual(snapshot(self.root), before, "Probelauf ändert nichts")
+        r = self.apply("--aktualisieren", check=False)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("Start-Checkliste", r.stderr)
+
+    def test_pfade_mit_schraegstrich(self):
+        """#79: Meldungen zeigen Pfade immer mit /, auch unter Windows."""
+        self.start("desktop")
+        out = self.apply("--probelauf").stdout
+        self.assertIn("Datei docs/LIZENZEN.md angelegt (Lizenzübersicht aus docs/third-party.json)", out)
+        self.assertNotIn("docs\\", out)
 
     def test_blueprint_selbst_ist_kein_ziel(self):
         r = run(PY, str(BP / "apply.py"), "--ziel", str(SOURCE), "--nur-dateien", "--repo", "x/y", check=False)
