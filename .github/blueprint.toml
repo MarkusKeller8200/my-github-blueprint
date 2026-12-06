@@ -277,6 +277,12 @@ von_hand_erledigt = []
 workflow = true
 blueprint = ""                    # Quelle des Blueprints (owner/name), leer = MarkusKeller8200/my-github-blueprint
 
+[aktualisieren]
+# Workflow «Blueprint aktualisieren»: montags prüfen, ob es einen neueren Blueprint-Stand gibt, und ihn als Pull Request
+# vorschlagen (Release-Notes, Konflikte bei im Projekt angepassten Dateien). Token: BLUEPRINT_ADMIN_TOKEN zusätzlich mit
+# «Contents», «Pull requests» und «Workflows» (Read and write), sonst ohne Workflow-Dateien.
+workflow = true
+
 [workflows]
 # Meilensteine per Kommentar /milestone … auf einem Admin-Issue verwalten
 milestone_admin = true

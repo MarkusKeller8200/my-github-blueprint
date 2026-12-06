@@ -144,6 +144,27 @@ class Grundlagen(unittest.TestCase):
 
 
 class Einzelteile(unittest.TestCase):
+    def test_aktualisieren_pr(self):
+        import aktualisieren as a
+        self.assertEqual(a.neueste_version(["v0.2.0", "v0.10.0", "v0.9.1", "v1.0.0-beta.1", "andere"]), "0.10.0")
+        self.assertEqual(a.neueste_version([]), "")
+        log = ("## [Unveröffentlicht]\n\n## [0.4.0] – 2026-12-06\n\n### Neu\n- vier\n  weiter\n\n"
+               "## [0.3.0] – 2026-12-06\n\n- drei\n\n## [0.2.0] – 2026-12-01\n\n- zwei\n")
+        notes = a.release_notes(log, "0.2.0", "0.4.0")
+        self.assertIn("### 0.4.0\n\n#### Neu\n- vier weiter", notes)
+        self.assertIn("### 0.3.0", notes)
+        self.assertNotIn("zwei", notes, "eigener Stand nicht noch einmal")
+        ausgabe = ("Datei .github/blueprint/release.py aktualisiert (+1 −0)\n"
+                   "⚠ Konflikt: .github/blueprint/apply.py wurde im Projekt angepasst\n⚠ README.md weicht ab\n"
+                   "\nZusammenfassung: 1 erledigt")
+        text = a.pr_text("0.2.0", "0.4.0", "o/bp", notes, ausgabe, False)
+        self.assertIn("**0.2.0 → 0.4.0**", text)
+        self.assertIn("- [ ] Konflikt: .github/blueprint/apply.py", text)
+        self.assertIn("- Datei .github/blueprint/release.py aktualisiert", text)
+        self.assertIn("README.md weicht ab", text)
+        self.assertIn("Workflow-Dateien sind nicht dabei", text)
+        self.assertNotIn("Workflow-Dateien sind nicht dabei", a.pr_text("0.2.0", "0.4.0", "o/bp", "", ausgabe, True))
+
     def test_projekte_uebersicht(self):
         import konformitaet as k
         z = lambda n: {k.BESTANDEN: 20, k.NICHT: n, k.NA: 0, k.OFFEN: 0}
@@ -785,7 +806,7 @@ class Ziel(unittest.TestCase):
         self.apply()
         r = self.apply()
         self.assertIn("Zusammenfassung: 0 erledigt", r.stdout, f"zweiter Lauf ohne Schritte (#24)\n{r.stdout}")
-        self.assertIn("\n0 Schritt(e)", r.stdout)
+        self.assertIn("Zusammenfassung: 0 erledigt", r.stdout)
 
     def test_aktualisieren_ergaenzt_konfiguration(self):
         self.start("web")
@@ -870,7 +891,7 @@ class Ziel(unittest.TestCase):
         self.apply()
         self.assert_schlank()
         self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "milestone-admin.yml", "pruefungen.yml",
-                                            "fremdkomponenten.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml"})
+                                            "fremdkomponenten.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml"})
         cfg = config(self.root)
         self.assertEqual(len(cfg.get("umgebungen", [])), 2, "Web mit Server: Umgebungen test/produktion aktiv (#5)")
         self.assertTrue(cfg.get("variablen"), "Variablen für das Deployment vorbereitet")
@@ -882,7 +903,7 @@ class Ziel(unittest.TestCase):
         self.apply()
         self.assert_schlank()
         self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "milestone-admin.yml", "pruefungen.yml",
-                                            "fremdkomponenten.yml", "installer.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml"})
+                                            "fremdkomponenten.yml", "installer.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml"})
         cfg = config(self.root)
         self.assertEqual(cfg.get("umgebungen", []), [], "Desktop ohne Server: keine Umgebungen (#5)")
         self.assertEqual(cfg.get("variablen", []), [])
@@ -906,7 +927,7 @@ class Ziel(unittest.TestCase):
         (self.root / ".github" / "blueprint.toml").write_text(start.set_value(text, "ci", "aktiv", False), encoding="utf-8")
         r = self.apply()
         self.assert_schlank()
-        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "milestone-admin.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml"})
+        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "milestone-admin.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml"})
         self.assertIn("release_nach nennt «pruefungen», diesen Workflow gibt es im Ziel nicht", r.stdout, "#21")
 
     def test_entwicklungsteam(self):
@@ -1141,9 +1162,14 @@ class Ziel(unittest.TestCase):
         release_py.write_text(release_py.read_text(encoding="utf-8") + "\n# alt\n", encoding="utf-8")
         r = self.apply()
         self.assertIn("weicht vom Blueprint ab", r.stdout)
+        r = self.apply("--aktualisieren")
+        self.assertIn("Konflikt: .github/blueprint/release.py wurde im Projekt angepasst", r.stdout,
+                      "eigene Anpassung wird nicht überschrieben (#54)")
+        self.assertIn("# alt", release_py.read_text(encoding="utf-8"))
+        vfile = self.root / ".github" / "blueprint" / "VERSION"
+        vfile.write_text("0.0.1 0000000\n", encoding="utf-8")                # früherer Stand unbekannt: ersetzen wie bisher
         r = self.apply("--aktualisieren", "--probelauf")
         self.assertIn("release.py aktualisiert", r.stdout)
-        self.assertIn("# alt", release_py.read_text(encoding="utf-8"))
         self.apply("--aktualisieren")
         self.assertEqual(release_py.read_bytes(), (BP / "release.py").read_bytes())
         version = (self.root / ".github" / "blueprint" / "VERSION").read_text(encoding="utf-8").split()[0]

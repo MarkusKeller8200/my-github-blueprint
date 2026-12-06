@@ -24,6 +24,8 @@ den Workflow.
    - **Administration:** Read and write
    - **Issues:** Read and write
    - **Pages:** Read (nur für `webseite = "auto"`; falls nicht angeboten, weglassen)
+   - Für «Blueprint aktualisieren» (Update-PRs) zusätzlich **Contents**, **Pull requests** und **Workflows**: Read and
+     write – ohne diese schlägt der Workflow neue Stände ohne Workflow-Dateien vor (mit dem `GITHUB_TOKEN`)
    - «Metadata: Read» setzt GitHub automatisch; alles andere bleibt «No access».
 4. **Generate token** → Token **sofort kopieren** (wird nur einmal angezeigt). Nirgends sonst ablegen.
 
@@ -41,7 +43,7 @@ sofern es dafür freigegeben ist). Bei Organisationen geht auch ein Organisation
 7. Projekt → **Actions** → **Einstellungen anwenden** → **Run workflow** → Häkchen **«Nur anzeigen, was geändert
    würde»** → **Run workflow**.
 8. Lauf öffnen → **Zusammenfassung** lesen:
-   - «0 Schritt(e), 0 Hinweis(e)» – alles gesetzt, fertig.
+   - «Zusammenfassung: 0 geplant, …, 0 Hinweis(e)» – alles gesetzt, fertig.
    - Schritte aufgeführt – stimmen sie, den Workflow **ohne** Häkchen nochmals starten.
    - «Secret … fehlt» – Teil B prüfen (Name exakt?).
    - «admin_issue = 0» oder «Start-Checkliste» – zuerst lokal `apply.py --ziel ../projekt` ausführen.

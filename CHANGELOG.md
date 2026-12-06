@@ -6,6 +6,23 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.5.0] – 2026-12-06
+
+### Neu
+- **Aktualisieren per Pull Request im Projekt (#54):** Der Workflow «Blueprint aktualisieren» (montags und von Hand,
+  `[aktualisieren] workflow`) vergleicht `.github/blueprint/VERSION` mit dem neuesten Release des Blueprints und schlägt
+  einen neueren Stand als Pull Request «Blueprint X.Y.Z übernehmen» vor: Änderungen, Release-Notes seit dem eigenen
+  Stand, Hinweise von apply.py und Konflikte. Mit dem Secret `BLUEPRINT_ADMIN_TOKEN` (zusätzlich «Contents», «Pull
+  requests», «Workflows»: Read and write) kommen auch Workflow-Dateien mit und die Prüfungen laufen im PR; mit dem
+  `GITHUB_TOKEN` allein ohne Workflow-Dateien. Repository-Einstellungen bleiben bei «Einstellungen anwenden»
+
+### Geändert
+- **Eigene Anpassungen bleiben (#54):** `apply.py --aktualisieren` ersetzt eine Laufzeitdatei nicht mehr, wenn sie im
+  Projekt gegenüber dem früheren Blueprint-Stand (Commit in `.github/blueprint/VERSION`) angepasst wurde, sondern
+  meldet einen Konflikt; `--ueberschreiben` ersetzt weiterhin. In bestehenden Workflow-Vorlagen werden mit
+  `--aktualisieren` die Action-Stände nachgeführt, eigene Anpassungen bleiben (#51)
+- Probelauf und echter Lauf enden mit einer einzigen Zusammenfassung (#81)
+
 ## [0.4.0] – 2026-12-06
 
 ### Neu

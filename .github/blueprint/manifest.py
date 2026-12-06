@@ -61,6 +61,7 @@ BEDINGUNGEN = {
     "installer": lambda c: _release_files(c) and "installer" in c.get("versionierung", {}).get("release_nach", []),
     "konformitaet": lambda c: bool(c.get("konformitaet", {}).get("workflow", True)),
     "einstellungen": lambda c: bool(c.get("einstellungen", {}).get("workflow", True)),
+    "aktualisieren": lambda c: bool(c.get("aktualisieren", {}).get("workflow", True)),
     "web": lambda c: c.get("projekt", {}).get("art", "web") in ("web", "beides"),
 }
 
