@@ -7,7 +7,7 @@ name: Projekte-Übersicht
 #   python3 .github/blueprint/konformitaet.py --alle MarkusKeller8200
 on:
   schedule:
-    - cron: "17 6 3 * *"   # am 3. jedes Monats, nach den Konformitätsprüfungen der Projekte
+    - cron: "17 6 3 * *" # am 3. jedes Monats, nach den Konformitätsprüfungen der Projekte
   workflow_dispatch:
 
 permissions:

@@ -6,6 +6,13 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.6.1] – 2026-12-06
+
+### Behoben
+- **Workflows Prettier-konform (#88):** Alle Workflows und Workflow-Vorlagen, die der Blueprint in Projekte bringt,
+  bestehen `prettier --check`; Web-Projekte mit Prettier-Prüfung (z. B. markussxch) scheitern am Update-PR nicht mehr.
+  Der Selbsttest prüft das mit einem eigenen Job «prettier»
+
 ## [0.6.0] – 2026-12-06
 
 ### Geändert

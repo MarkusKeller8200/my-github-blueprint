@@ -9,7 +9,7 @@ name: Blueprint aktualisieren
 # Ausschalten: [aktualisieren] workflow = false in .github/blueprint.toml. Im Blueprint selbst passiert nichts.
 on:
   schedule:
-    - cron: "23 5 * * 1"   # montags
+    - cron: "23 5 * * 1" # montags
   workflow_dispatch:
     inputs:
       probelauf:

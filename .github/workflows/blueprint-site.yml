@@ -6,8 +6,12 @@ name: blueprint-site
 on:
   push:
     branches: [main]
-    paths: ['.github/blueprint-site/**', '.github/workflows/blueprint-site.yml', '.github/blueprint/site_bauen.py',
-            '.github/blueprint/VERSION', 'CHANGELOG.md']
+    paths:
+      - ".github/blueprint-site/**"
+      - ".github/workflows/blueprint-site.yml"
+      - ".github/blueprint/site_bauen.py"
+      - ".github/blueprint/VERSION"
+      - "CHANGELOG.md"
   workflow_dispatch:
 
 permissions:
