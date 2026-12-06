@@ -64,3 +64,5 @@ tr.gut td:first-child { border-left: 4px solid var(--s2); }
 details summary { cursor: pointer; color: var(--brand); }
 details ul { margin: 6px 0 0; padding-left: 18px; }
 .hinweis { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 12px; padding: 14px 18px; }
+.aktion { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
+.aktion .muted { font-size: .9rem; }
