@@ -6,6 +6,16 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.2.1] – 2026-12-06
+
+### Neu
+- **Webseite mit Version und Release-Notes:** Die Blueprint-Seite zeigt die aktuelle Version und die Neuerungen; die
+  Seite `versionen.html` listet alle Versionen mit den Notes aus diesem CHANGELOG. `site_bauen.py` baut beides, der
+  Workflow «blueprint-site» läuft auch bei Änderungen an VERSION und CHANGELOG. In Projekte kommt davon nichts
+
+### Geändert
+- CHANGELOG 0.2.0: doppelter Abschnitt «Neu» zusammengeführt
+
 ## [0.2.0] – 2026-12-06
 
 ### Neu
@@ -52,6 +62,9 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   Seite, Schalter-Text und Sollwert (`--json` für Agenten). Ein KI-Agent setzt sie im eingebauten Browser nur mit
   Zustimmung der verantwortlichen Person und trägt die Kennung in `[konformitaet] von_hand_erledigt` ein; die
   Konformität zeigt die Gruppe «Von Hand» (ANLEITUNG-EINSTELLUNGEN Teil D, Regel in AGENTS.md)
+- **Branch aufräumen:** Workflow «Branch aufräumen» nach dem Vorbild von EduKSX-Glossary: zusätzlich sonntags und von Hand (Probelauf
+  voreingestellt) für liegengebliebene Branches; gelöscht wird nur, was gemergt ist und seither keinen neuen Commit hat,
+  nie Branches mit offenem Pull Request. Gilt für PRs auf jeden Ziel-Branch, nicht nur main
 
 ### Entfernt
 - **Ordner `sponsoring/`** (Texte und Bilder für die Profile auf GitHub Sponsors und Ko-fi): gehört zum
@@ -66,11 +79,6 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   anwenden» endete grün mit einem Hinweis, GitHub zeigte weiter «Your main branch isn't protected»
 - «Branch aufräumen» lief nach jedem Merge rot, wenn GitHub den Branch schon selbst gelöscht hatte
   («Automatically delete head branches»): die 404-Antwort gilt jetzt als erledigt
-
-### Neu
-- Workflow «Branch aufräumen» nach dem Vorbild von EduKSX-Glossary: zusätzlich sonntags und von Hand (Probelauf
-  voreingestellt) für liegengebliebene Branches; gelöscht wird nur, was gemergt ist und seither keinen neuen Commit hat,
-  nie Branches mit offenem Pull Request. Gilt für PRs auf jeden Ziel-Branch, nicht nur main
 
 ## [0.1.0] – 2026-11-29
 

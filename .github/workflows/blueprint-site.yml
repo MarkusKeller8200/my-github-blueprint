@@ -1,11 +1,13 @@
 name: blueprint-site
 
-# Webseite des Blueprints (https://markuskeller8200.github.io/my-github-blueprint/) aus .github/blueprint-site.
+# Webseite des Blueprints (https://markuskeller8200.github.io/my-github-blueprint/) aus .github/blueprint-site,
+# mit Version und Release-Notes aus VERSION und CHANGELOG.md (site_bauen.py).
 # Läuft nur im Repository my-github-blueprint selbst – in Projekten aus der Vorlage passiert nichts.
 on:
   push:
     branches: [main]
-    paths: ['.github/blueprint-site/**', '.github/workflows/blueprint-site.yml']
+    paths: ['.github/blueprint-site/**', '.github/workflows/blueprint-site.yml', '.github/blueprint/site_bauen.py',
+            '.github/blueprint/VERSION', 'CHANGELOG.md']
   workflow_dispatch:
 
 permissions:
@@ -29,9 +31,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Seite bauen (Version, Release-Notes)
+        run: python3 .github/blueprint/site_bauen.py --ziel _site
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
-          path: .github/blueprint-site
+          path: _site
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
