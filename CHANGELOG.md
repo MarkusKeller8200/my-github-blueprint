@@ -6,6 +6,11 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+### Neu
+- Workflow «Branch aufräumen» nach dem Vorbild von EduKSX-Glossary: zusätzlich sonntags und von Hand (Probelauf
+  voreingestellt) für liegengebliebene Branches; gelöscht wird nur, was gemergt ist und seither keinen neuen Commit hat,
+  nie Branches mit offenem Pull Request. Gilt für PRs auf jeden Ziel-Branch, nicht nur main
+
 ## [0.1.0] – 2026-11-29
 
 ### Neu
