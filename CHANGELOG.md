@@ -7,6 +7,9 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 ## [Unveröffentlicht]
 
 ### Behoben
+- Konformität prüft jetzt den **Branch- und Tag-Schutz** (Gruppe «Schutz»: Ruleset für den Standard-Branch, Versions-Tags
+  `v*`, Pflicht-Prüfungen). Bisher blieb ein fehlendes Secret `BLUEPRINT_ADMIN_TOKEN` unbemerkt: «Einstellungen
+  anwenden» endete grün mit einem Hinweis, GitHub zeigte weiter «Your main branch isn't protected»
 - «Branch aufräumen» lief nach jedem Merge rot, wenn GitHub den Branch schon selbst gelöscht hatte
   («Automatically delete head branches»): die 404-Antwort gilt jetzt als erledigt
 
