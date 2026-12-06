@@ -9,11 +9,18 @@ Name sichtbar ist. Platzhalter müssen vor dem ersten Einsatz ersetzt werden.
 from __future__ import annotations
 
 import os
+import re
 import subprocess
 from pathlib import Path
 from urllib.parse import quote
 
 from settings import _auto, _gh
+
+
+def dateiname(titel: str) -> str:
+    """Sauberer Dateiname für Schlüssel: «Server – Pull» → «server-pull» (#80)."""
+    ersatz = str.maketrans({"ä": "ae", "ö": "oe", "ü": "ue", "ß": "ss", "é": "e", "è": "e", "à": "a"})
+    return re.sub(r"[^a-z0-9]+", "-", titel.lower().translate(ersatz)).strip("-") or "deploy-key"
 
 PLACEHOLDER = "NOCH-NICHT-GESETZT"
 
@@ -275,7 +282,7 @@ def deploy_keys(cfg: dict, repo: str, rep, root: Path) -> list[str]:
             if not rep.dry:
                 _gh("-X", "POST", f"repos/{repo}/keys", input_json={"title": k["titel"], "key": path.read_text().strip(), "read_only": bool(k.get("nur_lesen", True))})
         else:
-            slug = k["titel"].lower().replace(" ", "-")
+            slug = dateiname(k["titel"])
             todo.append(f"Deploy-Key «{k['titel']}» ({k.get('zweck', '')}): ssh-keygen -t ed25519 -N '' -C '{repo} {k['titel']}' -f ~/.ssh/{slug} "
                         f"→ öffentlichen Teil eintragen: gh repo deploy-key add ~/.ssh/{slug}.pub -R {repo} -t '{k['titel']}'"
                         + ("" if k.get("nur_lesen", True) else " -w") + " (privaten Teil nur dort hinterlegen, wo er gebraucht wird)")

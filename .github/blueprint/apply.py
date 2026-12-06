@@ -815,7 +815,7 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
             deps = third_party.manifest_deps(root)
             data["items"] += [{"id": d["id"], "group": d["group"], "name": d["name"], "use": "", "license": "", "vermarkten": "", "url": "",
                                "check": d["check"]} for d in deps]
-            rep.do(f"Datei {target.relative_to(root)} angelegt ({len(deps)} Abhängigkeit(en) aus den Paketdateien)")
+            rep.do(f"Datei {target.relative_to(root).as_posix()} angelegt ({len(deps)} Abhängigkeit(en) aus den Paketdateien)")
             if not rep.dry:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(third_party.dump(data), encoding="utf-8")
@@ -823,7 +823,7 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
             data = json.loads(target.read_text(encoding="utf-8"))
         uebersicht = root / tp.get("lizenzuebersicht", "docs/LIZENZEN.md")
         if not uebersicht.exists():                       # Lizenzübersicht (#66), danach mit third_party.py --lizenzen
-            rep.do(f"Datei {uebersicht.relative_to(root)} angelegt (Lizenzübersicht aus {target.relative_to(root)})")
+            rep.do(f"Datei {uebersicht.relative_to(root).as_posix()} angelegt (Lizenzübersicht aus {target.relative_to(root).as_posix()})")
             if not rep.dry:
                 uebersicht.parent.mkdir(parents=True, exist_ok=True)
                 uebersicht.write_text(third_party.lizenzen_md(data, target.relative_to(root).as_posix()), encoding="utf-8")
@@ -942,6 +942,7 @@ def ensure_config(root: Path, rep: Report) -> Path:
     cfg_dst = root / ".github" / "blueprint.toml"
     if not cfg_dst.exists():
         rep.do("Datei .github/blueprint.toml angelegt (Vorlage – zuerst Start-Checkliste: start.py --ziel …)")
+        rep.config_neu = True
         if not rep.dry:
             cfg_dst.parent.mkdir(parents=True, exist_ok=True)
             cfg_dst.write_text(config_template(), encoding="utf-8")
@@ -1013,18 +1014,35 @@ def migrate_config(alt: str, vorlage: str) -> tuple[str, list[str]]:
     return text, added
 
 
-def migrate(config_path: Path, rep: Report) -> None:
-    """Konfiguration des Projekts um neue Abschnitte und Schlüssel der Vorlage ergänzen (nur mit --aktualisieren)."""
+def migrate(config_path: Path, rep: Report) -> str | None:
+    """Konfiguration des Projekts um neue Abschnitte und Schlüssel der Vorlage ergänzen (nur mit --aktualisieren).
+    → ergänzter Text (auch im Probelauf, damit er dieselben Abbrüche meldet wie der echte Lauf, #83) bzw. None."""
     if not config_path.exists():
-        return
+        return None
     alt = config_path.read_text(encoding="utf-8")
     neu, added = migrate_config(alt, (SOURCE / ".github" / "blueprint.toml").read_text(encoding="utf-8"))
     if not added:
-        return
+        return None
     rep.do(f".github/blueprint.toml: {len(added)} neue Einstellung(en) mit Vorgabewert ergänzt ({', '.join(added[:8])}"
            + (f" … +{len(added) - 8}" if len(added) > 8 else "") + ")")
     if not rep.dry:
         config_path.write_text(neu, encoding="utf-8")
+    return neu
+
+
+def sichtbarkeit_uebernehmen(cfg: dict, repo: str, config_path: Path, rep: Report) -> None:
+    """Neue Konfiguration: Sichtbarkeit nicht aus der Vorlage («privat»), sondern von GitHub übernehmen (#78) – sonst
+    endete schon der Probelauf eines öffentlichen Repositorys mit ✗ Sichtbarkeit."""
+    r = subprocess.run(["gh", "api", f"repos/{repo}", "--jq", ".visibility"], capture_output=True, text=True, encoding="utf-8")
+    wert = {"public": "oeffentlich", "private": "privat", "internal": "privat"}.get(r.stdout.strip()) if r.returncode == 0 else None
+    if not wert:
+        return
+    cfg.setdefault("repository", {})["sichtbarkeit"] = wert
+    rep.do(f".github/blueprint.toml: Sichtbarkeit «{wert}» von GitHub übernommen")
+    if not rep.dry and config_path.exists():
+        import start                                   # liegt neben diesem Skript
+        config_path.write_text(start.set_value(config_path.read_text(encoding="utf-8"), "repository", "sichtbarkeit", wert),
+                               encoding="utf-8")
 
 
 def config_template() -> str:
@@ -1327,9 +1345,10 @@ def main() -> int:
             return 1 if konformitaet.counts(results)[konformitaet.NICHT] else 0
         config_path = Path(args.config).resolve() if args.config else ensure_config(root, rep)
 
-    if args.aktualisieren and not self_mode and not args.nur_github:
-        migrate(config_path, rep)
-    cfg = load_config(config_path if config_path.exists() else SOURCE / ".github" / "blueprint.toml")
+    migriert = migrate(config_path, rep) if args.aktualisieren and not self_mode and not args.nur_github else None
+    neu_angelegt = not self_mode and not config_path.exists() or getattr(rep, "config_neu", False)
+    cfg = tomllib.loads(migriert) if migriert else \
+        load_config(config_path if config_path.exists() else SOURCE / ".github" / "blueprint.toml")
     start = cfg.get("start")
     if not self_mode and start is not None and not start.get("erledigt", False):
         msg = ("Die Start-Checkliste ist noch nicht beantwortet ([start] erledigt = false). Zuerst "
@@ -1337,13 +1356,15 @@ def main() -> int:
         if not args.probelauf:
             print(f"✗ {msg}", file=sys.stderr)
             return 1
-        print(f"⚠ {msg}\n")
+        print(f"⚠ {msg} Ohne --probelauf bricht apply.py hier ab.\n")
     fehlt = [] if self_mode else about_problems(cfg)
     if fehlt and not args.probelauf:
         print("✗ About unvollständig (Pflicht, #55): " + "; ".join(fehlt) + ". In .github/blueprint.toml ergänzen bzw. "
               f"start.py --ziel {args.ziel} erneut ausführen, dann apply.py wiederholen.", file=sys.stderr)
         return 1
     repo = args.repo or detect_repo(root)
+    if neu_angelegt and repo:
+        sichtbarkeit_uebernehmen(cfg, repo, config_path, rep)
     if not repo and not args.nur_dateien:
         print("✗ GitHub-Repository unbekannt – bitte --repo owner/name angeben.", file=sys.stderr)
         return 1

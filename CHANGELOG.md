@@ -6,6 +6,19 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.6.0] – 2026-12-06
+
+### Geändert
+- **Sichtbarkeit von GitHub übernehmen (#78):** Fehlt `repository.sichtbarkeit` bzw. legt `apply.py` die Konfiguration
+  neu an, gilt die Sichtbarkeit auf GitHub (statt «privat» aus der Vorlage); nur ein ausdrücklich konfigurierter
+  Widerspruch führt weiter zu ✗ Sichtbarkeit
+
+### Behoben
+- Unter Windows zeigen Meldungen Pfade einheitlich mit `/` (#79)
+- Deploy-Key: sauberer Dateiname aus dem Titel, z. B. `~/.ssh/server-pull` statt `server-–-pull` (#80)
+- Der Probelauf mit `--aktualisieren` prüft die ergänzte Konfiguration und meldet eine fehlende Start-Checkliste wie
+  der echte Lauf (#83)
+
 ## [0.5.0] – 2026-12-06
 
 ### Neu
