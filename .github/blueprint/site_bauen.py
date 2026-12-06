@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
 """Webseite des Blueprints bauen (https://markuskeller8200.github.io/my-github-blueprint/).
 
-    python3 .github/blueprint/site_bauen.py [--ziel _site]
+    python3 .github/blueprint/site_bauen.py [--ziel _site] [--uebersicht issue.md]
 
 Kopiert .github/blueprint-site nach --ziel, setzt in den HTML-Dateien {{version}} und {{datum}} (aus
 .github/blueprint/VERSION und dem CHANGELOG) und erzeugt aus CHANGELOG.md die Seite versionen.html mit den
-Release-Notes aller freigegebenen Versionen. Nur Python-Standardbibliothek; läuft im Workflow «blueprint-site».
+Release-Notes aller freigegebenen Versionen. projekte.html zeigt die Projekte-Übersicht (#101) aus --uebersicht:
+dem Text des Issues «Projekte: Übersicht» (enthält die Daten als Kommentar) oder einer JSON-Datei. Die Daten sind
+schon öffentlich gefiltert (private Repositorys nur als Anzahl); ohne Daten zeigt die Seite einen Hinweis.
+Nur Python-Standardbibliothek; läuft im Workflow «blueprint-site».
 """
 from __future__ import annotations
 
 import argparse
 import html
+import json
 import re
 import shutil
 import sys
@@ -21,6 +25,7 @@ QUELLE = ROOT / ".github" / "blueprint-site"
 MONATE = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober",
           "November", "Dezember"]
 REPO = "https://github.com/MarkusKeller8200/my-github-blueprint"
+DATEN = re.compile(r"<!-- blueprint:uebersicht-daten (.*?) -->", re.S)
 KOPF = re.compile(r"^## \[(\d+\.\d+\.\d+[^\]]*)\]\s*[–-]?\s*(\d{4}-\d{2}-\d{2})?", re.M)
 
 
@@ -112,7 +117,72 @@ def versionen_seite(liste: list[tuple[str, str, str]], vorlage: str) -> str:
     return vorlage.replace("{{navi}}", "\n".join(navi)).replace("{{inhalt}}", "\n".join(inhalt))
 
 
-def bauen(ziel: Path, root: Path = ROOT) -> dict[str, str]:
+def uebersicht_lesen(text: str) -> dict | None:
+    """Daten der Projekte-Übersicht aus dem Issue-Text (Kommentar) oder reinem JSON; sonst None."""
+    m = DATEN.search(text or "")
+    roh = m.group(1) if m else (text or "").strip()
+    try:
+        daten = json.loads(roh) if roh.startswith("{") else None
+    except json.JSONDecodeError:
+        return None
+    return daten if isinstance(daten, dict) and isinstance(daten.get("projekte"), list) else None
+
+
+def _repo_link(repo: str) -> str:
+    name = repo.split("/", 1)[-1]
+    return f'<a href="https://github.com/{html.escape(repo)}">{html.escape(name)}</a>'
+
+
+def uebersicht_html(daten: dict | None) -> str:
+    """Kennzahlen, Tabelle und Hinweise der Seite projekte.html."""
+    if not daten:
+        return ('<p class="hinweis">Noch keine Übersicht veröffentlicht. Sie entsteht, sobald der Workflow '
+                '«Projekte-Übersicht» die Repositorys geprüft hat (monatlich und von Hand, braucht das Secret '
+                '<code>BLUEPRINT_LESE_TOKEN</code>).</p>')
+    aktuell = daten.get("blueprint") or ""
+    projekte = sorted(daten["projekte"], key=lambda p: (-int(p.get("nicht", 0)), p["repo"].lower()))
+    privat = daten.get("privat") or {}
+    anzahl = len(projekte) + int(privat.get("anzahl", 0))
+    mit_offen = sum(1 for p in projekte if p.get("nicht")) + int(privat.get("offen", 0))
+    alt = sum(1 for p in projekte if aktuell and p.get("stand") != aktuell) + int(privat.get("alt", 0))
+    ok = anzahl - mit_offen
+    kacheln = [(anzahl, "Projekte"), (ok, "alle Pflichtregeln erfüllt"), (mit_offen, "mit offenen Pflichtregeln"),
+               (alt, f"nicht auf {html.escape(aktuell) or 'dem aktuellen Stand'}")]
+    teile = ['<div class="kacheln">' + "".join(f'<div class="kachel"><strong>{z}</strong><span>{t}</span></div>'
+                                             for z, t in kacheln) + "</div>"]
+    if daten.get("geprueft"):
+        teile.append(f'<p class="muted">Geprüft: {html.escape(daten["geprueft"])} · Blueprint {html.escape(aktuell)}</p>')
+    zeilen = []
+    for p in projekte:
+        bestanden, nicht = int(p.get("bestanden", 0)), int(p.get("nicht", 0))
+        anteil = round(100 * bestanden / (bestanden + nicht)) if bestanden + nicht else 100
+        stand = p.get("stand") or "–"
+        stand_html = (f'<span class="stand {"ok" if stand == aktuell else "alt"}" '
+                      f'title="{"aktuell" if stand == aktuell else "älterer Stand"}">{html.escape(stand)}</span>')
+        offen = p.get("offen") or []
+        regeln = ("<details><summary>" + f"{len(offen)} offen</summary><ul>"
+                  + "".join(f"<li>{html.escape(r)}</li>" for r in offen) + "</ul></details>") if offen else "✓ alles erfüllt"
+        zeilen.append(
+            f'<tr class="{"offen" if nicht else "gut"}"><td>{_repo_link(p["repo"])}</td><td>{stand_html}</td>'
+            f'<td><div class="balken" title="{anteil} % bestanden"><span style="width:{anteil}%"></span></div>'
+            f'<span class="zahl">{bestanden} ✓ · {nicht} ✗</span></td><td>{regeln}</td></tr>')
+    if zeilen:
+        teile.append('<div class="tabelle"><table><thead><tr><th>Repository</th><th>Blueprint-Stand</th>'
+                     '<th>Pflichtregeln</th><th>Offene Regeln</th></tr></thead><tbody>\n'
+                     + "\n".join(zeilen) + "\n</tbody></table></div>")
+    if privat.get("anzahl"):
+        teile.append(f'<p>Dazu {int(privat["anzahl"])} private Repositorys ({int(privat.get("offen", 0))} mit offenen '
+                     f'Pflichtregeln, {int(privat.get("alt", 0))} nicht aktuell). Namen und Befunde privater '
+                     "Repositorys erscheinen hier nicht, weil diese Seite öffentlich ist.</p>")
+    ohne = daten.get("ohne") or {}
+    namen, rest = ohne.get("namen") or [], int(ohne.get("privat", 0))
+    if namen or rest:
+        liste = ", ".join(_repo_link(n) for n in namen) + (f"{', ' if namen else ''}{rest} private" if rest else "")
+        teile.append(f"<p>Nicht mit dem Blueprint eingerichtet ({len(namen) + rest}): {liste}.</p>")
+    return "\n".join(teile)
+
+
+def bauen(ziel: Path, root: Path = ROOT, uebersicht: dict | None = None) -> dict[str, str]:
     quelle = root / ".github" / "blueprint-site"
     version = (root / ".github" / "blueprint" / "VERSION").read_text(encoding="utf-8").split()[0]
     liste = versionen((root / "CHANGELOG.md").read_text(encoding="utf-8"))
@@ -124,20 +194,31 @@ def bauen(ziel: Path, root: Path = ROOT) -> dict[str, str]:
     vorlage = ziel / "versionen.html"
     if vorlage.exists():
         vorlage.write_text(versionen_seite(liste, vorlage.read_text(encoding="utf-8")), encoding="utf-8")
+    projekte = ziel / "projekte.html"
+    if projekte.exists():
+        projekte.write_text(projekte.read_text(encoding="utf-8").replace("{{uebersicht}}", uebersicht_html(uebersicht)),
+                            encoding="utf-8")
     for f in ziel.glob("*.html"):
         text = f.read_text(encoding="utf-8")
         for k, w in werte.items():
             text = text.replace(k, html.escape(w))
         f.write_text(text, encoding="utf-8")
-    return {"version": version, "datum": datum, "versionen": str(len(liste))}
+    return {"version": version, "datum": datum, "versionen": str(len(liste)),
+            "projekte": str(len(uebersicht["projekte"])) if uebersicht else "keine"}
 
 
 def main(argv: list[str]) -> int:
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--ziel", default="_site", help="Ausgabeordner (wird ersetzt)")
+    p.add_argument("--uebersicht", default="", metavar="DATEI",
+                   help="Issue-Text «Projekte: Übersicht» oder JSON für projekte.html (fehlt/leer: Hinweis statt Tabelle)")
     a = p.parse_args(argv)
-    info = bauen(Path(a.ziel))
-    print(f"✓ Webseite für Version {info['version']} ({info['datum']}) mit {info['versionen']} Versionen in {a.ziel}")
+    daten = None
+    if a.uebersicht and Path(a.uebersicht).exists():
+        daten = uebersicht_lesen(Path(a.uebersicht).read_text(encoding="utf-8"))
+    info = bauen(Path(a.ziel), uebersicht=daten)
+    print(f"✓ Webseite für Version {info['version']} ({info['datum']}) mit {info['versionen']} Versionen "
+          f"und Projekte-Übersicht ({info['projekte']}) in {a.ziel}")
     return 0
 
 

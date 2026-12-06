@@ -40,6 +40,7 @@ sys.path.insert(0, str(HERE))
 import settings  # noqa: E402  (Repository-Einstellungen, FUNDING.yml)
 import release  # noqa: E402  (Versionsdatei, Tabelle «Unterstützte Versionen»)
 import third_party  # noqa: E402  (Liste der Fremdkomponenten)
+import formatieren  # noqa: E402  (Markdown/JSON wie Prettier, #91)
 import manifest  # noqa: E402  (was ins Ziel gehört, was Ballast ist)
 
 SOURCE = HERE.parents[1]
@@ -718,6 +719,7 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
         content = generated if generated is not None else render((TEMPLATES / src).read_text(encoding="utf-8"), ctx)
         if src.startswith("workflows/"):
             content = pins_einsetzen(content)
+        content = formatieren.datei(dst, content)      # Tabellen nach dem Einsetzen ausrichten (Prettier/Oxfmt, #91)
         target = root / dst
         if exists(dst):
             if target.read_text(encoding="utf-8") == content:
@@ -760,7 +762,7 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
     # Unterstützung (#59): in jedem Repository, auch privat (der Sponsor-Knopf erscheint erst öffentlich);
     # nicht bei proprietärer Lizenz (#94)
     fund = settings.funding(cfg)
-    for dst, content in ((".github/FUNDING.yml", fund), ("docs/UNTERSTUETZEN.md", render((TEMPLATES / "docs/UNTERSTUETZEN.md").read_text(encoding="utf-8"), ctx) if fund else "")):
+    for dst, content in ((".github/FUNDING.yml", fund), ("docs/UNTERSTUETZEN.md", formatieren.markdown(render((TEMPLATES / "docs/UNTERSTUETZEN.md").read_text(encoding="utf-8"), ctx)) if fund else "")):
         if not content:
             continue
         target = root / dst
@@ -1201,6 +1203,21 @@ def gh_json(*args: str):
     return json.loads(r.stdout) if r.stdout.strip() else None
 
 
+ADMIN_TITEL = "Administration: Meilensteine"
+
+
+def admin_issue_suchen(repo: str) -> int | None:
+    """Nummer eines schon angelegten Admin-Issues (offen oder geschlossen), damit kein zweites entsteht (#92)."""
+    from urllib.parse import quote
+    try:
+        suche = quote(f'repo:{repo} is:issue in:title "{ADMIN_TITEL}"')
+        treffer = gh_json(f"search/issues?q={suche}&per_page=20") or {}
+    except RuntimeError:
+        return None
+    nummern = sorted(i["number"] for i in treffer.get("items", []) if i.get("title") == ADMIN_TITEL)
+    return nummern[0] if nummern else None
+
+
 def apply_github(cfg: dict, repo: str, root: Path, config_path: Path, rep: Report, funktionen: bool = False) -> None:
     from urllib.parse import quote
     issues_cfg = cfg.get("issues", {})
@@ -1240,18 +1257,31 @@ def apply_github(cfg: dict, repo: str, root: Path, config_path: Path, rep: Repor
             gh_json("-X", "POST", f"repos/{repo}/milestones", "-f", f"title={title}", "-f", f"description={desc}")
 
     wf = cfg.get("workflows", {})
-    if wf.get("milestone_admin", True) and int(wf.get("admin_issue", 0)) == 0:
-        rep.do("Admin-Issue «Administration: Meilensteine» angelegt und geschlossen, Nummer in .github/blueprint.toml eingetragen")
+    vorhanden = admin_issue_suchen(repo) if wf.get("milestone_admin", True) and int(wf.get("admin_issue", 0)) == 0 else None
+    if vorhanden:                                  # schon angelegt (z. B. von «Einstellungen anwenden», #92): nur eintragen
+        if os.environ.get("GITHUB_ACTIONS"):
+            rep.warn(f"Admin-Issue #{vorhanden} gibt es schon – in .github/blueprint.toml «admin_issue = {vorhanden}» eintragen")
+        else:
+            rep.do(f"Admin-Issue #{vorhanden} gefunden, Nummer in .github/blueprint.toml eingetragen")
+            if not rep.dry:
+                text = config_path.read_text(encoding="utf-8")
+                config_path.write_text(re.sub(r"^admin_issue = \d+", f"admin_issue = {vorhanden}", text, flags=re.M), encoding="utf-8")
+    elif wf.get("milestone_admin", True) and int(wf.get("admin_issue", 0)) == 0:
+        rep.do("Admin-Issue «Administration: Meilensteine» angelegt und geschlossen, Nummer in .github/blueprint.toml eingetragen"
+               + (" (in Actions: Nummer danach von Hand eintragen)" if os.environ.get("GITHUB_ACTIONS") else ""))
         if not rep.dry:
             body = ("**Administrationskanal für Meilensteine** – ausgeführt werden nur Kommentare der Eigentümerin bzw. des "
                     "Eigentümers und der Konten in `[workflows] milestone_admins` "
                     "(`.github/workflows/milestone-admin.yml`, Anleitung `.github/blueprint/MILESTONE-ADMIN.md`).\n\n"
                     "Bewusst geschlossen; Kommentare sind trotzdem möglich. Ein Befehl pro Kommentar:\n\n"
                     "```\n/milestone list\n/milestone create 0.2.0 – Titel\n/milestone close NUMMER\n/milestone reopen NUMMER\n```\n")
-            issue = gh_json("-X", "POST", f"repos/{repo}/issues", "-f", "title=Administration: Meilensteine", "-f", f"body={body}")
+            issue = gh_json("-X", "POST", f"repos/{repo}/issues", "-f", f"title={ADMIN_TITEL}", "-f", f"body={body}")
             gh_json("-X", "PATCH", f"repos/{repo}/issues/{issue['number']}", "-f", "state=closed", "-f", "state_reason=completed")
             text = config_path.read_text(encoding="utf-8")
             config_path.write_text(re.sub(r"^admin_issue = \d+", f"admin_issue = {issue['number']}", text, flags=re.M), encoding="utf-8")
+            if os.environ.get("GITHUB_ACTIONS"):
+                rep.warn(f"Admin-Issue #{issue['number']} angelegt – in .github/blueprint.toml «admin_issue = {issue['number']}» "
+                         "eintragen und committen (die Action schreibt nicht ins Repository)")
 
     aufgaben = []
     if dsfa_noetig(cfg):
@@ -1412,6 +1442,9 @@ def main() -> int:
         print("Probelauf – nichts geändert. Ohne --probelauf ausführen, um anzuwenden.")
     elif not self_mode and not args.nur_github:
         print(f"Danach im Ziel die Änderungen prüfen und committen: git -C {args.ziel} status")
+        if args.nur_dateien:
+            print("Nur Dateien: Labels, Meilensteine, Admin-Issue und Repository-Einstellungen fehlen noch – lokal "
+                  f"«apply.py --ziel {args.ziel} --nur-github» oder im Projekt den Workflow «Einstellungen anwenden» (#92).")
         if manifest.BEDINGUNGEN["einstellungen"](cfg):
             print("Dann Einstellungen per Action einrichten (Token, Secret BLUEPRINT_ADMIN_TOKEN, Workflow «Einstellungen "
                   "anwenden» mit Probelauf, Liste «Von Hand»): ANLEITUNG-EINSTELLUNGEN.md im Blueprint")

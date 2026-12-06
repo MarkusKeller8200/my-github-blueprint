@@ -245,8 +245,9 @@ def security_table(version: str) -> str:
     """Tabelle «Unterstützte Versionen»: die aktuelle Minor-Reihe wird unterstützt, ältere nicht."""
     m = SEMVER.match(version)
     line = f"{m.group(1)}.{m.group(2)}"
-    return (f"{SEC_START}\n| Version | Unterstützt |\n| ------- | ----------- |\n| {line + '.x':<7} | ✅          |\n"
-            f"| {'< ' + line:<7} | ❌          |\n{SEC_END}")
+    import formatieren                                   # Tabelle wie Prettier/Oxfmt (#91)
+    tabelle = formatieren.markdown(f"| Version | Unterstützt |\n| --- | --- |\n| {line}.x | ✅ |\n| < {line} | ❌ |\n")
+    return f"{SEC_START}\n\n{tabelle}\n{SEC_END}"
 
 
 def update_security(version: str) -> bool:

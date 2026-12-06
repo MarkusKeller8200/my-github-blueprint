@@ -643,6 +643,8 @@ def all_repo_infos(owner: str) -> list[dict]:
 UEBERSICHT_MARK = "<!-- blueprint:uebersicht -->"
 UEBERSICHT_TITEL = "Projekte: Übersicht"
 UEBERSICHT_LABEL = "uebersicht"
+DATEN_MARK = "<!-- blueprint:uebersicht-daten "      # maschinenlesbar für die Webseite (#101)
+SEITE_PROJEKTE = "https://markuskeller8200.github.io/my-github-blueprint/projekte.html"
 
 
 def uebersicht(owner: str, bp_version: str) -> list[dict]:
@@ -664,8 +666,30 @@ def uebersicht(owner: str, bp_version: str) -> list[dict]:
     return rows
 
 
-def uebersicht_markdown(rows: list[dict], bp_version: str, private: str = "zeigen") -> str:
+def uebersicht_daten(rows: list[dict], bp_version: str, private: str = "zeigen", geprueft: str = "") -> dict:
+    """Übersicht als Daten (für die Webseite, #101); mit private = «anzahl» ohne Namen und Befunde privater Repos."""
+    projekte = [r for r in rows if r.get("eingerichtet", True)]
+    ohne = [r for r in rows if not r.get("eingerichtet", True)]
+    zeigen = lambda r: private == "zeigen" or not r["privat"]
+    versteckt = [r for r in projekte if not zeigen(r)]
+    return {
+        "blueprint": bp_version, "geprueft": geprueft,
+        "projekte": [{"repo": r["repo"], "privat": r["privat"], "stand": r["stand"], "bestanden": r["zahlen"][BESTANDEN],
+                      "nicht": r["zahlen"][NICHT], "offen": r["offen"]} for r in projekte if zeigen(r)],
+        "privat": {"anzahl": len(versteckt), "offen": sum(1 for r in versteckt if r["zahlen"][NICHT]),
+                   "alt": sum(1 for r in versteckt if bp_version and r["stand"] != bp_version)},
+        "ohne": {"namen": [r["repo"] for r in ohne if zeigen(r)], "privat": sum(1 for r in ohne if not zeigen(r))},
+    }
+
+
+def daten_kommentar(daten: dict) -> str:
+    """Daten als unsichtbarer HTML-Kommentar im Issue; «>» escapt, damit der Kommentar nicht vorzeitig endet."""
+    return DATEN_MARK + json.dumps(daten, ensure_ascii=False, separators=(",", ":")).replace(">", "\\u003e") + " -->"
+
+
+def uebersicht_markdown(rows: list[dict], bp_version: str, private: str = "zeigen", geprueft: str = "") -> str:
     """private = «zeigen» (alles) oder «anzahl» (private Repositorys nur gezählt – für öffentliche Ausgaben)."""
+    alle = rows
     ohne = [r for r in rows if not r.get("eingerichtet", True)]
     rows = [r for r in rows if r.get("eingerichtet", True)]
     sichtbar = [r for r in rows if private == "zeigen" or not r["privat"]]
@@ -698,6 +722,9 @@ def uebersicht_markdown(rows: list[dict], bp_version: str, private: str = "zeige
                   + (f"{', ' if namen else ''}{rest} private" if rest else "") + ".", ""]
     teile += ["Archivierte Repositorys und Forks sind nicht aufgeführt, der Blueprint selbst ist ausgenommen. "
               "Aktualisieren: `apply.py --ziel ../projekt --aktualisieren`."]
+    if geprueft:
+        teile += ["", f"Geprüft: {geprueft} · auch auf der Webseite: {SEITE_PROJEKTE}",
+                  "", daten_kommentar(uebersicht_daten(alle, bp_version, private, geprueft))]
     return "\n".join(teile) + "\n"
 
 
@@ -765,14 +792,15 @@ def main(argv: list[str]) -> int:
         except RuntimeError as e:
             print(f"✗ {e}", file=sys.stderr)
             return 2
-        body = uebersicht_markdown(rows, bp_version, args.private)
+        geprueft = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+        body = uebersicht_markdown(rows, bp_version, args.private, geprueft)
         print(body)
         if args.datei:
             Path(args.datei).write_text(body, encoding="utf-8")
         summary = os.environ.get("GITHUB_STEP_SUMMARY")
         if summary:
             with open(summary, "a", encoding="utf-8") as fh:
-                fh.write(body.replace(UEBERSICHT_MARK, "") + "\n")
+                fh.write(re.sub(r"\n*<!-- blueprint:uebersicht-daten .*-->", "", body.replace(UEBERSICHT_MARK, "")) + "\n")
         return 1 if any(r["zahlen"][NICHT] for r in rows) and not os.environ.get("GITHUB_ACTIONS") else 0
 
     if args.repo and not args.ziel:

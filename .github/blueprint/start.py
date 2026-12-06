@@ -30,6 +30,9 @@ import sys
 import tomllib
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import formatieren  # noqa: E402  (Markdown wie Prettier, #91)
+
 SOURCE = Path(__file__).resolve().parents[2]       # Blueprint-Repository
 ROOT = SOURCE                                      # Ziel; wird in main() aus --ziel gesetzt
 CONFIG = ROOT / ".github" / "blueprint.toml"
@@ -852,7 +855,7 @@ def main(argv: list[str]) -> int:
         print(f"⚠ {STECKBRIEF.relative_to(ROOT).as_posix()} gibt es schon – nicht überschrieben (--ueberschreiben)")
     else:
         STECKBRIEF.parent.mkdir(parents=True, exist_ok=True)
-        STECKBRIEF.write_text(steckbrief(answers), encoding="utf-8")
+        STECKBRIEF.write_text(formatieren.markdown(steckbrief(answers)), encoding="utf-8")   # wie Prettier (#91)
         print(f"✓ {STECKBRIEF.relative_to(ROOT).as_posix()} angelegt")
     z = args.ziel or "."
     print(f"\nNächste Schritte: python3 .github/blueprint/apply.py --ziel {z} --probelauf, danach ohne Probelauf; "

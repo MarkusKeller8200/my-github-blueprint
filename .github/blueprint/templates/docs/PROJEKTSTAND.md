@@ -6,9 +6,9 @@
 
 ## Umgesetzt
 
-| Bereich | Stand | Seit Version | Konzept |
-|---|---|---|---|
-| Beispiel | fertig / im Beta-Test / Prototyp | 0.1.0 | `docs/KONZEPT-BEISPIEL.md` |
+| Bereich  | Stand                            | Seit Version | Konzept                    |
+| -------- | -------------------------------- | ------------ | -------------------------- |
+| Beispiel | fertig / im Beta-Test / Prototyp | 0.1.0        | `docs/KONZEPT-BEISPIEL.md` |
 
 ## Offen bzw. geplant
 

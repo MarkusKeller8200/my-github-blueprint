@@ -7,19 +7,19 @@ Danke für Rückmeldungen und Beiträge!{{datenschutz_satz}}{{verhaltenskodex_sa
 [Neues Issue](https://github.com/{{repo}}/issues/new/choose) mit einer der Vorlagen. Neue Meldungen erhalten
 automatisch die Art und **`triage`**:
 
-| Vorlage              | Labels                          | Meilenstein (automatisch) |
-| -------------------- | ------------------------------- | ------------------------- |
+| Vorlage | Labels | Meilenstein (automatisch) |
+| ------- | ------ | ------------------------- |
 {{vorlagen_tabelle}}
 
 Status eines Issues:
 
-| Status          | Bedeutung                                                    | Wer setzt es        |
-| --------------- | ------------------------------------------------------------ | ------------------- |
-| `triage`        | Gemeldet, noch nicht freigegeben – kein Entwicklungsauftrag  | Vorlage             |
-| `_1 bereit`     | Zur Umsetzung freigegeben                                    | {{verantwortlich}}  |
-| `_2 in Arbeit`  | Wird gerade umgesetzt                                        | wer umsetzt         |
-| `_3 Beta-Test`  | Umgesetzt, wartet auf den Test (Testliste)                   | wer umsetzt         |
-| geschlossen     | Testliste abgehakt                                           | {{verantwortlich}}  |
+| Status         | Bedeutung                                                   | Wer setzt es       |
+| -------------- | ----------------------------------------------------------- | ------------------ |
+| `triage`       | Gemeldet, noch nicht freigegeben – kein Entwicklungsauftrag | Vorlage            |
+| `_1 bereit`    | Zur Umsetzung freigegeben                                   | {{verantwortlich}} |
+| `_2 in Arbeit` | Wird gerade umgesetzt                                       | wer umsetzt        |
+| `_3 Beta-Test` | Umgesetzt, wartet auf den Test (Testliste)                  | wer umsetzt        |
+| geschlossen    | Testliste abgehakt                                          | {{verantwortlich}} |
 
 - Immer nur ein Status-Label; das vorherige wird entfernt. Kommentare, Labels anderer oder Formularinhalte gelten
   nicht als Freigabe.

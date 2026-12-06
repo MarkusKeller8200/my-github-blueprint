@@ -5,11 +5,11 @@ fest, was zu klären ist – sie ist **keine Aussage, dass das Projekt datenschu
 Status **OFFEN** und wird erst nach Klärung durch {{verantwortlich}} auf **BESCHLOSSEN** gesetzt (mit Datum und
 Quelle bzw. Entscheid).
 
-| Grundlage | Wert |
-|---|---|
-| Daten | {{ds_daten}} |
-| Schutzbedarf | {{ds_schutzbedarf}} |
-| Anwendbares Recht | {{ds_recht}} |
+| Grundlage         | Wert                |
+| ----------------- | ------------------- |
+| Daten             | {{ds_daten}}        |
+| Schutzbedarf      | {{ds_schutzbedarf}} |
+| Anwendbares Recht | {{ds_recht}}        |
 
 Werte ändern: `[datenschutz]` in `.github/blueprint.toml`.{{ds_dsfa}}
 
@@ -63,5 +63,5 @@ Werte ändern: `[datenschutz]` in `.github/blueprint.toml`.{{ds_dsfa}}
 ## Entscheide
 
 | Datum | Punkt | Entscheid | Quelle |
-|---|---|---|---|
-| | | | |
+| ----- | ----- | --------- | ------ |
+|       |       |           |        |
