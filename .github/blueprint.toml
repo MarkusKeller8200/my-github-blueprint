@@ -213,6 +213,8 @@ sprachen = "auto"                 # auto: aus den Dateien erkannt; sonst z. B. [
 build_modus = {}                  # z. B. { "java-kotlin" = "autobuild", "c-cpp" = "manual" }
 bau_befehl = ""                   # nur für build_modus «manual»
 runner = {}                       # z. B. { "csharp" = "windows-latest" } (Swift läuft immer auf macOS)
+nur_doku_ueberspringen = true     # PRs/Pushes nur mit Doku: keine Analyse (Job «plan» bleibt grün); Zeitplan prüft weiter alles
+doku_muster = []                  # leer = ci.doku_muster bzw. *.md, docs/**, LICENSE, .github/ISSUE_TEMPLATE/**
 
 [fremdkomponenten]
 # Monatliche Prüfung der verwendeten Bibliotheken, Werkzeuge und Dienste (neue Version, Lizenzwechsel, archiviert).

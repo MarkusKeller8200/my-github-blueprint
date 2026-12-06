@@ -7,6 +7,10 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 ## [Unveröffentlicht]
 
 ### Neu
+- **CodeQL bei reinen Doku-Änderungen überspringen:** «CodeQL erweitert» analysiert keine Pull Requests bzw. Pushes
+  mehr, die nur Dokumentation ändern (`[codeql] nur_doku_ueberspringen`, `doku_muster`; Vorgabe wie `[ci]`). Der Job
+  `plan` bleibt grün, die Analyse-Jobs werden übersprungen – ohne `paths-ignore`, damit Pflichtprüfungen den Merge nie
+  blockieren. Der wöchentliche Lauf prüft weiter alles. Regel in `docs/GITHUB-ABLAUF.md` §6
 - **Einstellungen von Hand für den eingebauten Browser:** `von_hand.py` führt jeden Schalter ohne API mit Kennung,
   Seite, Schalter-Text und Sollwert (`--json` für Agenten). Ein KI-Agent setzt sie im eingebauten Browser nur mit
   Zustimmung der verantwortlichen Person und trägt die Kennung in `[konformitaet] von_hand_erledigt` ein; die

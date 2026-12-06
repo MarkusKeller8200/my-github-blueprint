@@ -62,7 +62,7 @@ Teil B nur für neue Repositorys, Teil C nur für bestehende.
 
 ### Prüfungen, Sicherheit und Pflege
 - [ ] Soll der Workflow **pruefungen** die Tests ausführen? Auf welchen Systemen (Web: Linux; Desktop: Windows und macOS; bei Betas weniger)? Welche Sprachversionen, welcher Vorbereitungsbefehl (`npm ci`, `composer install`)? Liefern die Tests JUnit-XML? Oberflächentests unter Linux mit virtuellem Bildschirm? (`[ci]`)
-- [ ] Sollen CodeQL-Funde als Issues erscheinen (Workflow «CodeQL erweitert» statt Standard-Setup)? Welche Sprachen, braucht eine kompilierte Sprache einen Bau-Befehl? (`[codeql]`)
+- [ ] Sollen CodeQL-Funde als Issues erscheinen (Workflow «CodeQL erweitert» statt Standard-Setup)? Welche Sprachen, braucht eine kompilierte Sprache einen Bau-Befehl? Reine Doku-Änderungen ohne Analyse (Vorgabe ja)? (`[codeql]`)
 - [ ] Sollen die verwendeten Bibliotheken, Werkzeuge und Dienste monatlich auf neue Versionen und Lizenzwechsel geprüft werden? (`[fremdkomponenten]`; danach Liste ergänzen)
 - [ ] Sollen alte Workflow-Durchläufe automatisch gelöscht werden, nach wie vielen Tagen? (`aufraeumen.actions_verlauf_tage`)
 - [ ] Dependabot: Präfix für Commit-Nachrichten? (`dependabot.commit_praefix`)
