@@ -140,10 +140,16 @@ nichts.
 | Workflow | Was | Schalter |
 | --- | --- | --- |
 | **pruefungen** | Prüfbefehl auf allen Zielsystemen; fehlgeschlagene Tests als Anmerkung (JUnit-XML von pytest, PHPUnit, Jest, Vitest, Maven, Playwright oder Textausgabe). Reine Doku-Änderungen überspringen die Tests, der Job `pruefungen` bleibt grün (Pflichtprüfung, `release_nach`). | `[ci]` |
-| **CodeQL erweitert** | Code Scanning; Funde zusätzlich als Issues (`fehler`, `sicherheit`, `codeql`, `triage`, nächster Patch-Meilenstein). Behobene Funde schliessen ihr Issue. Ersetzt das Standard-Setup. PHP unterstützt CodeQL nicht. | `[codeql]` |
+| **CodeQL erweitert** | Code Scanning; Funde zusätzlich als Issues (`fehler`, `sicherheit`, `codeql`, `triage`, nächster Patch-Meilenstein). Behobene Funde schliessen ihr Issue. Ersetzt das Standard-Setup. PHP unterstützt CodeQL nicht. Reine Doku-Änderungen überspringen die Analyse (der Job `plan` bleibt grün); der wöchentliche Lauf prüft weiter alles. | `[codeql]` |
 | **Fremdkomponenten prüfen** | Monatlich: neue Versionen, Lizenzwechsel, archivierte Repositorys der verwendeten Bibliotheken (pypi, npm, Composer, NuGet, crates, GitHub) als ein Issue zum Abhaken. | `[fremdkomponenten]` |
 | **Konformität prüfen** | Monatlich die Pflichtregeln des Blueprints: About (Beschreibung, Website, Topics), README/CONTRIBUTING/SECURITY/CODE_OF_CONDUCT, Formulare, Labels und Meilensteine, Versionierung, Umgebungen, KI-Übergabe. Abweichungen in einem Issue (Label `blueprint`), das sich schliesst, sobald alles erfüllt ist. | `[konformitaet]` |
 | **Aufräumen** | Wöchentlich alte Workflow-Durchläufe löschen; von Hand erledigte Vorabversionen. | `[aufraeumen]` |
+
+**Regel – reine Doku-Änderungen:** Ändert ein Pull Request bzw. Push nur Dokumentation (`*.md`, `docs/**`, `LICENSE`,
+`.github/ISSUE_TEMPLATE/**`; anpassbar mit `doku_muster`), laufen weder Tests noch CodeQL-Analyse. Übersprungen wird im
+Job `plan`, nie mit `paths-ignore`: Ein ganz ausbleibender Workflow meldet keinen Status, und eine Pflichtprüfung würde den
+Merge blockieren. Als Pflichtprüfung taugen deshalb `pruefungen` bzw. `plan`, nicht die Analyse-Jobs `CodeQL · …`
+(übersprungen bzw. je nach Sprache verschieden benannt). Schalter: `nur_doku_ueberspringen` in `[ci]` und `[codeql]`.
 
 **Desktop und Web** (`projekt.art`):
 

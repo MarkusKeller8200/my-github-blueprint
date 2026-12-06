@@ -359,6 +359,32 @@ class Einzelteile(unittest.TestCase):
         self.assertIn("plan", checks)
         self.assertFalse(any("${{" in c for c in checks))
 
+    def test_codeql_nur_doku_ueberspringen(self):
+        import ci_plan
+        cfg = {"sicherheit": {"code_scanning": True}, "codeql": {"sprachen": ["python"]}}
+        orig = (ci_plan.changed_files, ci_plan.default_setup_active)
+        try:
+            ci_plan.default_setup_active = lambda: False
+            ci_plan.changed_files = lambda ev: ["docs/KONZEPT-MARKE.md", "README.md"]
+            plan = ci_plan.plan_codeql(cfg, {})
+            self.assertEqual(plan["aktiv"], "false", "reine Doku-Änderung: keine Analyse")
+            self.assertIn("Dokumentation", plan["grund"])
+            self.assertEqual(json.loads(plan["matrix"]), {"include": []})
+            ci_plan.changed_files = lambda ev: ["docs/x.md", "src/app.py"]
+            self.assertEqual(ci_plan.plan_codeql(cfg, {})["aktiv"], "true", "Code geändert: Analyse")
+            ci_plan.changed_files = lambda ev: None
+            self.assertEqual(ci_plan.plan_codeql(cfg, {})["aktiv"], "true", "Zeitplan/von Hand: immer alles")
+            ci_plan.changed_files = lambda ev: ["README.md"]
+            cfg["codeql"]["nur_doku_ueberspringen"] = False
+            self.assertEqual(ci_plan.plan_codeql(cfg, {})["aktiv"], "true", "Schalter aus")
+            cfg["codeql"]["nur_doku_ueberspringen"] = True
+            cfg["ci"] = {"doku_muster": ["site/**"]}
+            self.assertEqual(ci_plan.plan_codeql(cfg, {})["aktiv"], "true", "Muster aus [ci] gelten auch hier")
+        finally:
+            ci_plan.changed_files, ci_plan.default_setup_active = orig
+        wf = (SOURCE / ".github" / "workflows" / "codeql-erweitert.yml").read_text(encoding="utf-8")
+        self.assertNotIn("paths-ignore:", wf, "kein paths-ignore: der Workflow meldet immer einen Status")
+
     def test_installer_plan(self):
         import ci_plan
         cfg = {"projekt": {"art": "desktop"}, "release_dateien": {"artefakte": ["installer-*"]},
