@@ -37,44 +37,48 @@ Die ausführliche [CHECKLISTE.md](CHECKLISTE.md) bleibt für Feineinstellungen.
 10. **Arbeitest du allein oder im Team?** – allein · team
 11. **Ist das Repository öffentlich oder privat?** – privat · öffentlich
 12. **Unter welcher Lizenz steht der Code?** (* wenn öffentlich) – Vorschläge: MIT · Apache-2.0 · GPL-3.0-or-later · keine (oder eigene Antwort)
-   <br>SPDX-Kennung; LICENSE wird aus der GitHub-Vorlage angelegt
+   <br>SPDX-Kennung; LICENSE wird aus der GitHub-Vorlage angelegt. Öffentlich Pflicht, privat empfohlen
 13. **Auf wen lautet die Lizenz?** – Vorschläge je nach bisherigen Antworten (oder eigene Antwort) _(nur mit Lizenz)_
    <br>Person bzw. Organisation, der die Rechte gehören – meist die Eigentümerin bzw. der Eigentümer des Repositorys
+14. **Über welches Konto kann man das Projekt mit GitHub Sponsors unterstützen?** – Vorschläge je nach bisherigen Antworten (oder eigene Antwort)
+   <br>Sponsor-Seite ist Pflicht in jedem Projekt, auch privat (FUNDING.yml, docs/UNTERSTUETZEN.md, Knöpfe); «keines» = ohne GitHub Sponsors
+15. **Und über welchen Namen bei Ko-fi?** – Vorschläge je nach bisherigen Antworten (oder eigene Antwort)
+   <br>mindestens einer der beiden Wege; weitere (Buy Me a Coffee, Liberapay, TWINT-Link) in [sponsoring]
 
 ## C · Technik und Grundgerüst
 
-14. **In welchen Programmiersprachen wird entwickelt?** * – Python · PHP · JavaScript / TypeScript · C# / .NET · Java / Kotlin · Rust · Go · Swift · keine (nur Dokumentation) · andere (mehrere möglich)
+16. **In welchen Programmiersprachen wird entwickelt?** * – Python · PHP · JavaScript / TypeScript · C# / .NET · Java / Kotlin · Rust · Go · Swift · keine (nur Dokumentation) · andere (mehrere möglich)
    <br>bestimmt Dependabot, Vorgaben für Prüfbefehl, CodeQL und die Liste der Fremdkomponenten
-15. **Welcher Grundsatz gilt für Abhängigkeiten?** – nur Standardbibliothek · geprüfte Pakete · frei
-16. **Für welche Betriebssysteme?** – Windows · macOS · Linux (mehrere möglich) _(nur Desktop bzw. beides)_
+17. **Welcher Grundsatz gilt für Abhängigkeiten?** – nur Standardbibliothek · geprüfte Pakete · frei
+18. **Für welche Betriebssysteme?** – Windows · macOS · Linux (mehrere möglich) _(nur Desktop bzw. beides)_
    <br>darauf laufen die Tests im Workflow «pruefungen»
-17. **Wo läuft die Web-Anwendung?** – Vorschläge: Webhosting (PHP, MySQL) · eigener Server / VPS · Azure · offen (oder eigene Antwort) _(nur Web bzw. beides)_
+19. **Wo läuft die Web-Anwendung?** – Vorschläge: Webhosting (PHP, MySQL) · eigener Server / VPS · Azure · offen (oder eigene Antwort) _(nur Web bzw. beides)_
    <br>genauer über «Andere», z. B. «Hostinger, PHP 8.4, MySQL»
-18. **Wie kommt die Anwendung zu den Nutzer:innen?** – Server · GitHub Pages · Installer (GitHub-Releases) · App-Store · nur Quellcode (mehrere möglich)
-19. **Welches Framework bzw. welche Grundlage?** – Vorschläge je nach bisherigen Antworten (oder eigene Antwort)
-20. **Braucht es getrennte Umgebungen für Entwicklung, Test und Produktion?** – entwicklung, test, produktion · test, produktion · keine _(nur Web bzw. beides; Desktop: Kanäle Entwicklung, Beta, Stabil über Versionen)_
+20. **Wie kommt die Anwendung zu den Nutzer:innen?** – Server · GitHub Pages · Installer (GitHub-Releases) · App-Store · nur Quellcode (mehrere möglich)
+21. **Welches Framework bzw. welche Grundlage?** – Vorschläge je nach bisherigen Antworten (oder eigene Antwort)
+22. **Braucht es getrennte Umgebungen für Entwicklung, Test und Produktion?** – entwicklung, test, produktion · test, produktion · keine _(nur Web bzw. beides; Desktop: Kanäle Entwicklung, Beta, Stabil über Versionen)_
    <br>wird zu GitHub-Umgebungen mit eigenen Variablen und Secrets; geprüft im Workflow «Konformität prüfen»
-21. **Welche Daten verarbeitet die Anwendung?** * – keine Personendaten · Personendaten · besonders schützenswert
+23. **Welche Daten verarbeitet die Anwendung?** * – keine Personendaten · Personendaten · besonders schützenswert
    <br>bestimmt Datenschutz-Hinweis in allen Formularen und Grundsätze in SECURITY.md
-22. **Welcher Schutzbedarf gilt für die Daten (Klassifizierung)?** * – öffentlich · intern · vertraulich · geheim
+24. **Welcher Schutzbedarf gilt für die Daten (Klassifizierung)?** * – öffentlich · intern · vertraulich · geheim
    <br>ab «vertraulich» gelten strengere Grundsätze; das Repository sollte dann privat sein
-23. **Welche Anmeldungen und Zugänge braucht es?** – keine · eigene Benutzerkonten · Entra ID / SSO · externe Dienste (API) (mehrere möglich)
-24. **Welche Topics (Schlagwörter) kommen zu «About»? Mindestens drei.** * – Vorschläge je nach bisherigen Antworten (oder eigene Antwort)
+25. **Welche Anmeldungen und Zugänge braucht es?** – keine · eigene Benutzerkonten · Entra ID / SSO · externe Dienste (API) (mehrere möglich)
+26. **Welche Topics (Schlagwörter) kommen zu «About»? Mindestens drei.** * – Vorschläge je nach bisherigen Antworten (oder eigene Antwort)
    <br>Pflicht; Kleinbuchstaben und Bindestriche, eigene über «Andere», mit Komma getrennt
-25. **Welche Website steht bei «About»?** – Vorschläge: automatisch · Doku-Ordner (oder eigene Antwort)
+27. **Welche Website steht bei «About»?** – Vorschläge: automatisch · Doku-Ordner (oder eigene Antwort)
    <br>Pflicht; eigene Adresse (https://…) über «Andere»
-26. **In welchen Sprachen wird die Oberfläche ausgeliefert?** – Vorschläge: de-CH · de-CH, en · de-CH, en, fr · de-CH, fr, it (oder eigene Antwort)
+28. **In welchen Sprachen wird die Oberfläche ausgeliefert?** – Vorschläge: de-CH · de-CH, en · de-CH, en, fr · de-CH, fr, it (oder eigene Antwort)
    <br>erste = Ausgangssprache; ab zwei Sprachen gilt die Übersetzungsregel
-27. **Gibt es Plugins oder Module mit eigener Version?** – ja · nein
+29. **Gibt es Plugins oder Module mit eigener Version?** – ja · nein
 
 ## D · Ablauf
 
-28. **Mit welchem Befehl laufen alle Prüfungen?** – Vorschläge je nach bisherigen Antworten (oder eigene Antwort)
+30. **Mit welchem Befehl laufen alle Prüfungen?** – Vorschläge je nach bisherigen Antworten (oder eigene Antwort)
    <br>läuft vor jedem Commit und im Workflow «pruefungen»
-29. **In welcher Datei steht die Versionsnummer?** – VERSION · version.py · package.json · composer.json · pyproject.toml
-30. **Mit welcher Version startet das Projekt?** – Vorschläge: 0.1.0 · 1.0.0 (oder eigene Antwort)
-31. **Mit welchen KI-Agenten wird gearbeitet?** – Claude · GitHub Copilot · keine (mehrere möglich)
-32. **Wie heisst der erste Meilenstein?** – Vorschläge je nach bisherigen Antworten (oder eigene Antwort)
-33. **Übergabe und Projektstand auch als Kopie im Claude-Projekt führen?** – ja · nein _(nur mit Claude)_
-34. **Welche ersten Funktionen gehören in diesen Meilenstein?** – Freitext
+31. **In welcher Datei steht die Versionsnummer?** – VERSION · version.py · package.json · composer.json · pyproject.toml
+32. **Mit welcher Version startet das Projekt?** – Vorschläge: 0.1.0 · 1.0.0 (oder eigene Antwort)
+33. **Mit welchen KI-Agenten wird gearbeitet?** – Claude · GitHub Copilot · keine (mehrere möglich)
+34. **Wie heisst der erste Meilenstein?** – Vorschläge je nach bisherigen Antworten (oder eigene Antwort)
+35. **Übergabe und Projektstand auch als Kopie im Claude-Projekt führen?** – ja · nein _(nur mit Claude)_
+36. **Welche ersten Funktionen gehören in diesen Meilenstein?** – Freitext
    <br>werden nach Bestätigung als Issues (mit Testliste) angelegt

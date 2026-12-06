@@ -44,10 +44,12 @@ fragt sie ab, `apply.py` setzt sie um, und der Workflow **Konformität prüfen**
 
 | Regel | Umsetzung |
 |---|---|
-| **About** | Beschreibung (aus «Zweck»), Website (`webseite = "auto"`: Pages- bzw. App-Adresse, sonst README), mindestens 3 Topics; «Include in the home page» von Hand, danach `[konformitaet] von_hand_erledigt` um `startseite` ergänzen |
-| **Dokumente** | README, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT (auch privat), CHANGELOG; LICENSE bei öffentlichen Repositorys |
+| **About** | Beschreibung (aus «Zweck»), Website (`webseite = "auto"`: Pages- bzw. App-Adresse, sonst README), mindestens 3 Topics (fehlen Beschreibung oder Topics, bricht `apply.py` ab); «Include in the home page» von Hand, danach `[konformitaet] von_hand_erledigt` um `startseite` ergänzen – 14 Tage nach dem Start ohne Bestätigung «nicht bestanden» |
+| **Dokumente** | README, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT (auch privat), CHANGELOG; LICENSE öffentlich Pflicht (`apply.py --sichtbarkeit` bricht ohne ab), privat empfohlen |
+| **GitHub Pages** | Projektseite in jedem Repository, auch privat (Ordner `site`, einfache Startseite mit Links und Knöpfen, wenn noch keine existiert); Website bei «About» = Pages-Adresse; die Seite ist auch bei privaten Repositorys öffentlich |
+| **Unterstützung** | `.github/FUNDING.yml` und `docs/UNTERSTUETZEN.md` in jedem Repository, auch privat (Vorgabe GitHub Sponsors und Ko-fi); Knöpfe als eigene SVGs in README und Pages-Seite, ohne Nachladen fremder Server |
 | **Issues und Meilensteine** | Formulare, Status-Labels `triage` → `_3 Beta-Test`, Sammlungen und Release-Meilensteine |
-| **Versionierung** | SemVer in einer Versionsdatei, CHANGELOG «Unveröffentlicht», Release nur nach grünen Prüfungen; SBOM (`sbom.spdx.json`) am Release, Herkunftsnachweis der Installer (öffentlich) |
+| **Versionierung** | SemVer in einer Versionsdatei, CHANGELOG «Unveröffentlicht», Release nur nach grünen Prüfungen; Releases immer geführt (jede freigegebene Version und jeder geschlossene Release-Meilenstein hat ein Release, nach 60 Tagen mindestens eines); SBOM (`sbom.spdx.json`) am Release, Herkunftsnachweis der Installer (öffentlich) |
 | **DEV / TEST / PROD** | Web: Frage «Umgebungen» → GitHub-Umgebungen `entwicklung`, `test`, `produktion` (`[betrieb] umgebungen`); Desktop: Kanäle Entwicklung, Beta, Stabil über Versionen |
 | **Übergabe an KI** | AGENTS.md, CLAUDE.md, docs/UEBERGABE.md, docs/PROJEKTSTAND.md (mit Archiv) – in jedem Projekt |
 
@@ -95,7 +97,13 @@ Details: [docs/GITHUB-ABLAUF.md](.github/blueprint/templates/docs/GITHUB-ABLAUF.
 Verbesserungen am Ablauf kommen hierher. In einem Projekt übernimmt
 `python3 .github/blueprint/apply.py --ziel ../mein-projekt --aktualisieren --probelauf` (danach ohne `--probelauf`)
 die neuen Laufzeitdateien. Es zeigt die Unterschiede je Datei. Welcher Stand im Projekt steckt, steht in dessen
-`.github/blueprint/VERSION`.
+`.github/blueprint/VERSION` («Version Commit»); die Konformität meldet, wenn er hinter dem Blueprint liegt.
+
+**Versionen des Blueprints:** Jede Änderung, die in Projekte kommt oder sie einrichtet, bekommt eine eigene Version
+(Patch für Korrekturen, Minor für neue Regeln und Funktionen): `.github/blueprint/VERSION` erhöhen und die Einträge im
+CHANGELOG unter `## [X.Y.Z] – Datum` führen. Der Selbsttest prüft das bei jedem Pull Request (Dependabot ausgenommen),
+nach dem Merge legt `release.yml` Tag und Release an. Anhand des CHANGELOG lässt sich je Projekt entscheiden, ob es
+nachgeführt werden soll. Reine Doku des Blueprints (README, Checklisten, Webseite) braucht keine neue Version.
 
 ## Dieses Repository
 

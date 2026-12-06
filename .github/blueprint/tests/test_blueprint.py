@@ -321,8 +321,184 @@ class Einzelteile(unittest.TestCase):
         self.assertTrue(all(v == k.BESTANDEN for v in mit.values()), mit)
         inaktiv = [dict(rs, enforcement="disabled") for rs in sets]
         self.assertEqual(status(k.check_schutz(cfg, Fake(inaktiv)))["Standard-Branch geschützt (nicht löschen, kein Force-Push)"], k.NICHT)
-        self.assertEqual(k.check_schutz({"repository": {"branch_schutz": False}}, Fake([]))[0]["status"], k.NA)
+        self.assertEqual(k.check_schutz({"repository": {"branch_schutz": False}}, Fake([]))[0]["status"], k.NICHT,
+                         "branch_schutz = false ohne Begründung (#60)")
+        aus = k.check_schutz({"repository": {"branch_schutz": False, "branch_schutz_ohne": "Archiv"}}, Fake([]))[0]
+        self.assertEqual(aus["status"], k.NA)
+        self.assertIn("Archiv", aus["hinweis"], "Ausnahme mit Begründung im Bericht")
         self.assertEqual(k.check_schutz(cfg, None)[0]["status"], k.OFFEN)
+
+    def test_konformitaet_startseite_frist(self):
+        """#55: «Include in the home page» unbestätigt – bis 14 Tage nach dem Start «nicht prüfbar», danach «nicht bestanden»."""
+        import datetime
+        import konformitaet as k
+        cfg = {"start": {"datum": "2026-11-01"}, "konformitaet": {}}
+        self.assertEqual(k.check_startseite(cfg, "o/r", datetime.date(2026, 11, 10))["status"], k.OFFEN)
+        self.assertEqual(k.check_startseite(cfg, "o/r", datetime.date(2026, 11, 20))["status"], k.NICHT)
+        cfg["konformitaet"]["von_hand_erledigt"] = ["startseite"]
+        self.assertEqual(k.check_startseite(cfg, "o/r", datetime.date(2026, 11, 20))["status"], k.BESTANDEN)
+        self.assertEqual(k.check_startseite({"start": {"datum": ""}}, "o/r")["status"], k.OFFEN, "ohne Datum keine Frist")
+
+    def test_konformitaet_sponsoring(self):
+        import konformitaet as k
+
+        class Files:
+            def __init__(self, data):
+                self.data = data
+            def read(self, rel):
+                return self.data.get(rel)
+
+        leer = k.check_sponsoring(Files({".github/FUNDING.yml": "# nur Kommentar\n"}))
+        self.assertTrue(all(r["status"] == k.NICHT for r in leer))
+        voll = k.check_sponsoring(Files({".github/FUNDING.yml": "github: x\nko_fi: y\n", "docs/UNTERSTUETZEN.md": "x"}))
+        self.assertTrue(all(r["status"] == k.BESTANDEN for r in voll))
+        self.assertIn("ko_fi", voll[0]["hinweis"])
+
+    def test_konformitaet_pages(self):
+        import konformitaet as k
+
+        class Fake:
+            def get(self, sub=""):
+                return {"html_url": "https://o.github.io/r/"} if sub == "pages" else None
+
+        cfg = {"pages": {"aktiv": True}}
+        self.assertEqual(k.check_pages(cfg, None, None)[0]["status"], k.OFFEN)
+        self.assertEqual(k.check_pages(cfg, {"has_pages": False}, Fake())[0]["status"], k.NICHT)
+        self.assertEqual(k.check_pages(cfg, {"has_pages": True}, Fake(), lambda u: True)[0]["status"], k.BESTANDEN)
+        self.assertEqual(k.check_pages(cfg, {"has_pages": True}, Fake(), lambda u: False)[0]["status"], k.NICHT)
+        self.assertEqual(k.check_pages(cfg, {"has_pages": True}, Fake(), lambda u: None)[0]["status"], k.OFFEN)
+
+    def test_konformitaet_releases(self):
+        """#58: freigegebene Version ohne Release, geschlossener Meilenstein ohne Release, 60 Tage ohne Release."""
+        import datetime
+        import konformitaet as k
+
+        class Files:
+            def __init__(self, log):
+                self.log = log
+            def read(self, rel):
+                return self.log if rel == "CHANGELOG.md" else None
+
+        class Fake:
+            def __init__(self, tags, ms):
+                self.tags, self.ms = tags, ms
+            def get(self, sub=""):
+                if sub.startswith("releases"):
+                    return [{"tag_name": t} for t in self.tags]
+                if sub.startswith("milestones"):
+                    return [{"title": t} for t in self.ms]
+                return None
+
+        log = "## [Unveröffentlicht]\n\n## [0.2.0] – 2026-11-30\n\n## [0.1.0] – 2026-11-01\n"
+        heute = datetime.date(2026, 12, 6)
+        status = lambda res: {r["regel"]: r["status"] for r in res}
+        ok = status(k.check_releases(Files(log), {"created_at": "2026-10-01T00:00:00Z"}, Fake(["v0.1.0", "v0.2.0"], ["0.2.0 – Ausbau"]), heute))
+        self.assertTrue(all(v == k.BESTANDEN for v in ok.values()), ok)
+        res = status(k.check_releases(Files(log), {"created_at": "2026-10-01T00:00:00Z"}, Fake(["v0.1.0"], ["0.3.0 – Neu"]), heute))
+        self.assertEqual(res["Freigegebene Versionen (CHANGELOG) mit Release"], k.NICHT)
+        self.assertEqual(res["Geschlossene Release-Meilensteine mit Release"], k.NICHT)
+        jung = status(k.check_releases(Files("## [Unveröffentlicht]\n"), {"created_at": "2026-11-20T00:00:00Z"}, Fake([], []), heute))
+        self.assertEqual(jung["Mindestens ein Release"], k.NA, "unter 60 Tagen nur Hinweis")
+        alt = status(k.check_releases(Files("## [Unveröffentlicht]\n"), {"created_at": "2026-08-01T00:00:00Z"}, Fake([], []), heute))
+        self.assertEqual(alt["Mindestens ein Release"], k.NICHT)
+        self.assertEqual(k.check_releases(Files(log), None, None)[0]["status"], k.OFFEN)
+
+    def test_konformitaet_paths_ignore(self):
+        import konformitaet as k
+
+        class Files:
+            def __init__(self, wf):
+                self.wf = wf
+            def listdir(self, rel):
+                return sorted(self.wf) if rel == ".github/workflows" else []
+            def read(self, rel):
+                return self.wf.get(rel.rsplit("/", 1)[-1]) if rel.startswith(".github/workflows/") else ("x" if rel.endswith("VERSION") else None)
+
+        cfg = {"start": {"erledigt": True}, "repository": {"pflicht_pruefungen": ["pruefungen"]}}
+        wf = {"ci.yml": "on:\n  pull_request:\n    paths-ignore: ['**/*.md']\n"}
+        res = {r["regel"]: r["status"] for r in k.check_blueprint(cfg, Files(wf), False, "")}
+        self.assertEqual(res["Pflichtprüfungen ohne paths-ignore"], k.NICHT)
+        res = {r["regel"]: r["status"] for r in k.check_blueprint(cfg, Files({"ci.yml": "on: pull_request\n"}), False, "")}
+        self.assertEqual(res["Pflichtprüfungen ohne paths-ignore"], k.BESTANDEN)
+
+    def test_versionspruefung(self):
+        """Jede Änderung, die in Projekte kommt, braucht eine höhere Version und einen CHANGELOG-Abschnitt."""
+        import versionspruefung as vp
+        log = "## [Unveröffentlicht]\n\n## [0.2.1] – 2026-12-07\n"
+        self.assertEqual(vp.pruefen(["README.md", "CHECKLISTE.md", ".github/blueprint/tests/test_blueprint.py"], "0.2.0", "0.2.0", ""), [],
+                         "nur Doku bzw. Selbsttests: keine Version nötig")
+        self.assertEqual(vp.pruefen([".github/blueprint/apply.py"], "0.2.0", "0.2.1", log), [])
+        fehler = vp.pruefen([".github/blueprint/apply.py"], "0.2.0", "0.2.0", log)
+        self.assertTrue(any("höher" in f for f in fehler))
+        self.assertTrue(any("CHANGELOG" in f for f in vp.pruefen([".github/blueprint/templates/README.md"], "0.2.0", "0.3.0", log)))
+        self.assertEqual(vp.pruefen([".github/blueprint/start.py"], "0.9.0", "0.10.0", "## [0.10.0]\n"), [], "numerisch vergleichen")
+
+    def test_blueprint_version_im_changelog(self):
+        version = (BP / "VERSION").read_text(encoding="utf-8").split()[0]
+        self.assertIn(f"## [{version}]", (SOURCE / "CHANGELOG.md").read_text(encoding="utf-8"))
+
+    def test_vorlagen_bereinigen(self):
+        """#65: Autor, Firma usw. aus docx entfernen; --pruefen meldet sie, Kommentare nur als Hinweis."""
+        import zipfile
+        import vorlagen_bereinigen as vb
+        with tempfile.TemporaryDirectory() as tmp:
+            doc = Path(tmp) / "vorlage.docx"
+            with zipfile.ZipFile(doc, "w") as z:
+                z.writestr("docProps/core.xml", '<cp:coreProperties xmlns:cp="c" xmlns:dc="d"><dc:creator>Erika Muster</dc:creator>'
+                                                '<cp:lastModifiedBy>Max</cp:lastModifiedBy></cp:coreProperties>')
+                z.writestr("docProps/app.xml", "<Properties><Company>Schule X</Company></Properties>")
+                z.writestr("word/document.xml", "<w:document/>")
+            self.assertEqual(vb.main(["--pruefen", str(doc)]), 1)
+            self.assertEqual(vb.main([str(doc)]), 0)
+            with zipfile.ZipFile(doc) as z:
+                core, app = z.read("docProps/core.xml").decode(), z.read("docProps/app.xml").decode()
+            self.assertNotIn("Erika", core)
+            self.assertNotIn("Schule X", app)
+            self.assertEqual(vb.main(["--pruefen", str(doc)]), 0)
+
+    def test_lizenzuebersicht(self):
+        """#66: docs/LIZENZEN.md aus der Liste, Feld «vermarkten», Lizenzwechsel bei «ja» verlangt neue Prüfung."""
+        import third_party as tp
+        data = tp.empty("Projekt", "o/r", "MIT")
+        data["items"].append({"id": "lib", "group": "laufzeit", "name": "Lib", "use": "PDF", "license": "MIT",
+                              "vermarkten": "ja", "url": "https://x", "check": "pypi:lib", "checked": {"version": "1", "license": "MIT"}})
+        data["items"].append({"id": "font", "group": "vorlage", "name": "Schrift", "license": "OFL-1.1", "vermarkten": ""})
+        md = tp.lizenzen_md(data)
+        self.assertIn("| [Lib](https://x) | PDF | MIT | ✅ ja |", md)
+        self.assertIn("**Noch zu klären (Vermarkten):** Schrift", md)
+        changes = tp.compare(data["items"], fetch=lambda chk: {"version": "1", "license": "AGPL-3.0"})
+        self.assertIn("⚠ Vermarkten neu prüfen (bisher «ja»)", changes[0]["what"])
+
+    def test_konformitaet_lizenz(self):
+        """#56: öffentlich Pflicht, privat nur empfohlen; massgebend ist die von GitHub erkannte Lizenz."""
+        import konformitaet as k
+
+        class Files:
+            def __init__(self, names):
+                self.names = names
+            def read(self, rel):
+                return "x" if rel in self.names else None
+
+        self.assertEqual(k.check_license({}, Files([]), True)["status"], k.NICHT)
+        privat = k.check_license({}, Files([]), False)
+        self.assertEqual(privat["status"], k.NA)
+        self.assertIn("empfohlen", privat["hinweis"])
+        self.assertEqual(k.check_license({}, Files(["LICENSE"]), True)["status"], k.BESTANDEN)
+        api = k.check_license({}, Files([]), True, {"license": {"spdx_id": "MIT"}})
+        self.assertEqual(api["status"], k.BESTANDEN)
+        self.assertIn("MIT", api["hinweis"])
+
+    def test_sichtbarkeit_ohne_lizenz_bricht_ab(self):
+        import apply
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertFalse(apply.has_license({"projekt": {"lizenz": ""}}, root))
+            self.assertTrue(apply.has_license({"projekt": {"lizenz": "MIT"}}, root))
+            (root / "LICENSE").write_text("x", encoding="utf-8")
+            self.assertTrue(apply.has_license({}, root))
+
+    def test_blueprint_hat_lizenz(self):
+        self.assertTrue((SOURCE / "LICENSE").is_file(), "Blueprint ist öffentlich und braucht eine Lizenz (#56)")
 
     def test_webseite_auto(self):
         import settings
@@ -416,6 +592,73 @@ class Ziel(unittest.TestCase):
 
     def apply(self, *extra: str, check: bool = True) -> subprocess.CompletedProcess:
         return run(PY, str(BP / "apply.py"), "--ziel", str(self.root), "--repo", "test/projekt", "--nur-dateien", *extra, check=check)
+
+    def test_sponsor_seite_auch_privat(self):
+        """#59: FUNDING.yml, docs/UNTERSTUETZEN.md und die Knöpfe in jedem Projekt, ohne Nachladen von ko-fi.com."""
+        self.start("web")
+        cfg = config(self.root)
+        self.assertEqual(cfg["repository"]["sichtbarkeit"], "privat")
+        self.assertEqual(cfg["sponsoring"]["github"], "MarkusKeller8200")
+        self.assertEqual(cfg["sponsoring"]["ko_fi"], "markussxch")
+        self.apply()
+        funding = (self.root / ".github" / "FUNDING.yml").read_text(encoding="utf-8")
+        self.assertIn("github: MarkusKeller8200", funding)
+        self.assertIn("ko_fi: markussxch", funding)
+        seite = (self.root / "docs" / "UNTERSTUETZEN.md").read_text(encoding="utf-8")
+        self.assertIn("(unterstuetzen-ko-fi.svg)](https://ko-fi.com/markussxch)", seite)
+        self.assertIn("## Unterstützt von", seite)
+        for svg in ("unterstuetzen-ko-fi.svg", "unterstuetzen-github-sponsors.svg"):
+            self.assertTrue((self.root / "docs" / svg).exists(), svg)
+        readme = (self.root / "README.md").read_text(encoding="utf-8")
+        self.assertIn("(docs/unterstuetzen-github-sponsors.svg)](https://github.com/sponsors/MarkusKeller8200)", readme)
+        for n in manifest.files(self.root):
+            text = (self.root / n).read_text(encoding="utf-8", errors="replace")
+            self.assertNotIn("storage.ko-fi.com", text, n)
+            self.assertNotIn("ko-fi.com/widgets", text, n)
+
+    def test_lizenzuebersicht_im_projekt(self):
+        self.start("desktop")
+        self.apply()
+        self.assertTrue((self.root / "docs" / "third-party.json").exists())
+        self.assertTrue((self.root / "docs" / "LIZENZEN.md").read_text(encoding="utf-8").startswith("# Lizenzen"))
+
+    def test_pages_projektseite(self):
+        """#57: Pages in jedem Projekt (auch privat), Ordner «site» mit Startseite; eine eigene Seite bleibt."""
+        self.start("desktop")
+        cfg = config(self.root)
+        self.assertTrue(cfg["pages"]["aktiv"])
+        self.assertEqual(cfg["pages"]["ordner"], "site")
+        self.apply()
+        seite = (self.root / "site" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("<h1>Test Desktop</h1>", seite)
+        self.assertIn("https://github.com/test/projekt/releases/latest", seite)
+        self.assertIn('src="unterstuetzen-ko-fi.svg"', seite)
+        self.assertTrue((self.root / "site" / "unterstuetzen-ko-fi.svg").exists())
+        self.assertIn("path: 'site'", (self.root / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8"))
+        (self.root / "site" / "index.html").write_text("eigene Seite", encoding="utf-8")
+        self.apply()
+        self.assertEqual((self.root / "site" / "index.html").read_text(encoding="utf-8"), "eigene Seite")
+
+    def test_sponsor_pflicht_in_start_checkliste(self):
+        answers = Path(self.tmp.name) / "antworten.toml"
+        answers.write_text(toml_dump({**ANTWORTEN["web"], "sponsor_github": "keines", "sponsor_ko_fi": "keines"}), encoding="utf-8")
+        r = run(PY, str(BP / "start.py"), "--ziel", str(self.root), "--antworten", str(answers), check=False)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("mindestens ein Weg zum Unterstützen", r.stdout + r.stderr)
+
+    def test_about_unvollstaendig_bricht_ab(self):
+        """#55: ohne Beschreibung bzw. mit weniger als 3 Topics bricht apply.py ab; der Probelauf zeigt nur den Hinweis."""
+        self.start("web")
+        path = self.root / ".github" / "blueprint.toml"
+        text = path.read_text(encoding="utf-8")
+        path.write_text(re.sub(r"(?m)^themen = .*$", 'themen = ["a", "b"]', text), encoding="utf-8")
+        r = self.apply(check=False)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("mindestens 3 Topics", r.stderr)
+        self.assertFalse((self.root / "AGENTS.md").exists(), "nichts eingerichtet")
+        r = self.apply("--probelauf", check=False)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("mindestens 3 Topics", r.stdout)
 
     def assert_schlank(self) -> None:
         cfg = config(self.root)
@@ -535,7 +778,7 @@ class Ziel(unittest.TestCase):
         self.apply()
         self.assert_schlank()
         self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "milestone-admin.yml", "pruefungen.yml",
-                                            "fremdkomponenten.yml", "konformitaet.yml", "einstellungen.yml"})
+                                            "fremdkomponenten.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml"})
         cfg = config(self.root)
         self.assertEqual(len(cfg.get("umgebungen", [])), 2, "Web mit Server: Umgebungen test/produktion aktiv (#5)")
         self.assertTrue(cfg.get("variablen"), "Variablen für das Deployment vorbereitet")
@@ -547,7 +790,7 @@ class Ziel(unittest.TestCase):
         self.apply()
         self.assert_schlank()
         self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "milestone-admin.yml", "pruefungen.yml",
-                                            "fremdkomponenten.yml", "installer.yml", "konformitaet.yml", "einstellungen.yml"})
+                                            "fremdkomponenten.yml", "installer.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml"})
         cfg = config(self.root)
         self.assertEqual(cfg.get("umgebungen", []), [], "Desktop ohne Server: keine Umgebungen (#5)")
         self.assertEqual(cfg.get("variablen", []), [])
@@ -571,7 +814,7 @@ class Ziel(unittest.TestCase):
         (self.root / ".github" / "blueprint.toml").write_text(start.set_value(text, "ci", "aktiv", False), encoding="utf-8")
         r = self.apply()
         self.assert_schlank()
-        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "milestone-admin.yml", "konformitaet.yml", "einstellungen.yml"})
+        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "milestone-admin.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml"})
         self.assertIn("release_nach nennt «pruefungen», diesen Workflow gibt es im Ziel nicht", r.stdout, "#21")
 
     def test_entwicklungsteam(self):
@@ -853,7 +1096,10 @@ class Vorlagenkopie(unittest.TestCase):
     def test_aufraeumen(self):
         self.apply("--aufraeumen", "--ja")
         Ziel.assert_schlank(self)
-        for n in ("CHECKLISTE.md", "START-CHECKLISTE.md", ".github/blueprint-repo.toml", ".github/FUNDING.yml",
+        funding = (self.root / ".github" / "FUNDING.yml").read_text(encoding="utf-8")
+        self.assertNotEqual(funding, (SOURCE / ".github" / "FUNDING.yml").read_text(encoding="utf-8"),
+                            "FUNDING.yml des Projekts (#59) statt der des Blueprints")
+        for n in ("CHECKLISTE.md", "START-CHECKLISTE.md", ".github/blueprint-repo.toml",
                   ".github/blueprint/apply.py", ".github/blueprint/start.py", ".github/workflows/blueprint-site.yml",
                   ".github/workflows/blueprint-anwenden.yml", ".github/blueprint/templates/README.md"):
             self.assertFalse((self.root / n).exists(), f"{n} ist noch da")

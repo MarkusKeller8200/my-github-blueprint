@@ -163,7 +163,8 @@ Merge blockieren. Als Pflichtprüfung taugen deshalb `pruefungen` bzw. `plan`, n
 
 **Fremdkomponenten:** Die Liste (Standard `docs/third-party.json`) entsteht beim Anwenden aus den Paketdateien bzw.
 mit `python3 .github/blueprint/third_party.py --erfassen`. Danach je Eintrag Verwendung, Lizenz und Link ergänzen –
-die Liste eignet sich auch als Quelle für eine Lizenzübersicht in der Anwendung. Neue Stände aus dem Issue übernimmt
+daraus entsteht die Lizenzübersicht `docs/LIZENZEN.md` (`third_party.py --lizenzen`, mit Feld «vermarkten»: ja, nein,
+prüfen); die monatliche Prüfung meldet, wenn sie veraltet ist. Neue Stände aus dem Issue übernimmt
 `third_party.py --apply datei.json`.
 
 **Übergabe zwischen Chats** (`[agenten]`): `CLAUDE.md` zeigt den Einstieg, `docs/UEBERGABE.md` den Stand für den

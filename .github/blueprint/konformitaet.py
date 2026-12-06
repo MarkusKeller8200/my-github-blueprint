@@ -14,11 +14,14 @@ nicht prüfbar (z. B. ohne gh-Anmeldung oder ohne API). Exit 1, wenn eine Regel 
 Pflichtregeln (Gruppen):
 - About: Beschreibung, Website, mindestens drei Topics, «Include in the home page» (von Hand, bestätigt in
   [konformitaet] startseite_geprueft)
-- Dokumente: README, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, LICENSE (öffentlich), CHANGELOG mit «Unveröffentlicht»
+- Dokumente: README, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, LICENSE (öffentlich; privat empfohlen), CHANGELOG mit
+  «Unveröffentlicht», Sponsor-Seite (FUNDING.yml, docs/UNTERSTUETZEN.md)
 - Issues und Meilensteine: Formulare Fehler/Verbesserung/Funktion, Status-Labels, Sammlungen bzw. Release-Meilenstein
-- Versionierung: Versionsdatei mit SemVer, Release-Gate, Workflow release.yml
+- Versionierung: Versionsdatei mit SemVer, Release-Gate, Workflow release.yml; Releases geführt (freigegebene
+  Versionen und geschlossene Release-Meilensteine mit Release, nach 60 Tagen mindestens eines)
 - Umgebungen: DEV/TEST/PROD wie in [betrieb] umgebungen festgelegt (Web); Kanäle über Vorabversionen (Desktop)
 - Von Hand: empfohlene Schalter ohne API (von_hand.py), bestätigt in [konformitaet] von_hand_erledigt
+- Pages: GitHub-Pages-Seite eingeschaltet und erreichbar (Pflicht, auch privat)
 - Schutz: Standard-Branch und Versions-Tags per Ruleset geschützt, Pflicht-Prüfungen vor dem Merge (wie
   [repository] branch_schutz und pflicht_pruefungen); fehlt das, wirkt «Einstellungen anwenden» nicht (Secret)
 - KI-Übergabe: AGENTS.md mit Abschnitt «GitHub-Ablauf», docs/UEBERGABE.md, docs/PROJEKTSTAND.md
@@ -28,13 +31,16 @@ from __future__ import annotations
 
 import argparse
 import base64
+import datetime
 import json
 import os
 import re
 import subprocess
 import sys
 import tomllib
+import urllib.error
 import urllib.parse
+import urllib.request
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -166,12 +172,29 @@ def check_about(cfg: dict, info: dict | None, repo: str) -> list[dict]:
     return out
 
 
-def check_startseite(cfg: dict, repo: str) -> dict:
+STARTSEITE_FRIST = 14   # Tage nach [start] datum, bis eine fehlende Bestätigung als «nicht bestanden» gilt (#55)
+
+
+def tage_seit_start(cfg: dict, heute: datetime.date | None = None) -> int | None:
+    try:
+        start = datetime.date.fromisoformat(str(cfg.get("start", {}).get("datum", "")).strip())
+    except ValueError:
+        return None
+    return ((heute or datetime.date.today()) - start).days
+
+
+def check_startseite(cfg: dict, repo: str, heute: datetime.date | None = None) -> dict:
     done = bool(cfg.get("konformitaet", {}).get("startseite_geprueft", False)) or \
         "startseite" in cfg.get("konformitaet", {}).get("von_hand_erledigt", [])
-    return _result("About", "Include in the home page (Releases, Packages, Deployments)", BESTANDEN if done else OFFEN,
-                   "" if done else f"GitHub bietet keine API: von Hand prüfen (https://github.com/{repo or 'OWNER/REPO'} → "
-                                   "Zahnrad bei «About»), danach [konformitaet] von_hand_erledigt um «startseite» ergänzen")
+    regel = "Include in the home page (Releases, Packages, Deployments)"
+    if done:
+        return _result("About", regel, BESTANDEN)
+    hinweis = (f"GitHub bietet keine API: von Hand prüfen (https://github.com/{repo or 'OWNER/REPO'} → Zahnrad bei "
+               "«About»), danach [konformitaet] von_hand_erledigt um «startseite» ergänzen")
+    tage = tage_seit_start(cfg, heute)
+    if tage is not None and tage > STARTSEITE_FRIST:
+        return _result("About", regel, NICHT, f"seit {tage} Tagen nicht bestätigt – {hinweis}")
+    return _result("About", regel, OFFEN, hinweis)
 
 
 def check_von_hand(cfg: dict, repo: str, public: bool) -> list[dict]:
@@ -188,7 +211,39 @@ def check_von_hand(cfg: dict, repo: str, public: bool) -> list[dict]:
     return out
 
 
-def check_documents(cfg: dict, files, public: bool) -> list[dict]:
+def check_license(cfg: dict, files, public: bool, info: dict | None = None) -> dict:
+    """Lizenz (#56): massgebend ist, was GitHub in der Seitenleiste erkennt (license.spdx_id); ohne API die Datei.
+    Öffentlich ist sie Pflicht, privat empfohlen (zeigt, was gilt, und erleichtert das spätere Öffentlich-Stellen)."""
+    g = "Dokumente"
+    lic = first(files, ["LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING"])
+    spdx = ((info or {}).get("license") or {}).get("spdx_id") or ""
+    if spdx and spdx != "NOASSERTION":
+        return _result(g, "Lizenz", BESTANDEN, f"{spdx} (von GitHub erkannt)")
+    if lic:
+        hinweis = f"{lic} – GitHub erkennt keine Standardlizenz (Seitenleiste)" if info else lic
+        return _result(g, "Lizenz", BESTANDEN, hinweis)
+    if public:
+        return _result(g, "Lizenz", NICHT, "öffentlich ohne LICENSE – projekt.lizenz setzen und apply.py ausführen")
+    return _result(g, "Lizenz", NA, "privat: keine Pflicht, aber empfohlen (projekt.lizenz) – zeigt, was gilt, und "
+                                    "erleichtert das spätere Öffentlich-Stellen")
+
+
+def check_sponsoring(files) -> list[dict]:
+    """Sponsor-Seite (#59): in jedem Repository FUNDING.yml mit mindestens einem Eintrag und docs/UNTERSTUETZEN.md."""
+    g = "Dokumente"
+    fund = files.read(".github/FUNDING.yml") or ""
+    eintraege = [l.split(":", 1)[0].strip() for l in fund.splitlines()
+                 if re.match(r"^\s*[a-z_]+\s*:\s*\S", l) and not l.lstrip().startswith("#")]
+    out = [_result(g, "Sponsor-Seite: .github/FUNDING.yml", BESTANDEN if eintraege else NICHT,
+                   ", ".join(eintraege) if eintraege else ("FUNDING.yml fehlt" if not fund else "ohne Eintrag")
+                   + " – [sponsoring] ausfüllen (z. B. github, ko_fi) und apply.py ausführen")]
+    ok = files.read("docs/UNTERSTUETZEN.md") is not None
+    out.append(_result(g, "Sponsor-Seite: docs/UNTERSTUETZEN.md", BESTANDEN if ok else NICHT,
+                       "" if ok else "fehlt – [sponsoring] ausfüllen und apply.py ausführen"))
+    return out
+
+
+def check_documents(cfg: dict, files, public: bool, info: dict | None = None) -> list[dict]:
     g = "Dokumente"
     out = []
     readme = files.read("README.md")
@@ -199,11 +254,8 @@ def check_documents(cfg: dict, files, public: bool) -> list[dict]:
                          ("Code of Conduct", ["CODE_OF_CONDUCT.md", ".github/CODE_OF_CONDUCT.md", "docs/CODE_OF_CONDUCT.md"])):
         hit = first(files, names)
         out.append(_result(g, label, BESTANDEN if hit else NICHT, hit or f"{names[0]} fehlt – apply.py anwenden"))
-    lic = first(files, ["LICENSE", "LICENSE.md", "LICENSE.txt"])
-    if public:
-        out.append(_result(g, "Lizenz", BESTANDEN if lic else NICHT, lic or "öffentlich ohne LICENSE – projekt.lizenz setzen"))
-    else:
-        out.append(_result(g, "Lizenz", BESTANDEN if lic else NA, lic or "privat: keine Pflicht"))
+    out.append(check_license(cfg, files, public, info))
+    out += check_sponsoring(files)
     log = files.read("CHANGELOG.md")
     ok = bool(log and release.UNRELEASED in log)
     out.append(_result(g, "CHANGELOG mit «Unveröffentlicht»", BESTANDEN if ok else NICHT,
@@ -261,6 +313,42 @@ def check_versioning(cfg: dict, files) -> list[dict]:
     return out
 
 
+RELEASE_FRIST = 60      # Tage: ein Projekt ohne einziges Release gilt danach als «nicht bestanden» (#58)
+
+
+def check_releases(files, info: dict | None, gh_: GitHub | None, heute: datetime.date | None = None) -> list[dict]:
+    """Releases führen (#58): freigegebene Versionen im CHANGELOG und geschlossene Release-Meilensteine haben ein
+    Release vX.Y.Z; ein Projekt älter als 60 Tage hat mindestens eines."""
+    g = "Versionierung"
+    rels = gh_.get("releases?per_page=100") if gh_ else None
+    if rels is None or info is None:
+        return [_result(g, "Releases geführt", OFFEN, "GitHub nicht erreichbar")]
+    tags = {r.get("tag_name", "") for r in rels if not r.get("draft")}
+    out = []
+    log = files.read("CHANGELOG.md") or ""
+    versionen = re.findall(r"(?m)^## \[(\d+\.\d+\.\d+[0-9A-Za-z.+-]*)\]", log)
+    fehlt = [v for v in versionen if f"v{v}" not in tags]
+    out.append(_result(g, "Freigegebene Versionen (CHANGELOG) mit Release", NICHT if fehlt else BESTANDEN,
+                       ("ohne Release: " + ", ".join(f"v{v}" for v in fehlt[:6]) + " – Workflow release.yml prüfen bzw. "
+                        "Release von Hand anlegen") if fehlt else (f"{len(versionen)} Version(en)" if versionen else "noch keine Version freigegeben")))
+    ms = gh_.get("milestones?state=closed&per_page=100") or []
+    offen = [m["title"] for m in ms if (mm := re.match(r"^(\d+\.\d+\.\d+)", m.get("title", ""))) and f"v{mm.group(1)}" not in tags]
+    out.append(_result(g, "Geschlossene Release-Meilensteine mit Release", NICHT if offen else BESTANDEN,
+                       ("ohne Release: " + ", ".join(offen[:4]) + " – Version freigeben (CHANGELOG, Versionsdatei)") if offen else ""))
+    try:
+        alter = ((heute or datetime.date.today()) - datetime.date.fromisoformat(str(info.get("created_at", ""))[:10])).days
+    except ValueError:
+        alter = None
+    if tags:
+        out.append(_result(g, "Mindestens ein Release", BESTANDEN, f"{len(tags)} Release(s)"))
+    elif alter is not None and alter > RELEASE_FRIST:
+        out.append(_result(g, "Mindestens ein Release", NICHT, f"Projekt seit {alter} Tagen ohne Release – Startversion "
+                                                               "veröffentlichen (CHANGELOG-Abschnitt, release.yml)"))
+    else:
+        out.append(_result(g, "Mindestens ein Release", NA, f"noch keines (Frist {RELEASE_FRIST} Tage ab Anlage des Repositorys)"))
+    return out
+
+
 def planned_environments(cfg: dict) -> list[str]:
     b = cfg.get("betrieb", {})
     if "umgebungen" in b:
@@ -309,7 +397,11 @@ def check_schutz(cfg: dict, gh_: GitHub | None) -> list[dict]:
     g = "Schutz"
     r = cfg.get("repository", {})
     if not r.get("branch_schutz", True):
-        return [_result(g, "Standard-Branch geschützt", NA, "bewusst aus ([repository] branch_schutz = false)")]
+        grund = str(r.get("branch_schutz_ohne", "")).strip()
+        if grund:
+            return [_result(g, "Standard-Branch geschützt", NA, f"bewusst aus (branch_schutz = false): {grund}")]
+        return [_result(g, "Standard-Branch geschützt", NICHT, "[repository] branch_schutz = false ohne Begründung – "
+                        "branch_schutz = true setzen oder branch_schutz_ohne = \"…\" begründen (#60)")]
     liste = gh_.get("rulesets") if gh_ else None
     if liste is None:
         return [_result(g, "Standard-Branch geschützt", OFFEN, "GitHub nicht erreichbar (Rulesets)")]
@@ -342,6 +434,41 @@ def check_schutz(cfg: dict, gh_: GitHub | None) -> list[dict]:
     return out
 
 
+def erreichbar(url: str) -> bool | None:
+    """True/False = Seite antwortet (nicht) mit 2xx/3xx; None = Netz nicht verfügbar (nicht prüfbar)."""
+    req = urllib.request.Request(url, method="GET", headers={"User-Agent": "github-blueprint-konformitaet"})
+    try:
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return r.status < 400
+    except urllib.error.HTTPError:
+        return False
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return None
+
+
+def check_pages(cfg: dict, info: dict | None, gh_: GitHub | None, fetch=erreichbar) -> list[dict]:
+    """GitHub-Pages-Seite (#57): Pflicht in jedem Repository, auch privat (die Seite selbst ist dann öffentlich)."""
+    g = "Pages"
+    if info is None:
+        return [_result(g, "GitHub-Pages-Seite", OFFEN, "GitHub nicht erreichbar")]
+    if not info.get("has_pages"):
+        hint = "[pages] aktiv = true setzen und apply.py ausführen" if not cfg.get("pages", {}).get("aktiv") else \
+            "Pages ist nicht eingeschaltet – apply.py als Eigentümer:in bzw. «Einstellungen anwenden» (Secret)"
+        return [_result(g, "GitHub-Pages-Seite", NICHT, hint)]
+    data = gh_.get("pages") if gh_ else None
+    url = (data or {}).get("html_url") or ""
+    if not url and gh_ and "/" in gh_.repo:                # ohne Leserecht auf /pages: Standardadresse
+        owner, name = gh_.repo.split("/", 1)
+        url = f"https://{owner.lower()}.github.io/{name}/"
+    if not url:
+        return [_result(g, "GitHub-Pages-Seite", OFFEN, "Adresse nicht lesbar")]
+    ok = fetch(url)
+    status = OFFEN if ok is None else (BESTANDEN if ok else NICHT)
+    hint = url if ok else (f"{url} nicht erreichbar – Workflow «pages» starten bzw. Ordner [pages] ordner prüfen"
+                           if ok is False else f"{url} (Netz nicht verfügbar)")
+    return [_result(g, "GitHub-Pages-Seite erreichbar", status, hint)]
+
+
 def check_handover(cfg: dict, files) -> list[dict]:
     g = "KI-Übergabe"
     agents = files.read("AGENTS.md")
@@ -371,6 +498,12 @@ def check_blueprint(cfg: dict | None, files, public: bool, blueprint_version: st
         same = bool(stand) and stand[0] == blueprint_version
         out.append(_result(g, "Blueprint-Stand", BESTANDEN if same else NICHT,
                            f"{stand[0] if stand else '–'} (aktuell {blueprint_version})" + ("" if same else " – apply.py --aktualisieren")))
+    if cfg.get("repository", {}).get("pflicht_pruefungen"):
+        ignore = [n for n in files.listdir(".github/workflows") if n.endswith((".yml", ".yaml"))
+                  and re.search(r"(?m)^\s+paths-ignore\s*:", files.read(f".github/workflows/{n}") or "")]
+        out.append(_result(g, "Pflichtprüfungen ohne paths-ignore", NICHT if ignore else BESTANDEN,
+                           ("paths-ignore in " + ", ".join(ignore) + " – fehlt der Lauf, blockiert die Pflichtprüfung den "
+                            "Merge; Doku-Änderungen im Job überspringen (docs/GITHUB-ABLAUF.md §6, #63)") if ignore else ""))
     pin = cfg.get("actions", {}).get("sha_pinning", "auto")
     needed = public if pin == "auto" else bool(pin)
     unpinned = []
@@ -395,9 +528,9 @@ def run_checks(files, repo: str, blueprint_version: str = "", use_github: bool =
     public = public_of(cfg or {}, info)
     base = check_blueprint(cfg, files, public, blueprint_version)
     cfg = cfg or {}
-    return (check_about(cfg, info, repo) + check_documents(cfg, files, public) + check_issues(cfg, files, gh_)
-            + check_versioning(cfg, files) + check_environments(cfg, gh_) + check_schutz(cfg, gh_)
-            + check_von_hand(cfg, repo, public) + check_handover(cfg, files) + base)
+    return (check_about(cfg, info, repo) + check_documents(cfg, files, public, info) + check_issues(cfg, files, gh_)
+            + check_versioning(cfg, files) + check_releases(files, info, gh_) + check_environments(cfg, gh_) + check_schutz(cfg, gh_)
+            + check_pages(cfg, info, gh_) + check_von_hand(cfg, repo, public) + check_handover(cfg, files) + base)
 
 
 # --- Bericht -------------------------------------------------------------------------------------------------

@@ -23,6 +23,7 @@ Für das Blueprint-Repository selbst (nur GitHub-Einstellungen):
 from __future__ import annotations
 
 import argparse
+import html
 import difflib
 import json
 import os
@@ -128,7 +129,12 @@ FILES = [
     ("workflows/pages.yml", ".github/workflows/pages.yml", "pages"),
     ("workflows/installer.yml", ".github/workflows/installer.yml", "installer"),
     ("README.md", "README.md", None),
+    ("docs/unterstuetzen-github-sponsors.svg", "docs/unterstuetzen-github-sponsors.svg", "sponsor:github"),
+    ("docs/unterstuetzen-ko-fi.svg", "docs/unterstuetzen-ko-fi.svg", "sponsor:ko_fi"),
 ]
+# Knöpfe «Unterstützen» (#59): eigene SVGs ohne Skripte und ohne Nachladen fremder Server
+KNOEPFE = (("github", "unterstuetzen-github-sponsors.svg", "GitHub Sponsors", "https://github.com/sponsors/{}"),
+           ("ko_fi", "unterstuetzen-ko-fi.svg", "Unterstützen auf Ko-fi", "https://ko-fi.com/{}"))
 # Versionsdateien, die angelegt werden, wenn sie fehlen ({name}, {slug}, {version})
 VERSION_FILES = {
     "VERSION": "{version}\n",
@@ -228,6 +234,23 @@ def is_public(cfg: dict) -> bool:
     return cfg.get("repository", {}).get("sichtbarkeit") == "oeffentlich"
 
 
+def about_problems(cfg: dict) -> list[str]:
+    """Pflichtangaben für «About» (#55): Beschreibung und mindestens drei Topics; die Website fällt auf «auto» zurück."""
+    r = cfg.get("repository", {})
+    out = []
+    if not str(r.get("beschreibung", "")).strip():
+        out.append("repository.beschreibung ist leer (Start-Checkliste: Zweck)")
+    if len([x for x in r.get("themen", []) if str(x).strip()]) < 3:
+        out.append("repository.themen braucht mindestens 3 Topics")
+    return out
+
+
+def has_license(cfg: dict, root: Path) -> bool:
+    """Lizenz konfiguriert (apply.py legt LICENSE an) oder schon als Datei vorhanden (#56)."""
+    return bool(str(cfg.get("projekt", {}).get("lizenz", "")).strip()) or \
+        any((root / n).exists() for n in ("LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING"))
+
+
 def team_rollen(cfg: dict) -> list[str]:
     """Aktive Rollen des Entwicklungsteams: alle ausser agenten.ohne_rollen und, bei nur_doku, Datenbank und Oberfläche."""
     ohne = set(cfg.get("agenten", {}).get("ohne_rollen", []))
@@ -261,7 +284,23 @@ def features(cfg: dict) -> set[str]:
         on.add("datenschutz")
     if p.get("nur_doku", False):
         on.add("doku")
+    for key, *_ in KNOEPFE:
+        if str(cfg.get("sponsoring", {}).get(key, "")).strip():
+            on.add(f"sponsor:{key}")
     return on
+
+
+def knoepfe(cfg: dict, prefix: str = "", html: bool = False) -> str:
+    """Knöpfe «Unterstützen» als Markdown bzw. HTML; prefix = Pfad zu den SVG-Dateien (z. B. «docs/»)."""
+    s, out = cfg.get("sponsoring", {}), []
+    for key, svg, label, url in KNOEPFE:
+        name = str(s.get(key, "")).strip()
+        if not name:
+            continue
+        link = url.format(name)
+        out.append(f'<a href="{link}"><img src="{prefix}{svg}" alt="{label}" height="38"></a>' if html
+                   else f"[![{label}]({prefix}{svg})]({link})")
+    return (" " if html else "\n").join(out)
 
 
 PERSONENDATEN = ("Personendaten", "besonders schützenswert")
@@ -360,6 +399,13 @@ def context(cfg: dict, repo: str, root: Path | None = None) -> dict[str, str]:
         "ablauf": ablauf,
         "bereiche": "\n".join(f"        - {b}" for b in i.get("bereiche", ["Allgemein", "anderes"])),
         "pages_ordner": cfg.get("pages", {}).get("ordner", "docs"),
+        "unterstuetzen_knoepfe": knoepfe(cfg) or "Der Knopf **«Sponsor»** oben im Repository führt zu allen Möglichkeiten.",
+        "readme_unterstuetzen": ("\n\n## Unterstützen\n\n" + knoepfe(cfg, "docs/") + "\n\nWeitere Wege, auch ohne Geld: "
+                                 "[docs/UNTERSTUETZEN.md](docs/UNTERSTUETZEN.md)") if settings.funding(cfg) else "",
+        "seite_knoepfe": knoepfe(cfg, html=True) or f'<a href="https://github.com/{repo}">Stern auf GitHub geben</a>',
+        "name_html": html.escape(p.get("name", "Projekt")),
+        "beschreibung_html": html.escape(cfg.get("repository", {}).get("beschreibung", "").strip() or "(Beschreibung folgt)"),
+        "jahr": str(__import__("datetime").date.today().year),
         "ds_daten": cfg.get("datenschutz", {}).get("daten", "") or "–",
         "ds_schutzbedarf": cfg.get("datenschutz", {}).get("schutzbedarf", "") or "–",
         "ds_recht": ", ".join(cfg.get("datenschutz", {}).get("recht", [])) or "noch festzulegen",
@@ -423,6 +469,16 @@ def extra_context(cfg: dict, repo: str, root: Path | None, langs: list[str], tp:
                                        "Zugänge und Konfiguration je Umgebung); " if envs else "")
                       + "Ausrollen auf «produktion» nur über die Umgebung mit Freigabe; keine echten Personendaten in "
                       "Tests, Protokollen oder Bildschirmfotos.")
+        agents.append("- **Fremde Vorlagen (docx, pdf …):** nie unter `public/` bzw. im ausgelieferten Web-Ordner ablegen; "
+                      "vor dem Einchecken Metadaten bereinigen (`python3 .github/blueprint/vorlagen_bereinigen.py datei.docx`) und nur über "
+                      "eine Allowlist hinter der Anmeldung ausliefern (#65).")
+    agents.append("- **Testdaten:** nur erfundene Daten; E-Mails nur an `.example`-Adressen (z. B. `name@schule.example`). "
+                  "In Feldern, die Tests auf Personendaten prüfen (z. B. Schulhaus- oder Ortsname neben Kindernamen), keine "
+                  "zufälligen Personennamen aus Faker o. Ä. – sonst schlagen Tests zufällig fehl; feste, erfundene Werte "
+                  "verwenden (#64).")
+    agents.append("- **Prüfungen nie mit `paths-ignore`:** Workflows mit Pflichtprüfungen laufen bei jedem Pull Request; reine "
+                  "Doku-Änderungen überspringt der Job selbst (bleibt grün), sonst blockiert die fehlende Prüfung den "
+                  "Merge (#63, `docs/GITHUB-ABLAUF.md` §6).")
     agents += [f"- {x}" for x in ag.get("regeln", [])]
     trans_langs = i.get("uebersetzung_sprachen") or [LANG_NAMES.get(x.split("-")[0], x) for x in langs[1:]] or ["Englisch", "Französisch", "Italienisch"]
     sprache = p.get("sprache", "de-CH")
@@ -651,21 +707,33 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, encoding="utf-8")
 
-    # Unterstützung (nur öffentliche Repositorys)
-    if cfg.get("repository", {}).get("sichtbarkeit") == "oeffentlich":
-        fund = settings.funding(cfg)
-        for dst, content in ((".github/FUNDING.yml", fund), ("docs/UNTERSTUETZEN.md", render((TEMPLATES / "docs/UNTERSTUETZEN.md").read_text(encoding="utf-8"), ctx) if fund else "")):
-            if not content:
-                continue
-            target = root / dst
-            if exists(dst) and target.read_text(encoding="utf-8") != content and not force:
-                rep.warn(f"{dst} gibt es schon und weicht ab – nicht überschrieben")
-                continue
-            if not exists(dst) or target.read_text(encoding="utf-8") != content:
-                rep.do(f"Datei {dst} {'überschrieben' if exists(dst) else 'angelegt'}")
-                if not rep.dry:
-                    target.parent.mkdir(parents=True, exist_ok=True)
-                    target.write_text(content, encoding="utf-8")
+    # Projektseite für GitHub Pages (#57): Startseite und Knöpfe nur anlegen, wenn es dort noch keine Seite gibt
+    if "pages" in features(cfg):
+        ordner = str(cfg.get("pages", {}).get("ordner", "site")).strip("/") or "site"
+        seite = [(f"{ordner}/index.html", render((TEMPLATES / "site/index.html").read_text(encoding="utf-8"), ctx))] \
+            if not exists(f"{ordner}/index.html") else []
+        seite += [(f"{ordner}/{svg}", (TEMPLATES / "docs" / svg).read_text(encoding="utf-8")) for key, svg, *_ in KNOEPFE
+                  if f"sponsor:{key}" in features(cfg) and not exists(f"{ordner}/{svg}")]
+        for dst, content in seite:
+            rep.do(f"Datei {dst} angelegt (Projektseite für GitHub Pages)")
+            if not rep.dry:
+                (root / dst).parent.mkdir(parents=True, exist_ok=True)
+                (root / dst).write_text(content, encoding="utf-8")
+
+    # Unterstützung (#59): in jedem Repository, auch privat (der Sponsor-Knopf erscheint erst öffentlich)
+    fund = settings.funding(cfg)
+    for dst, content in ((".github/FUNDING.yml", fund), ("docs/UNTERSTUETZEN.md", render((TEMPLATES / "docs/UNTERSTUETZEN.md").read_text(encoding="utf-8"), ctx) if fund else "")):
+        if not content:
+            continue
+        target = root / dst
+        if exists(dst) and target.read_text(encoding="utf-8") != content and not force:
+            rep.warn(f"{dst} gibt es schon und weicht ab – nicht überschrieben")
+            continue
+        if not exists(dst) or target.read_text(encoding="utf-8") != content:
+            rep.do(f"Datei {dst} {'überschrieben' if exists(dst) else 'angelegt'}")
+            if not rep.dry:
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(content, encoding="utf-8")
 
     # AGENTS.md: Abschnitt zwischen Markierungen
     section = render((TEMPLATES / "AGENTS-github.md").read_text(encoding="utf-8"), ctx).strip() + "\n"
@@ -710,14 +778,26 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
         if not target.exists():
             data = third_party.empty(ctx["name"], ctx["repo"], cfg.get("projekt", {}).get("lizenz", ""))
             deps = third_party.manifest_deps(root)
-            data["items"] += [{"id": d["id"], "group": d["group"], "name": d["name"], "use": "", "license": "", "url": "",
+            data["items"] += [{"id": d["id"], "group": d["group"], "name": d["name"], "use": "", "license": "", "vermarkten": "", "url": "",
                                "check": d["check"]} for d in deps]
             rep.do(f"Datei {target.relative_to(root)} angelegt ({len(deps)} Abhängigkeit(en) aus den Paketdateien)")
             if not rep.dry:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(third_party.dump(data), encoding="utf-8")
-    if is_public(cfg) and not cfg.get("projekt", {}).get("lizenz") and not any((root / n).exists() for n in ("LICENSE", "LICENSE.md", "LICENSE.txt")):
-        rep.warn("Öffentliches Repository ohne LICENSE – projekt.lizenz setzen (z. B. \"MIT\" oder \"GPL-3.0-or-later\").")
+        else:
+            data = json.loads(target.read_text(encoding="utf-8"))
+        uebersicht = root / tp.get("lizenzuebersicht", "docs/LIZENZEN.md")
+        if not uebersicht.exists():                       # Lizenzübersicht (#66), danach mit third_party.py --lizenzen
+            rep.do(f"Datei {uebersicht.relative_to(root)} angelegt (Lizenzübersicht aus {target.relative_to(root)})")
+            if not rep.dry:
+                uebersicht.parent.mkdir(parents=True, exist_ok=True)
+                uebersicht.write_text(third_party.lizenzen_md(data, target.relative_to(root).as_posix()), encoding="utf-8")
+    if not has_license(cfg, root):
+        if is_public(cfg):
+            rep.warn("Öffentliches Repository ohne LICENSE (Pflicht) – projekt.lizenz setzen (z. B. \"MIT\" oder \"GPL-3.0-or-later\").")
+        else:
+            rep.warn("Privates Repository ohne LICENSE – empfohlen: projekt.lizenz setzen. So ist sichtbar, was gilt, und "
+                     "das Repository lässt sich später ohne Nacharbeit öffentlich stellen.")
 
 
 # Lizenztexte, die Debian/Ubuntu unter /usr/share/common-licenses mitbringt (GitHub-Schlüssel → Datei)
@@ -989,10 +1069,11 @@ def check_gates(cfg: dict, root: Path, rep: Report, gone: set[str]) -> None:
     if "installer" in cfg.get("versionierung", {}).get("release_nach", []) and not cfg.get("installer", {}).get("befehl", "").strip():
         rep.warn("[installer] befehl fehlt – ohne Bau-Befehl schlägt «installer» fehl und es entsteht kein Release")
     r = cfg.get("repository", {})
-    if not str(r.get("beschreibung", "")).strip():
-        rep.warn("About: repository.beschreibung ist leer – Pflicht (Start-Checkliste: Zweck)")
-    if len([x for x in r.get("themen", []) if x]) < 3:
-        rep.warn("About: repository.themen braucht mindestens 3 Topics (Pflicht)")
+    if not r.get("branch_schutz", True) and not str(r.get("branch_schutz_ohne", "")).strip():
+        rep.warn("Branch-Schutz: repository.branch_schutz = false ohne Begründung – branch_schutz_ohne = \"…\" setzen, "
+                 "sonst meldet die Konformität «nicht bestanden» (Pflicht: Standard-Branch geschützt)")
+    for text in about_problems(cfg):
+        rep.warn(f"About: {text} – ohne --probelauf bricht apply.py ab")
     if not str(r.get("webseite", "")).strip():
         rep.warn('About: repository.webseite ist leer – Pflicht ("auto" = Pages- bzw. App-Adresse, sonst README)')
     if art(cfg) in ("web", "beides") and "umgebungen" not in cfg.get("betrieb", {}):
@@ -1191,9 +1272,18 @@ def main() -> int:
             print(f"✗ {msg}", file=sys.stderr)
             return 1
         print(f"⚠ {msg}\n")
+    fehlt = [] if self_mode else about_problems(cfg)
+    if fehlt and not args.probelauf:
+        print("✗ About unvollständig (Pflicht, #55): " + "; ".join(fehlt) + ". In .github/blueprint.toml ergänzen bzw. "
+              f"start.py --ziel {args.ziel} erneut ausführen, dann apply.py wiederholen.", file=sys.stderr)
+        return 1
     repo = args.repo or detect_repo(root)
     if not repo and not args.nur_dateien:
         print("✗ GitHub-Repository unbekannt – bitte --repo owner/name angeben.", file=sys.stderr)
+        return 1
+    if args.sichtbarkeit and is_public(cfg) and not args.probelauf and not has_license(cfg, root):
+        print("✗ Öffentlich stellen ohne Lizenz ist nicht erlaubt: zuerst projekt.lizenz setzen (z. B. \"MIT\" oder "
+              "\"GPL-3.0-or-later\") bzw. eine LICENSE anlegen, dann erneut mit --sichtbarkeit.", file=sys.stderr)
         return 1
     try:
         if not args.nur_github and not self_mode:

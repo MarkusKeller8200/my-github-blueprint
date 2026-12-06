@@ -201,6 +201,16 @@ def apply_settings(cfg: dict, repo: str, rep, change_visibility: bool, root=None
     if admin and gratis_privat:
         nicht_verfuegbar.append(f"[nicht verfügbar] Rulesets: im privaten Repository mit Gratis-Plan nicht verfügbar – "
                                 f"Branch-Schutz erst mit kostenpflichtigem Plan bzw. öffentlich ({BASE}/{repo}/settings/rules)")
+    elif not admin and rulesets(cfg, public):
+        try:
+            existing = {x["name"] for x in _gh(f"repos/{repo}/rulesets") or []}
+        except RuntimeError:
+            existing = set()
+        fehlt = [rs["name"] for rs in rulesets(cfg, public) if rs["name"] not in existing]
+        if fehlt:
+            rep.fail(f"Branch-Schutz nicht angelegt ({', '.join(fehlt)}) – ohne Admin-Rechte nicht möglich: Secret "
+                     "BLUEPRINT_ADMIN_TOKEN eintragen und Actions → «Einstellungen anwenden» starten, bzw. apply.py lokal "
+                     "als Eigentümer:in (ANLEITUNG-EINSTELLUNGEN.md)")
     elif admin:
         try:
             existing = {x["name"] for x in _gh(f"repos/{repo}/rulesets")}

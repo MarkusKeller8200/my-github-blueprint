@@ -6,7 +6,44 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.2.0] – 2026-12-06
+
 ### Neu
+- **Jede Änderung bekommt eine Version:** Ändert ein Pull Request etwas, das in Projekte kommt oder sie einrichtet,
+  verlangt der Selbsttest (Job «Blueprint-Version», `versionspruefung.py`) eine höhere `.github/blueprint/VERSION` und
+  einen CHANGELOG-Abschnitt dafür; nach dem Merge entsteht das Release. Projekte vermerken den übernommenen Stand
+  weiterhin in ihrer `.github/blueprint/VERSION` (Version und Commit), die Konformität vergleicht ihn
+- **Lizenzübersicht (#66):** `docs/LIZENZEN.md` aus der Liste der Fremdkomponenten (`third_party.py --lizenzen`), mit
+  Feld «vermarkten» (ja, nein, prüfen); die monatliche Prüfung meldet eine veraltete Übersicht und verlangt bei einem
+  Lizenzwechsel einer vermarktbaren Komponente eine neue Prüfung
+- **Fremde Vorlagen (#65):** Regel für Web-Projekte (nie unter `public/`, Auslieferung über Allowlist hinter der
+  Anmeldung) und `vorlagen_bereinigen.py` entfernt Autor, Firma usw. aus docx/xlsx/pptx (`--pruefen` meldet nur)
+- **Testdaten (#64):** Regel in AGENTS.md: nur erfundene Daten, `.example`-Adressen, keine zufälligen Personennamen in
+  Feldern, die auf Personendaten geprüft werden
+- **Kein paths-ignore bei Pflichtprüfungen (#63):** Regel in AGENTS.md; die Konformität meldet `paths-ignore` in
+  Workflows, sobald Pflichtprüfungen gesetzt sind
+- **Lizenz (#56):** Öffentlich Pflicht, privat empfohlen. Die Konformität prüft die Lizenz, die GitHub in der
+  Seitenleiste erkennt (`license.spdx_id`), privat ohne Lizenz nur mit Hinweis; `apply.py --sichtbarkeit` bricht ab,
+  wenn ein Repository ohne Lizenz öffentlich gestellt werden soll; die Start-Checkliste führt «keine» als nicht
+  empfohlen. Der Blueprint selbst steht jetzt unter der MIT-Lizenz
+- **About ist zwingend (#55):** `apply.py` bricht ab (ausser im Probelauf), solange die Beschreibung fehlt oder weniger
+  als drei Topics gesetzt sind; die Website fällt auf «auto» zurück. «Include in the home page» gilt 14 Tage nach
+  `[start] datum` ohne Bestätigung als «nicht bestanden», die Konformität legt dann ein Issue an
+- **Releases immer führen (#58):** Die Konformität meldet «nicht bestanden», wenn eine im CHANGELOG freigegebene
+  Version oder ein geschlossener Release-Meilenstein kein Release `vX.Y.Z` hat oder ein Projekt nach 60 Tagen noch
+  gar kein Release hat
+- **GitHub-Pages-Seite in jedem Projekt (#57):** `[pages] aktiv = true` und Ordner `site` als Vorgabe, auch privat;
+  fehlt `site/index.html`, legt `apply.py` eine einfache Projektseite an (Name, Zweck, Releases, Doku, Issues, Knöpfe
+  «Unterstützen»), eine eigene Seite bleibt unberührt. «About» zeigt die Pages-Adresse; die Konformität prüft, ob die
+  Seite eingeschaltet und erreichbar ist. Bewusst nicht `docs/`: Übergabe, Projektstand und Datenschutz würden sonst
+  öffentlich
+- **Sponsor-Seite in jedem Projekt (#59):** `.github/FUNDING.yml` und `docs/UNTERSTUETZEN.md` entstehen auch in
+  privaten Repositorys; Vorgabe GitHub Sponsors `MarkusKeller8200` und Ko-fi `markussxch`, die Start-Checkliste fragt
+  danach (mindestens ein Weg). Die Knöpfe `docs/unterstuetzen-*.svg` stehen in `docs/UNTERSTUETZEN.md` (neu mit
+  «Unterstützt von») und im README neuer Projekte; die Konformität prüft beide Dateien, öffentlich ist der Schalter
+  «Sponsorships» ein Punkt «Von Hand» zum Erledigen. Der Blueprint zeigt jetzt auch GitHub Sponsors
+- **Branch-Schutz (#60):** `branch_schutz = false` nur noch mit Begründung (`branch_schutz_ohne`), sonst «nicht
+  bestanden»; ohne Admin-Rechte meldet `apply.py` den fehlenden Schutz als «fehlgeschlagen» mit Anleitung
 - **CodeQL bei reinen Doku-Änderungen überspringen:** «CodeQL erweitert» analysiert keine Pull Requests bzw. Pushes
   mehr, die nur Dokumentation ändern (`[codeql] nur_doku_ueberspringen`, `doku_muster`; Vorgabe wie `[ci]`). Der Job
   `plan` bleibt grün, die Analyse-Jobs werden übersprungen – ohne `paths-ignore`, damit Pflichtprüfungen den Merge nie

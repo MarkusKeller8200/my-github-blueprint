@@ -41,7 +41,7 @@ sprache = "de-CH"
 # Ab zwei Sprachen: Regel «alle Texte im selben Commit übersetzen» in AGENTS.md, CONTRIBUTING und PR-Checkliste.
 sprachen_auslieferung = []
 # Lizenz als SPDX-Kennung, z. B. "MIT", "Apache-2.0", "GPL-3.0-or-later"; legt LICENSE aus der GitHub-Vorlage an,
-# wenn sie fehlt. Leer = keine (öffentliche Repositorys ohne Lizenz erhalten einen Hinweis).
+# wenn sie fehlt. Öffentlich Pflicht (Konformität, apply.py --sichtbarkeit bricht ohne ab), privat empfohlen.
 lizenz = ""
 lizenz_inhaber = ""               # Name in der LICENSE (leer = projekt.name)
 nur_doku = false                  # reines Dokumentations-Repository: tests/test_dokumente.py (Links, Geheimnisse), nur Linux
@@ -76,14 +76,16 @@ pr_pflicht = "auto"               # Änderungen am Standard-Branch nur über Pul
 web_commit_signoff = "auto"       # Sign-off bei Commits im Browser (DCO); auto: öffentlich an
 secret_scanning = "auto"          # Secret Scanning + Push-Schutz; auto: öffentlich an (privat kostenpflichtig)
 branch_schutz = true              # Rulesets: Standard-Branch nicht löschen/force-pushen, Versions-Tags v* unveränderlich
+branch_schutz_ohne = ""            # Pflicht-Begründung, wenn branch_schutz = false (sonst Konformität «nicht bestanden»)
 pflicht_pruefungen = []           # Status-Checks vor dem Merge (Job-Namen, z. B. ["pruefungen"]); start.py: team/öffentlich → ["pruefungen"]
 lineare_historie = "auto"         # keine Merge-Commits auf dem Standard-Branch; auto: öffentlich an
 
 [sponsoring]
-# Nur bei öffentlichen Repositorys: erzeugt .github/FUNDING.yml und docs/UNTERSTUETZEN.md. Leer = nicht anzeigen.
-github = ""                       # GitHub-Benutzer mit GitHub Sponsors (Profil muss freigeschaltet sein)
+# Pflicht in jedem Repository, auch privat (#59): erzeugt .github/FUNDING.yml, docs/UNTERSTUETZEN.md und die Knöpfe
+# (docs/unterstuetzen-*.svg, README, Pages-Seite). Mindestens ein Eintrag; die Start-Checkliste fragt danach.
+github = "MarkusKeller8200"       # GitHub-Benutzer mit GitHub Sponsors (Profil muss freigeschaltet sein)
 buy_me_a_coffee = ""              # Benutzername bei buymeacoffee.com
-ko_fi = ""                        # Benutzername bei ko-fi.com
+ko_fi = "markussxch"              # Benutzername bei ko-fi.com
 liberapay = ""                    # Benutzername bei liberapay.com
 links = []                        # bis 4 eigene Links, z. B. TWINT-/PayPal-Spendenlink oder Projektseite
 
@@ -223,6 +225,7 @@ doku_muster = []                  # leer = ci.doku_muster bzw. *.md, docs/**, LI
 aktiv = false
 datei = "docs/third-party.json"
 label = "abhaengigkeiten"
+lizenzuebersicht = "docs/LIZENZEN.md"   # aus der Liste erzeugt (third_party.py --lizenzen); Feld «vermarkten»: ja/nein/prüfen
 
 [aufraeumen]
 # Workflow «Aufräumen»: abgeschlossene Workflow-Durchläufe löschen, die älter sind als … Tage (neuester je Workflow
@@ -293,8 +296,10 @@ fork_freigabe = "all_external_contributors"  # öffentlich: Workflows aus Forks 
 oidc_claims = []                  # leer = Standard-Subject; z. B. ["repo", "context"] für Cloud-Anmeldung ohne Schlüssel
 
 [pages]
-aktiv = false                     # GitHub Pages über Workflow pages.yml (Ordner «site» bzw. «docs»)
-ordner = "docs"
+# Pflicht in jedem Repository, auch privat (#57): Workflow pages.yml veröffentlicht den Ordner; fehlt dort index.html,
+# legt apply.py eine einfache Projektseite an. Achtung: auch die Seite eines privaten Repositorys ist öffentlich.
+aktiv = true                      # GitHub Pages über Workflow pages.yml
+ordner = "site"                   # nicht «docs»: dort liegen Übergabe, Projektstand und Datenschutz (würden öffentlich)
 
 [sicherheit]
 dependabot_warnungen = true
