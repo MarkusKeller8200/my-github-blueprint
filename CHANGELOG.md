@@ -14,6 +14,27 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   «Projekte-Übersicht» läuft neu zusätzlich dienstags und baut nach jeder Prüfung die Webseite neu; die Daten stehen
   als unsichtbarer Kommentar im Issue «Projekte: Übersicht». Private Repositorys erscheinen wie im Issue nur als
   Anzahl, ohne Namen und Befunde
+- **Lizenzübersicht mit eigenem Text (#93):** `third_party.py --lizenzen` ersetzt in `docs/LIZENZEN.md` nur noch den
+  markierten Block `<!-- third-party:liste -->`; von Hand geschriebene Einschätzungen bleiben, fehlt der Block, wird
+  er angefügt. Die Prüfung «veraltet» vergleicht nur diesen Block. Das Feld `vermarkten` darf auch ein Objekt
+  `{"stufe": "frei|bedingungen|klaeren|nein", "hinweis": "…"}` sein; der Hinweis steht in der Tabelle, und ein
+  Lizenzwechsel bei «frei» bzw. «mit Bedingungen» verlangt eine neue Prüfung
+- **Umgebungsvariablen für die Prüfungen (#92):** `[ci] umgebung = { NAME = "wert" }` gilt für «Vorbereiten» und
+  «Prüfen», z. B. damit Desktop-Tests keinen echten Schlüsselbund abfragen
+
+### Behoben
+- **CodeQL erweitert neben dem Standard-Setup (#90):** Der Job `plan` erkennt das eingeschaltete Standard-Setup auch
+  ohne Administrationsrecht: mit dem Secret `BLUEPRINT_ADMIN_TOKEN`, sonst anhand der letzten Analysen. Ist es nicht
+  feststellbar, gibt es eine Warnung statt der stillen Annahme «aus»
+- **Formatierer-konforme Dateien (#91):** Markdown und JSON, die `start.py`, `apply.py`, `release.py` und
+  `third_party.py` schreiben (u. a. docs/*.md, SECURITY.md, docs/third-party.json), bestehen `prettier --check`:
+  Tabellen werden nach dem Einsetzen der Werte ausgerichtet, JSON mit 2 Leerzeichen. Der Selbsttest prüft das an einem
+  Beispielprojekt (Web und Desktop)
+- **Erstes Einrichten bestehender Projekte (#92):** «Einstellungen anwenden» bricht bei `admin_issue = 0` nicht mehr ab;
+  `apply.py` findet ein schon angelegtes Admin-Issue, statt ein zweites anzulegen, und meldet die Nummer zum Eintragen.
+  SHA-Pinning wird nicht eingeschaltet, solange Workflows Actions ohne Commit-SHA nutzen (Warnung nennt die Stellen).
+  Liegt ein eigener CodeQL-Workflow im Repository, bleibt das Standard-Setup aus. Nach `--nur-dateien` sagt `apply.py`,
+  dass der GitHub-Teil noch fehlt
 
 ## [0.7.1] – 2026-12-06
 

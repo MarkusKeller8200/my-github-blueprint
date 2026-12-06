@@ -202,6 +202,7 @@ dotnet = ""
 virtueller_bildschirm = false     # Linux: Befehl mit xvfb-run (Oberflächentests von Desktop-Anwendungen)
 testausgabe = ""                  # JUnit-XML für die Anmerkungen, z. B. "junit.xml"; leer = Textausgabe auswerten
 timeout_minuten = 30
+umgebung = {}                     # Umgebungsvariablen für Vorbereiten und Prüfen, z. B. { TAGSTUDIO_SECRETS = "file" } (#92)
 nur_doku_ueberspringen = true     # reine Doku-Änderungen ohne Tests (Job «pruefungen» bleibt grün)
 doku_muster = []                  # leer = *.md, docs/**, LICENSE, .github/ISSUE_TEMPLATE/**
 

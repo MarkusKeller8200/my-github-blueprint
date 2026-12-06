@@ -83,13 +83,17 @@ jobs:
     # müssen deshalb Prettier-konform sein.
     if: ${{ github.repository == 'MarkusKeller8200/my-github-blueprint' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: prettier --check (Workflows, Workflow-Vorlagen, Laufzeit-Dokumente)
+      - name: prettier --check (Workflows, Vorlagen, Laufzeit-Dokumente)
         run: >-
           npx --yes prettier@3.10.2 --check
           .github/workflows .github/blueprint/templates/workflows .github/blueprint/MILESTONE-ADMIN.md
-          .github/dependabot.yml
+          .github/dependabot.yml ".github/blueprint/templates/**/*.md"
+      - name: Erzeugte Dateien eines Beispielprojekts (Markdown, JSON) bestehen prettier --check (#91)
+        env:
+          BLUEPRINT_PRETTIER: prettier@3.10.2
+        run: python3 -m unittest discover -s .github/blueprint/tests -k prettier_konform -v

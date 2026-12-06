@@ -230,6 +230,10 @@ art = "laufzeit"
 wenn = ["fremdkomponenten"]
 
 [[eintrag]]
+muster = ".github/blueprint/formatieren.py"
+art = "laufzeit"           # immer: release.py (SECURITY.md) und third_party.py schreiben damit formatierer-konform (#91)
+
+[[eintrag]]
 muster = ".github/workflows/konformitaet.yml"
 art = "laufzeit"
 wenn = ["konformitaet"]

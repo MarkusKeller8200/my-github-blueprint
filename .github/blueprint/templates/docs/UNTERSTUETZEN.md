@@ -32,4 +32,5 @@ Danke an alle, die {{name}} unterstützen! Wer genannt werden möchte, schreibt 
 {{name}} geht und unter welchem Namen bzw. mit welchem Logo.
 
 <!-- Einträge: - Name (Stufe, seit Monat Jahr) -->
+
 - (noch niemand – sei die oder der Erste!)

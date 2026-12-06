@@ -397,8 +397,8 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(e.blueprint_ref(""), ("", "main"))
         ok = {"start": {"erledigt": True}, "workflows": {"milestone_admin": True, "admin_issue": 12}}
         self.assertEqual(e.problems(ok), [])
-        self.assertTrue(e.problems({"start": {"erledigt": True}, "workflows": {"admin_issue": 0}}),
-                        "ohne Admin-Issue-Nummer würde jeder Lauf ein neues anlegen")
+        self.assertEqual(e.problems({"start": {"erledigt": True}, "workflows": {"admin_issue": 0}}), [],
+                         "ohne Admin-Issue-Nummer nicht abbrechen; apply.py sucht ein bestehendes (#92)")
         self.assertEqual(e.problems({"start": {"erledigt": True}, "workflows": {"milestone_admin": False}}), [])
         self.assertTrue(e.problems({"start": {"erledigt": False}, "workflows": {"admin_issue": 3}}))
 
@@ -639,10 +639,43 @@ class Einzelteile(unittest.TestCase):
                               "vermarkten": "ja", "url": "https://x", "check": "pypi:lib", "checked": {"version": "1", "license": "MIT"}})
         data["items"].append({"id": "font", "group": "vorlage", "name": "Schrift", "license": "OFL-1.1", "vermarkten": ""})
         md = tp.lizenzen_md(data)
-        self.assertIn("| [Lib](https://x) | PDF | MIT | ✅ ja |", md)
+        self.assertIn("| [Lib](https://x) | PDF        | MIT    | ✅ ja      |", md, "Tabellen ausgerichtet (#91)")
         self.assertIn("**Noch zu klären (Vermarkten):** Schrift", md)
+        self.assertEqual(tp.liste_aus(md), tp.lizenzen_liste(data), "frisch erzeugt: nicht «veraltet»")
         changes = tp.compare(data["items"], fetch=lambda chk: {"version": "1", "license": "AGPL-3.0"})
         self.assertIn("⚠ Vermarkten neu prüfen (bisher «ja»)", changes[0]["what"])
+
+    def test_lizenzuebersicht_von_hand_und_vermarkten_als_objekt(self):
+        """#93: Handtext bleibt, nur der markierte Block wird ersetzt; «vermarkten» auch als {stufe, hinweis}."""
+        import third_party as tp
+        data = tp.empty("Projekt", "o/r", "AGPL-3.0")
+        data["items"] += [
+            {"id": "a", "group": "laufzeit", "name": "A", "license": "MIT", "vermarkten": {"stufe": "frei"},
+             "check": "npm:a", "checked": {"version": "1", "license": "MIT"}},
+            {"id": "b", "group": "dienst", "name": "B", "license": "proprietär",
+             "vermarkten": {"stufe": "bedingungen", "hinweis": "nur mit Vertrag | AGB"}},
+            {"id": "c", "group": "vorlage", "name": "C", "license": "CC-BY-4.0", "vermarkten": {"stufe": "klaeren"}},
+            {"id": "d", "group": "vorlage", "name": "D", "license": "–", "vermarkten": "nein"}]
+        liste = tp.lizenzen_liste(data)
+        self.assertNotIn("{'stufe'", liste)
+        self.assertIn("✅ ja", liste)
+        self.assertIn("🔶 mit Bedingungen – nur mit Vertrag \\| AGB", liste)
+        self.assertIn("**Noch zu klären (Vermarkten):** C\n", liste, "frei, bedingungen und nein sind geklärt")
+        hand = "# Lizenzen\n\nUnsere Einschätzung: Rechte am Code liegen bei uns.\n"
+        neu = tp.lizenzen_md(data, bisher=hand)
+        self.assertTrue(neu.startswith(hand.rstrip()), "Handtext bleibt")
+        self.assertIn(tp.LISTE_ANFANG, neu)
+        hand2 = neu.replace("Rechte am Code", "Alle Rechte am Code") + "\nNachsatz von Hand.\n"
+        neu2 = tp.lizenzen_md(dict(data, items=data["items"][:2]), bisher=hand2)
+        self.assertIn("Alle Rechte am Code", neu2)
+        self.assertIn("Nachsatz von Hand.", neu2)
+        self.assertNotIn("| D ", neu2, "Block ersetzt")
+        self.assertEqual(tp.liste_aus(neu2), tp.lizenzen_liste(dict(data, items=data["items"][:2])))
+        alt = "# Lizenzen\n\nErzeugt aus `x` mit `python3 .github/blueprint/third_party.py --lizenzen` – nicht von Hand bearbeiten.\n"
+        self.assertNotIn("nicht von Hand bearbeiten", tp.lizenzen_md(data, bisher=alt), "alte erzeugte Fassung ganz ersetzt")
+        changes = tp.compare(data["items"], fetch=lambda chk: {"version": "1", "license": "GPL-3.0"})
+        self.assertIn("⚠ Vermarkten neu prüfen (bisher «ja»)", changes[0]["what"], "auch bei stufe: frei")
+        self.assertEqual(tp.vermarkten({"vermarkten": "prüfen"}), ("prüfen", ""))
 
     def test_konformitaet_lizenz(self):
         """#56: öffentlich Pflicht, privat nur empfohlen; massgebend ist die von GitHub erkannte Lizenz."""
@@ -736,6 +769,62 @@ class Einzelteile(unittest.TestCase):
         wf = (SOURCE / ".github" / "workflows" / "codeql-erweitert.yml").read_text(encoding="utf-8")
         self.assertNotIn("paths-ignore:", wf, "kein paths-ignore: der Workflow meldet immer einen Status")
 
+    def test_codeql_standard_setup_erkennen(self):
+        import ci_plan
+        alt = {k: os.environ.get(k) for k in ("GITHUB_REPOSITORY", "BLUEPRINT_ADMIN_TOKEN")}
+        aufrufe = []
+
+        def abfrage(antworten):
+            def f(pfad, token):
+                aufrufe.append((pfad.split("/")[-1], token))
+                return antworten.get((pfad.split("/")[-1].split("?")[0], token))
+            return f
+        try:
+            os.environ["GITHUB_REPOSITORY"] = "o/r"
+            os.environ.pop("BLUEPRINT_ADMIN_TOKEN", None)
+            self.assertTrue(ci_plan.default_setup_active(abfrage({("default-setup", ""): {"state": "configured"}})))
+            verweigert = {("analyses", ""): [{"analysis_key": "dynamic/github-code-scanning/codeql:analyze"}]}
+            self.assertTrue(ci_plan.default_setup_active(abfrage(verweigert)),
+                            "Abfrage verweigert (GITHUB_TOKEN), letzte Analyse vom Standard-Setup (#90)")
+            eigen = {("analyses", ""): [{"analysis_key": ".github/workflows/codeql-erweitert.yml:analyze"}]}
+            self.assertFalse(ci_plan.default_setup_active(abfrage(eigen)))
+            self.assertFalse(ci_plan.default_setup_active(abfrage({("analyses", ""): []})))
+            self.assertIsNone(ci_plan.default_setup_active(abfrage({})), "nicht feststellbar ≠ «aus»")
+            os.environ["BLUEPRINT_ADMIN_TOKEN"] = "geheim"
+            aufrufe.clear()
+            self.assertFalse(ci_plan.default_setup_active(abfrage({("default-setup", "geheim"): {"state": "not-configured"}})))
+            self.assertEqual(aufrufe, [("default-setup", "geheim")], "mit Admin-Token zuerst")
+        finally:
+            for k, v in alt.items():
+                if v is None:
+                    os.environ.pop(k, None)
+                else:
+                    os.environ[k] = v
+
+    def test_ci_umgebung(self):
+        import ci_plan
+        cfg = {"ci": {"aktiv": True, "befehl": "pytest", "betriebssysteme": ["ubuntu-latest"],
+                      "umgebung": {"TAGSTUDIO_SECRETS": "file", "LANG": "de_CH.UTF-8"}}}
+        plan = ci_plan.plan_pruefungen(cfg, {})
+        self.assertEqual(plan["umgebung"], "TAGSTUDIO_SECRETS=file\nLANG=de_CH.UTF-8", "#92: Umgebung für die Tests")
+        cfg["ci"]["umgebung"] = {"GITHUB_TOKEN": "x"}
+        self.assertEqual(ci_plan.plan_pruefungen(cfg, {}).get("fehler"), "true")
+        wf = (SOURCE / ".github" / "workflows" / "pruefungen.yml").read_text(encoding="utf-8")
+        self.assertIn('"$GITHUB_ENV"', wf)
+
+    def test_einstellungen_sha_pinning_und_eigenes_codeql(self):
+        """#92: SHA-Pinning nicht mit ungepinnten Workflows; Standard-Setup nicht neben eigenem codeql.yml."""
+        import advanced
+        with tempfile.TemporaryDirectory() as d:
+            wf = Path(d) / ".github" / "workflows"
+            wf.mkdir(parents=True)
+            (wf / "ci.yml").write_text("steps:\n  - uses: actions/checkout@v4\n  - uses: ./lokal\n"
+                                       "  - uses: a/b@" + "0" * 40 + "\n", encoding="utf-8")
+            self.assertEqual(advanced.ungepinnt(Path(d)), ["ci.yml: actions/checkout@v4"])
+            self.assertEqual(advanced.eigene_codeql_workflows(Path(d)), [])
+            (wf / "codeql.yml").write_text("- uses: github/codeql-action/analyze@" + "1" * 40 + "\n", encoding="utf-8")
+            self.assertEqual(advanced.eigene_codeql_workflows(Path(d)), ["codeql.yml"])
+
     def test_installer_plan(self):
         import ci_plan
         cfg = {"projekt": {"art": "desktop"}, "release_dateien": {"artefakte": ["installer-*"]},
@@ -767,6 +856,24 @@ class Ziel(unittest.TestCase):
 
     def apply(self, *extra: str, check: bool = True) -> subprocess.CompletedProcess:
         return run(PY, str(BP / "apply.py"), "--ziel", str(self.root), "--repo", "test/projekt", "--nur-dateien", *extra, check=check)
+
+    @unittest.skipUnless(os.environ.get("BLUEPRINT_PRETTIER"), "nur mit BLUEPRINT_PRETTIER=prettier@x.y.z (Job «prettier»)")
+    def test_erzeugte_dateien_prettier_konform(self):
+        """#91: Markdown und JSON, die apply.py und third_party.py erzeugen, bestehen «prettier --check»."""
+        for art in ("web", "desktop"):
+            with self.subTest(art=art):
+                shutil.rmtree(self.root)
+                self.root.mkdir()
+                run(*GIT, "init", "-q", cwd=self.root)
+                self.start(art)
+                self.apply()
+                run(PY, str(self.root / ".github" / "blueprint" / "third_party.py"), "--lizenzen", cwd=self.root, check=False)
+                dateien = sorted(str(p.relative_to(self.root)) for p in self.root.rglob("*")
+                                 if p.suffix in (".md", ".json") and ".git" not in p.parts
+                                 and not p.relative_to(self.root).as_posix().startswith((".github/blueprint/", "CHANGELOG")))
+                self.assertIn("docs/third-party.json", dateien)
+                r = run("npx", "--yes", os.environ["BLUEPRINT_PRETTIER"], "--check", *dateien, cwd=self.root, check=False)
+                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
     def test_proprietaer_vertraulich(self):
         """#94: proprietäre Lizenz ohne Sponsor-Seite, Schutzbedarf «vertraulich» ohne Pflicht-Pages."""

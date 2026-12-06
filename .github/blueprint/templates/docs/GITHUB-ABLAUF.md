@@ -137,13 +137,13 @@ https://github.com/<owner>/<repo>/issues/new?template=feature_request.yml&title=
 Alle Workflows bleiben in jedem Projekt gleich; was sie tun, steht in `.github/blueprint.toml`. Ohne Eintrag passiert
 nichts.
 
-| Workflow | Was | Schalter |
-| --- | --- | --- |
-| **pruefungen** | Prüfbefehl auf allen Zielsystemen; fehlgeschlagene Tests als Anmerkung (JUnit-XML von pytest, PHPUnit, Jest, Vitest, Maven, Playwright oder Textausgabe). Reine Doku-Änderungen überspringen die Tests, der Job `pruefungen` bleibt grün (Pflichtprüfung, `release_nach`). | `[ci]` |
-| **CodeQL erweitert** | Code Scanning; Funde zusätzlich als Issues (`fehler`, `sicherheit`, `codeql`, `triage`, nächster Patch-Meilenstein). Behobene Funde schliessen ihr Issue. Ersetzt das Standard-Setup. PHP unterstützt CodeQL nicht. Reine Doku-Änderungen überspringen die Analyse (der Job `plan` bleibt grün); der wöchentliche Lauf prüft weiter alles. | `[codeql]` |
-| **Fremdkomponenten prüfen** | Monatlich: neue Versionen, Lizenzwechsel, archivierte Repositorys der verwendeten Bibliotheken (pypi, npm, Composer, NuGet, crates, GitHub) als ein Issue zum Abhaken. | `[fremdkomponenten]` |
-| **Konformität prüfen** | Monatlich die Pflichtregeln des Blueprints: About (Beschreibung, Website, Topics), README/CONTRIBUTING/SECURITY/CODE_OF_CONDUCT, Formulare, Labels und Meilensteine, Versionierung, Umgebungen, KI-Übergabe. Abweichungen in einem Issue (Label `blueprint`), das sich schliesst, sobald alles erfüllt ist. | `[konformitaet]` |
-| **Aufräumen** | Wöchentlich alte Workflow-Durchläufe löschen; von Hand erledigte Vorabversionen. | `[aufraeumen]` |
+| Workflow                    | Was                                                                                                                                                                                                                                                                                                                                        | Schalter             |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------- |
+| **pruefungen**              | Prüfbefehl auf allen Zielsystemen; fehlgeschlagene Tests als Anmerkung (JUnit-XML von pytest, PHPUnit, Jest, Vitest, Maven, Playwright oder Textausgabe). Reine Doku-Änderungen überspringen die Tests, der Job `pruefungen` bleibt grün (Pflichtprüfung, `release_nach`).                                                                 | `[ci]`               |
+| **CodeQL erweitert**        | Code Scanning; Funde zusätzlich als Issues (`fehler`, `sicherheit`, `codeql`, `triage`, nächster Patch-Meilenstein). Behobene Funde schliessen ihr Issue. Ersetzt das Standard-Setup. PHP unterstützt CodeQL nicht. Reine Doku-Änderungen überspringen die Analyse (der Job `plan` bleibt grün); der wöchentliche Lauf prüft weiter alles. | `[codeql]`           |
+| **Fremdkomponenten prüfen** | Monatlich: neue Versionen, Lizenzwechsel, archivierte Repositorys der verwendeten Bibliotheken (pypi, npm, Composer, NuGet, crates, GitHub) als ein Issue zum Abhaken.                                                                                                                                                                     | `[fremdkomponenten]` |
+| **Konformität prüfen**      | Monatlich die Pflichtregeln des Blueprints: About (Beschreibung, Website, Topics), README/CONTRIBUTING/SECURITY/CODE_OF_CONDUCT, Formulare, Labels und Meilensteine, Versionierung, Umgebungen, KI-Übergabe. Abweichungen in einem Issue (Label `blueprint`), das sich schliesst, sobald alles erfüllt ist.                                | `[konformitaet]`     |
+| **Aufräumen**               | Wöchentlich alte Workflow-Durchläufe löschen; von Hand erledigte Vorabversionen.                                                                                                                                                                                                                                                           | `[aufraeumen]`       |
 
 **Regel – reine Doku-Änderungen:** Ändert ein Pull Request bzw. Push nur Dokumentation (`*.md`, `docs/**`, `LICENSE`,
 `.github/ISSUE_TEMPLATE/**`; anpassbar mit `doku_muster`), laufen weder Tests noch CodeQL-Analyse. Übersprungen wird im
@@ -153,13 +153,13 @@ Merge blockieren. Als Pflichtprüfung taugen deshalb `pruefungen` bzw. `plan`, n
 
 **Desktop und Web** (`projekt.art`):
 
-| | Web | Desktop |
-| --- | --- | --- |
-| «Fehler melden» | Browser / Gerät, Umgebung (Produktion, Test) | Betriebssystem, Variante (Installer, Portable, Quellcode), Protokolldatei |
-| pruefungen | ubuntu-latest | windows-latest, macos-latest (bei Vorabversionen optional nur eines) |
-| Release | `release_nach = ["deploy"]`, meist ohne Dateien | `release_nach = ["pruefungen", "installer"]`, `artefakte = ["installer-*"]`, Prüfsummen, VirusTotal |
-| SECURITY.md | aktueller Stand | Tabelle «Unterstützte Versionen» |
-| Oberflächentests | Playwright im `befehl` | unter Linux mit `virtueller_bildschirm = true` |
+|                  | Web                                             | Desktop                                                                                             |
+| ---------------- | ----------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| «Fehler melden»  | Browser / Gerät, Umgebung (Produktion, Test)    | Betriebssystem, Variante (Installer, Portable, Quellcode), Protokolldatei                           |
+| pruefungen       | ubuntu-latest                                   | windows-latest, macos-latest (bei Vorabversionen optional nur eines)                                |
+| Release          | `release_nach = ["deploy"]`, meist ohne Dateien | `release_nach = ["pruefungen", "installer"]`, `artefakte = ["installer-*"]`, Prüfsummen, VirusTotal |
+| SECURITY.md      | aktueller Stand                                 | Tabelle «Unterstützte Versionen»                                                                    |
+| Oberflächentests | Playwright im `befehl`                          | unter Linux mit `virtueller_bildschirm = true`                                                      |
 
 **Fremdkomponenten:** Die Liste (Standard `docs/third-party.json`) entsteht beim Anwenden aus den Paketdateien bzw.
 mit `python3 .github/blueprint/third_party.py --erfassen`. Danach je Eintrag Verwendung, Lizenz und Link ergänzen –

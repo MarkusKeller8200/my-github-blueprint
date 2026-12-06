@@ -37,12 +37,29 @@ def _try(rep, label: str, fn) -> bool:
 
 # --- Actions ---------------------------------------------------------------------------------------------------
 
-def actions(cfg: dict, repo: str, rep, public: bool) -> None:
+def ungepinnt(root: Path | None) -> list[str]:
+    """Stellen in .github/workflows, die eine Action nicht über einen Commit-SHA einbinden (z. B. @v4, @main)."""
+    folder = (root or Path(".")) / ".github" / "workflows"
+    out = []
+    for p in sorted(folder.glob("*.y*ml")) if folder.exists() else []:
+        for action, ref in re.findall(r"uses:\s*([\w.-]+/[\w./-]+)@([\w.-]+)", p.read_text(encoding="utf-8", errors="replace")):
+            if not re.fullmatch(r"[0-9a-f]{40}", ref):
+                out.append(f"{p.name}: {action}@{ref}")
+    return out
+
+
+def actions(cfg: dict, repo: str, rep, public: bool, root: Path | None = None) -> None:
     a = cfg.get("actions", {})
     allowed = a.get("erlaubte_actions", "ausgewaehlt")
     perm = {"enabled": True, "allowed_actions": {"alle": "all", "ausgewaehlt": "selected", "nur_github": "local_only"}.get(allowed, "selected")}
     if _auto(a.get("sha_pinning", False), public, True, False):
-        perm["sha_pinning_required"] = True
+        offen = ungepinnt(root)
+        if offen:                                  # sonst starten die eigenen Workflows nicht mehr (#92)
+            rep.warn(f"SHA-Pinning nicht eingeschaltet: {len(offen)} Action(s) ohne Commit-SHA – "
+                     + "; ".join(offen[:5]) + (" …" if len(offen) > 5 else "")
+                     + ". Zuerst pinnen (apply.py --aktualisieren führt Blueprint-Workflows nach), dann erneut anwenden.")
+        else:
+            perm["sha_pinning_required"] = True
 
     def check_perm():
         cur = _gh(f"repos/{repo}/actions/permissions")
@@ -210,6 +227,13 @@ def codeql_workflow(cfg: dict, public: bool, root: Path | None) -> bool:
                    for p in folder.glob("*.y*ml") if p.name != "codeql-erweitert.yml")
 
 
+def eigene_codeql_workflows(root: Path | None) -> list[str]:
+    """Workflows ausser «CodeQL erweitert», die CodeQL selbst ausführen (erweiterte Einrichtung)."""
+    folder = (root or Path(".")) / ".github" / "workflows"
+    return [p.name for p in sorted(folder.glob("*.y*ml")) if folder.exists() and p.name != "codeql-erweitert.yml"
+            and "github/codeql-action/analyze" in p.read_text(encoding="utf-8", errors="replace")]
+
+
 def security(cfg: dict, repo: str, rep, public: bool, current: dict, root: Path | None = None) -> None:
     s = cfg.get("sicherheit", {})
 
@@ -239,6 +263,9 @@ def security(cfg: dict, repo: str, rep, public: bool, current: dict, root: Path 
                 if not rep.dry:
                     _gh("-X", "PATCH", f"repos/{repo}/code-scanning/default-setup", input_json={"state": "not-configured"})
         _try(rep, "Code Scanning (Workflow «CodeQL erweitert»)", codeql_off)
+    elif _auto(s.get("code_scanning", "auto"), public, True, False) and eigene_codeql_workflows(root):
+        rep.warn("Code Scanning: Standard-Setup bleibt aus – eigener CodeQL-Workflow ("
+                 + ", ".join(eigene_codeql_workflows(root)) + "); beides zusammen geht nicht (#92)")
     elif _auto(s.get("code_scanning", "auto"), public, True, False):
         def codeql():
             cur = _gh(f"repos/{repo}/code-scanning/default-setup")
@@ -350,7 +377,7 @@ def secrets(cfg: dict, repo: str, rep) -> list[str]:
 
 def apply_advanced(cfg: dict, repo: str, rep, public: bool, current: dict, root: Path, ohne_pages: bool = False) -> list[str]:
     owner_id = (current.get("owner") or {}).get("id")
-    actions(cfg, repo, rep, public)
+    actions(cfg, repo, rep, public, root)
     environments(cfg, repo, rep, owner_id)
     webhooks(cfg, repo, rep)
     if not ohne_pages:

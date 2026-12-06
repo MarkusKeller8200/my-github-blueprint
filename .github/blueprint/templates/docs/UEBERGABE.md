@@ -9,23 +9,26 @@ Stand: **JJJJ-MM-TT (hh:mm)** – ein Satz zum Stand (letztes Release, laufender
 **Zuerst lesen:** CLAUDE.md → AGENTS.md → dieser Abschnitt → PROJEKTSTAND.md → passende KONZEPT-*.md.
 
 **Stand Code und CI**
+
 - `main` = `abc1234` (kurz, was der letzte Commit war). Arbeitsbaum sauber? CI auf `main` grün?
 - Letztes Release **v0.1.0** (Datum). Release in Arbeit? Nächstes nur auf ausdrückliche Freigabe.
 - Prüfen: `{{pruefbefehl}}` (Anzahl Tests, Dauer); weitere Prüfungen mit Befehl.
 
 **Offene Issues und ihr Status**
 
-| Issue | Meilenstein | Status | Inhalt / Testliste |
-|---|---|---|---|
-| #1 | 0.2.0 – Thema | `_3 Beta-Test` | was zu testen ist |
-| #2 | Funktionen | `_1 bereit` | **nicht umgesetzt** – erst auf Wort von {{verantwortlich}} |
+| Issue | Meilenstein   | Status         | Inhalt / Testliste                                         |
+| ----- | ------------- | -------------- | ---------------------------------------------------------- |
+| #1    | 0.2.0 – Thema | `_3 Beta-Test` | was zu testen ist                                          |
+| #2    | Funktionen    | `_1 bereit`    | **nicht umgesetzt** – erst auf Wort von {{verantwortlich}} |
 
 Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
 
 **Hinweise für die Arbeit**
+
 - Werkzeuge, Testdaten, Stolpersteine (z. B. Cache, Zugänge, was nur von Hand geht).
 
 **Arbeitsregeln** (siehe AGENTS.md)
+
 - Jedes Thema aus dem Chat → Issue mit Testliste; Status `_1 bereit` → `_2 in Arbeit` → `_3 Beta-Test`.
 - Verbesserungen aus dem Test nur als Issue anlegen; umsetzen erst nach Freigabe.
 - Releases nur nach ausdrücklicher Freigabe; `{{versionsdatei}}`, Tags und Releases nicht anfassen.
