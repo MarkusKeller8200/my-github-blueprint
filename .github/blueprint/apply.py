@@ -1210,7 +1210,8 @@ def admin_issue_suchen(repo: str) -> int | None:
     """Nummer eines schon angelegten Admin-Issues (offen oder geschlossen), damit kein zweites entsteht (#92)."""
     from urllib.parse import quote
     try:
-        treffer = gh_json(f"search/issues?q={quote(f'repo:{repo} is:issue in:title \"{ADMIN_TITEL}\"')}&per_page=20") or {}
+        suche = quote(f'repo:{repo} is:issue in:title "{ADMIN_TITEL}"')
+        treffer = gh_json(f"search/issues?q={suche}&per_page=20") or {}
     except RuntimeError:
         return None
     nummern = sorted(i["number"] for i in treffer.get("items", []) if i.get("title") == ADMIN_TITEL)
