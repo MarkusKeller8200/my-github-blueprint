@@ -6,6 +6,10 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+### Behoben
+- «Branch aufräumen» lief nach jedem Merge rot, wenn GitHub den Branch schon selbst gelöscht hatte
+  («Automatically delete head branches»): die 404-Antwort gilt jetzt als erledigt
+
 ### Neu
 - Workflow «Branch aufräumen» nach dem Vorbild von EduKSX-Glossary: zusätzlich sonntags und von Hand (Probelauf
   voreingestellt) für liegengebliebene Branches; gelöscht wird nur, was gemergt ist und seither keinen neuen Commit hat,
