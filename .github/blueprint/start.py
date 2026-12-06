@@ -845,13 +845,13 @@ def main(argv: list[str]) -> int:
         return 0
     CONFIG.parent.mkdir(parents=True, exist_ok=True)
     CONFIG.write_text(new, encoding="utf-8")
-    print(f"✓ {CONFIG.relative_to(ROOT)} aktualisiert")
+    print(f"✓ {CONFIG.relative_to(ROOT).as_posix()} aktualisiert")
     if STECKBRIEF.exists() and not args.ueberschreiben:
-        print(f"⚠ {STECKBRIEF.relative_to(ROOT)} gibt es schon – nicht überschrieben (--ueberschreiben)")
+        print(f"⚠ {STECKBRIEF.relative_to(ROOT).as_posix()} gibt es schon – nicht überschrieben (--ueberschreiben)")
     else:
         STECKBRIEF.parent.mkdir(parents=True, exist_ok=True)
         STECKBRIEF.write_text(steckbrief(answers), encoding="utf-8")
-        print(f"✓ {STECKBRIEF.relative_to(ROOT)} angelegt")
+        print(f"✓ {STECKBRIEF.relative_to(ROOT).as_posix()} angelegt")
     z = args.ziel or "."
     print(f"\nNächste Schritte: python3 .github/blueprint/apply.py --ziel {z} --probelauf, danach ohne Probelauf; "
           "das Grundgerüst erst nach Bestätigung des Steckbriefs.")

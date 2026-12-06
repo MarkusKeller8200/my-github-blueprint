@@ -144,6 +144,18 @@ class Grundlagen(unittest.TestCase):
 
 
 class Einzelteile(unittest.TestCase):
+    def test_befunde_ausrollen(self):
+        import advanced
+        import settings
+        self.assertEqual(advanced.dateiname("Server – Pull"), "server-pull", "#80")
+        self.assertEqual(advanced.dateiname("Schlüssel für Prüfung!"), "schluessel-fuer-pruefung")
+        cfg = {"repository": {}}
+        _, public, notes = settings.target(cfg, {"visibility": "public"}, False)
+        self.assertTrue(public)
+        self.assertFalse([n for n in notes if "Sichtbarkeit" in n], "fehlt sie, gilt GitHub (#78)")
+        _, _, notes = settings.target({"repository": {"sichtbarkeit": "privat"}}, {"visibility": "public"}, False)
+        self.assertTrue([n for n in notes if "Sichtbarkeit" in n], "ausdrücklicher Widerspruch bleibt sichtbar")
+
     def test_release_meilenstein_pflicht(self):
         import versionspruefung as v
         titel = ["Fehler", "0.4.0 – Übersicht", "0.5.0 – Aktualisieren per PR"]
@@ -814,6 +826,14 @@ class Ziel(unittest.TestCase):
         r = self.apply()
         self.assertIn("Zusammenfassung: 0 erledigt", r.stdout, f"zweiter Lauf ohne Schritte (#24)\n{r.stdout}")
         self.assertIn("Zusammenfassung: 0 erledigt", r.stdout)
+
+    def test_probelauf_meldet_fehlende_start_checkliste(self):
+        self.start("web")
+        self.apply()
+        cfg_path = self.root / ".github" / "blueprint.toml"
+        cfg_path.write_text(re.sub(r"\[start\][^\[]*", "", cfg_path.read_text(encoding="utf-8"), count=1), encoding="utf-8")
+        r = self.apply("--aktualisieren", "--probelauf")
+        self.assertIn("Ohne --probelauf bricht apply.py hier ab", r.stdout, "#83: wie der echte Lauf")
 
     def test_aktualisieren_ergaenzt_konfiguration(self):
         self.start("web")

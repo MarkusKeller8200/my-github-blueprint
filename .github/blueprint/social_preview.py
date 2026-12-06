@@ -124,9 +124,9 @@ def main() -> int:
     v = values(args.repo)
     out_svg, out_png = ROOT / ".github" / "social-preview.svg", ROOT / ".github" / "social-preview.png"
     out_svg.write_text(svg(v), encoding="utf-8")
-    print(f"✓ {out_svg.relative_to(ROOT)}")
+    print(f"✓ {out_svg.relative_to(ROOT).as_posix()}")
     if png_pillow(v, out_png) or (shutil.which("convert") and subprocess.run(["convert", str(out_svg), str(out_png)]).returncode == 0):
-        print(f"✓ {out_png.relative_to(ROOT)} – jetzt hochladen: Settings → General → Social preview")
+        print(f"✓ {out_png.relative_to(ROOT).as_posix()} – jetzt hochladen: Settings → General → Social preview")
     else:
         print("PNG nicht erzeugt (weder Pillow noch ImageMagick) – SVG im Browser öffnen und als PNG speichern.")
     return 0

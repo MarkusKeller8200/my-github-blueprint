@@ -45,8 +45,8 @@ def target(cfg: dict, current: dict, change_visibility: bool) -> tuple[dict, boo
     """Gewünschte Einstellungen (PATCH /repos) und ob das Ziel öffentlich ist."""
     r = cfg.get("repository", {})
     notes: list[str] = []
-    wants_public = r.get("sichtbarkeit", "privat") == "oeffentlich"
     is_public = current.get("visibility") == "public"
+    wants_public = r["sichtbarkeit"] == "oeffentlich" if "sichtbarkeit" in r else is_public   # fehlt: wie auf GitHub (#78)
     public = wants_public if change_visibility else is_public
     if wants_public != is_public and not change_visibility:
         notes.append(f"Sichtbarkeit: konfiguriert «{r.get('sichtbarkeit')}», auf GitHub «{current.get('visibility')}» – "
@@ -163,7 +163,8 @@ def apply_settings(cfg: dict, repo: str, rep, change_visibility: bool, root=None
     patch, public, notes = target(cfg, current, change_visibility)
     for n in notes:
         rep.warn(n)
-    wants_public = cfg.get("repository", {}).get("sichtbarkeit", "privat") == "oeffentlich"
+    r_ = cfg.get("repository", {})
+    wants_public = r_["sichtbarkeit"] == "oeffentlich" if "sichtbarkeit" in r_ else current.get("visibility") == "public"
     if not wants_public and current.get("visibility") == "public" and not change_visibility:
         rep.visibility_risk = True                     # apply.py bricht mit Anleitung ab (Exit 1)
     plan = plan_name(current)
