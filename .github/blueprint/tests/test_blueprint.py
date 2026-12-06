@@ -208,6 +208,40 @@ class Einzelteile(unittest.TestCase):
         lang = [dict(rows[1], offen=[f"Regel {i}" for i in range(60)])]
         self.assertIn(", …", k.uebersicht_markdown(lang, "0.3.0"))
 
+    def test_projekte_uebersicht_auf_der_webseite(self):
+        import konformitaet as k
+        import site_bauen
+        z = lambda n: {k.BESTANDEN: 20, k.NICHT: n, k.NA: 0, k.OFFEN: 0}
+        rows = [{"repo": "o/gut", "privat": False, "stand": "0.3.0", "zahlen": z(0), "offen": []},
+                {"repo": "o/alt", "privat": False, "stand": "0.1.0", "zahlen": z(2), "offen": ["Lizenz", "a<b-->"]},
+                {"repo": "o/geheim", "privat": True, "stand": "", "zahlen": z(1), "offen": ["Geheimregel"]},
+                {"repo": "o/roh", "privat": True, "stand": "", "eingerichtet": False, "zahlen": z(0), "offen": []}]
+        body = k.uebersicht_markdown(rows, "0.3.0", "anzahl", "2026-12-06 22:00 UTC")
+        self.assertNotIn("geheim", body.lower(), "private Namen auch nicht in den Daten (#101)")
+        self.assertNotIn("Geheimregel", body)
+        zeile = next(z for z in body.splitlines() if z.startswith(k.DATEN_MARK))
+        self.assertEqual(zeile.count("-->"), 1, "Daten-Kommentar endet nicht vorzeitig")
+        daten = site_bauen.uebersicht_lesen(body)
+        self.assertEqual([p["repo"] for p in daten["projekte"]], ["o/gut", "o/alt"])
+        self.assertEqual(daten["privat"], {"anzahl": 1, "offen": 1, "alt": 1})
+        self.assertEqual(daten["ohne"], {"namen": [], "privat": 1})
+        self.assertNotIn("uebersicht-daten", k.uebersicht_markdown(rows, "0.3.0", "anzahl"), "ohne Datum keine Daten")
+        seite = site_bauen.uebersicht_html(daten)
+        self.assertLess(seite.index("o/alt"), seite.index("o/gut"), "offene Regeln zuerst")
+        self.assertIn("a&lt;b--&gt;", seite)
+        self.assertIn("<strong>3</strong><span>Projekte</span>", seite)
+        self.assertIn("Dazu 1 private Repositorys (1 mit offenen Pflichtregeln, 1 nicht aktuell)", seite)
+        self.assertIn("Nicht mit dem Blueprint eingerichtet (1): 1 private.", seite)
+        self.assertIn("Noch keine Übersicht", site_bauen.uebersicht_html(site_bauen.uebersicht_lesen("")))
+        self.assertIsNone(site_bauen.uebersicht_lesen("<!-- blueprint:uebersicht-daten {kaputt -->"))
+        with tempfile.TemporaryDirectory() as d:
+            ziel = Path(d) / "_site"
+            site_bauen.bauen(ziel, uebersicht=daten)
+            projekte = (ziel / "projekte.html").read_text(encoding="utf-8")
+            self.assertNotIn("{{", projekte)
+            self.assertIn('href="https://github.com/o/alt"', projekte)
+            self.assertIn('href="projekte.html"', (ziel / "index.html").read_text(encoding="utf-8"))
+
     def test_site_bauen_version_und_release_notes(self):
         import site_bauen
         with tempfile.TemporaryDirectory() as d:

@@ -3,16 +3,19 @@ name: Projekte-Übersicht
 # Nur im Blueprint (#53): monatlich alle eigenen Repositorys prüfen (Blueprint-Stand, Pflichtregeln) und die Übersicht
 # in das Issue «Projekte: Übersicht» schreiben. Lesen braucht das Secret BLUEPRINT_LESE_TOKEN (fein abgestuftes Token,
 # alle Repositorys, nur lesen: Administration, Contents, Issues, Actions, Metadata); ohne Secret nur ein Hinweis.
+# Danach baut der Workflow «blueprint-site» die Webseite mit der Seite projekte.html neu (#101).
 # Der Blueprint ist öffentlich: private Repositorys erscheinen nur als Anzahl (--private anzahl). Die volle Liste lokal:
 #   python3 .github/blueprint/konformitaet.py --alle MarkusKeller8200
 on:
   schedule:
     - cron: "17 6 3 * *" # am 3. jedes Monats, nach den Konformitätsprüfungen der Projekte
+    - cron: "17 6 * * 2" # dienstags, nach den Update-PRs vom Montag (#101)
   workflow_dispatch:
 
 permissions:
   contents: read
   issues: write
+  actions: write # Webseite neu bauen lassen (#101)
 
 concurrency:
   group: projekte-uebersicht
@@ -45,3 +48,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           DATEI: ${{ steps.pruefen.outputs.datei }}
         run: python3 .github/blueprint/konformitaet.py --uebersicht-issue "$DATEI"
+      - name: Webseite neu bauen
+        if: ${{ steps.pruefen.outputs.datei != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh api -X POST "repos/$REPO/actions/workflows/blueprint-site.yml/dispatches" -f ref=main \
+            && echo "Webseite wird neu gebaut: https://markuskeller8200.github.io/my-github-blueprint/projekte.html" \
+            || echo "::warning title=Projekte-Übersicht::Webseite nicht neu gebaut – «blueprint-site» von Hand starten"

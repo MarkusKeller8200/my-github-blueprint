@@ -6,6 +6,15 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.7.2] – 2026-12-06
+
+### Neu
+- **Projekte-Übersicht auf der Webseite (#101):** Die neue Seite «Projekte» der Blueprint-Webseite zeigt für jedes
+  Projekt den Blueprint-Stand, bestandene und nicht bestandene Pflichtregeln und die offenen Regeln. Der Workflow
+  «Projekte-Übersicht» läuft neu zusätzlich dienstags und baut nach jeder Prüfung die Webseite neu; die Daten stehen
+  als unsichtbarer Kommentar im Issue «Projekte: Übersicht». Private Repositorys erscheinen wie im Issue nur als
+  Anzahl, ohne Namen und Befunde
+
 ## [0.7.0] – 2026-12-06
 
 ### Neu

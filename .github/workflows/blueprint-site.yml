@@ -1,7 +1,9 @@
 name: blueprint-site
 
 # Webseite des Blueprints (https://markuskeller8200.github.io/my-github-blueprint/) aus .github/blueprint-site,
-# mit Version und Release-Notes aus VERSION und CHANGELOG.md (site_bauen.py).
+# mit Version und Release-Notes aus VERSION und CHANGELOG.md (site_bauen.py). Die Seite projekte.html zeigt die
+# Projekte-Übersicht aus dem Issue «Projekte: Übersicht» (#101); der Workflow «Projekte-Übersicht» startet diesen
+# Workflow nach jeder Prüfung. Die Daten im Issue sind schon öffentlich gefiltert (private Repositorys nur als Anzahl).
 # Läuft nur im Repository my-github-blueprint selbst – in Projekten aus der Vorlage passiert nichts.
 on:
   push:
@@ -16,6 +18,7 @@ on:
 
 permissions:
   contents: read
+  issues: read
   pages: write
   id-token: write
 
@@ -35,8 +38,16 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Seite bauen (Version, Release-Notes)
-        run: python3 .github/blueprint/site_bauen.py --ziel _site
+      - name: "Projekte-Übersicht aus dem Issue lesen"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh api "repos/$REPO/issues?state=open&labels=uebersicht&per_page=100" \
+            --jq '[.[] | select(.body // "" | contains("blueprint:uebersicht-daten"))][0].body // ""' \
+            > "$RUNNER_TEMP/uebersicht.md" || echo "::notice title=Projekte::Übersicht nicht lesbar – Seite ohne Tabelle"
+      - name: Seite bauen (Version, Release-Notes, Projekte)
+        run: python3 .github/blueprint/site_bauen.py --ziel _site --uebersicht "$RUNNER_TEMP/uebersicht.md"
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

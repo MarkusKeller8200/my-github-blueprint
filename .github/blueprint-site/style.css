@@ -1,4 +1,4 @@
-/* Gemeinsame Stile der Blueprint-Webseite (index.html, versionen.html) */
+/* Gemeinsame Stile der Blueprint-Webseite (index.html, versionen.html, projekte.html) */
 :root {
   --bg: #f7f9fb; --fg: #13202b; --muted: #526170; --card: #ffffff; --line: #dde4ea;
   --brand: #0b3d63; --accent: #f2b705; --code: #eef2f6;
@@ -44,3 +44,23 @@ section.version h3 { margin: 22px 0 6px; font-size: 1.1rem; }
 section.version li { margin: 6px 0; }
 .links { margin: -8px 0 8px; }
 .neu { border-left: 4px solid var(--accent); }
+/* projekte.html (#101) */
+.kacheln { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; margin: 22px 0 10px; }
+.kachel { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 18px; }
+.kachel strong { display: block; font-size: 1.9rem; line-height: 1.2; color: var(--brand); }
+.kachel span { color: var(--muted); font-size: .95rem; }
+.tabelle { overflow-x: auto; margin: 18px 0; }
+table { width: 100%; border-collapse: collapse; background: var(--card); border: 1px solid var(--line); border-radius: 12px; font-size: .95rem; }
+th, td { text-align: left; vertical-align: top; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+th { color: var(--muted); font-weight: 600; white-space: nowrap; }
+tr.offen td:first-child { border-left: 4px solid var(--s4); }
+tr.gut td:first-child { border-left: 4px solid var(--s2); }
+.stand { display: inline-block; padding: 0 9px; border-radius: 999px; font: 600 .85rem/1.7 ui-monospace, Menlo, Consolas, monospace; }
+.stand.ok { background: #0e8a1622; color: var(--s2); }
+.stand.alt { background: #fbca0433; }
+.balken { width: 120px; height: 8px; border-radius: 999px; background: #e9969566; overflow: hidden; margin: 8px 0 4px; }
+.balken span { display: block; height: 100%; background: var(--s2); }
+.zahl { color: var(--muted); font-size: .85rem; white-space: nowrap; }
+details summary { cursor: pointer; color: var(--brand); }
+details ul { margin: 6px 0 0; padding-left: 18px; }
+.hinweis { background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--accent); border-radius: 12px; padding: 14px 18px; }
