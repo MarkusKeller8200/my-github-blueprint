@@ -80,6 +80,10 @@ muster = ".github/blueprint-site/**"
 art = "blueprint"
 
 [[eintrag]]
+muster = ".github/workflows/vorlagen-pins.yml"
+art = "blueprint"          # nur für Dependabot: Actions, die nur in den Vorlagen vorkommen (#51)
+
+[[eintrag]]
 muster = ".github/workflows/blueprint-site.yml"
 art = "blueprint"
 

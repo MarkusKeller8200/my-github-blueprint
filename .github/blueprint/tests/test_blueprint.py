@@ -106,14 +106,33 @@ class Grundlagen(unittest.TestCase):
         self.assertEqual(cfg.get("umgebungen", []), [])
 
     def test_actions_ueberall_gleich_gepinnt(self):
+        """Eigene Workflows: jede Action überall gleich und auf einen Commit-SHA gepinnt (#9). Vorlagen: jede Action
+        steht auch in einem eigenen Workflow (sonst hält Dependabot sie nicht aktuell, #51 → vorlagen-pins.yml)."""
+        sys.path.insert(0, str(BP))
+        import apply  # noqa: E402
         seen: dict[str, set[str]] = {}
-        files = list((SOURCE / ".github" / "workflows").glob("*.yml")) + list((BP / "templates" / "workflows").glob("*.yml"))
-        for f in files:
-            for action, ref in re.findall(r"uses:\s*([\w.-]+/[\w./-]+)@([\w.-]+)", f.read_text(encoding="utf-8")):
-                seen.setdefault(action, set()).add(ref)
+        for f in (SOURCE / ".github" / "workflows").glob("*.yml"):
+            for m in apply.USES.finditer(f.read_text(encoding="utf-8")):
+                seen.setdefault(m.group(2), set()).add(m.group(3))
         for action, refs in seen.items():
-            self.assertEqual(len(refs), 1, f"{action} mit verschiedenen Ständen: {refs} (Vorlagen nachführen)")
+            self.assertEqual(len(refs), 1, f"{action} mit verschiedenen Ständen: {refs}")
             self.assertRegex(next(iter(refs)), r"^[0-9a-f]{40}$", f"{action} nicht auf einen Commit-SHA gepinnt (#9)")
+        pins = apply.aktuelle_pins()
+        for f in (BP / "templates" / "workflows").glob("*.yml"):
+            text = f.read_text(encoding="utf-8")
+            for m in apply.USES.finditer(text):
+                self.assertIn(m.group(2), pins, f"{f.name}: {m.group(2)} fehlt in .github/workflows (vorlagen-pins.yml ergänzen)")
+            for m in apply.USES.finditer(apply.pins_einsetzen(text)):
+                self.assertEqual(m.group(3) + (m.group(4) or ""), pins[m.group(2)], f"{f.name}: {m.group(2)}")
+
+    def test_pins_einsetzen(self):
+        sys.path.insert(0, str(BP))
+        import apply  # noqa: E402
+        text = ("      - uses: actions/checkout@" + "a" * 40 + " # v1.0.0\n"
+                "        with: {fetch-depth: 0}\n      - uses: andere/action@v2\n")
+        neu = apply.pins_einsetzen(text, {"actions/checkout": "b" * 40 + " # v7.0.1"})
+        self.assertIn("actions/checkout@" + "b" * 40 + " # v7.0.1\n        with:", neu)
+        self.assertIn("andere/action@v2\n", neu, "unbekannte Actions bleiben, wie sie sind")
 
     def test_vorlagen_ohne_unbekannte_platzhalter(self):
         sys.path.insert(0, str(BP))
@@ -144,6 +163,35 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(site_bauen.datum_de("2026-12-06"), "6. Dezember 2026")
         self.assertEqual(site_bauen.markdown_html("### Neu\n- a `x<y`\n  weiter"),
                          "<h3>Neu</h3>\n<ul>\n<li>a <code>x&lt;y</code> weiter</li>\n</ul>")
+
+    def test_release_texte_nachfuehren(self):
+        import release
+        self.assertEqual(release.release_text("- **A:** eins\n  zwei\n- B"), "- **A:** eins zwei\n- B")
+        text = "## [Unveröffentlicht]\n\n## [0.2.0] – 2026-12-06\n\n### Neu\n- neu\n  umbrochen\n\n## [0.1.0] – 2026-11-29\n\n- alt\n"
+        rels = [{"id": 2, "tag_name": "v0.2.0", "body": "### Neu\n- alt\n\n---\n\nStückliste: `sbom.spdx.json`"},
+                {"id": 1, "tag_name": "v0.1.0", "body": "- alt"},
+                {"id": 3, "tag_name": "v9.9.9", "body": "ohne Abschnitt"}]
+        aufrufe = []
+
+        class R:
+            def __init__(self, out=""):
+                self.returncode, self.stdout, self.stderr = 0, out, ""
+
+        def gh(*args, check_ok=True):
+            aufrufe.append(args)
+            return R(json.dumps(rels)) if args[1].startswith("repos/o/p/releases?") else R()
+
+        alt = release.gh
+        release.gh = gh
+        try:
+            self.assertEqual(release.notes_nachfuehren("o/p", text), ["v0.2.0"])
+        finally:
+            release.gh = alt
+        patch = [a for a in aufrufe if "PATCH" in a]
+        self.assertEqual(len(patch), 1)
+        self.assertEqual(patch[0][3], "repos/o/p/releases/2")
+        self.assertEqual(patch[0][5], "body=### Neu\n- neu umbrochen\n\n---\n\nStückliste: `sbom.spdx.json`",
+                         "Zusatz nach --- bleibt (#52)")
 
     def test_kommentare_bleiben_ausgerichtet(self):
         text = '[projekt]\nkurz = "Projekt"                            # kurzer Name\n'

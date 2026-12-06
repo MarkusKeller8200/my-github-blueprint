@@ -650,6 +650,25 @@ def environments_section(cfg: dict, a: str, envs: list[str]) -> str:
     return "\n".join(x for x in out) + "\n"
 
 
+USES = re.compile(r"(uses:\s*)([\w.-]+/[\w./-]+)@([\w.-]+)([ \t]*#[^\n]*)?")
+
+
+def aktuelle_pins(workflows: Path | None = None) -> dict[str, str]:
+    """Action → «SHA # vX» aus den Workflows des Blueprints, die Dependabot aktuell hält (#51)."""
+    out: dict[str, str] = {}
+    for f in sorted((workflows or SOURCE / ".github" / "workflows").glob("*.y*ml")):
+        for m in USES.finditer(f.read_text(encoding="utf-8")):
+            out.setdefault(m.group(2), m.group(3) + (m.group(4) or ""))
+    return out
+
+
+def pins_einsetzen(text: str, pins: dict[str, str] | None = None) -> str:
+    """In einer Workflow-Vorlage jede Action auf den Stand der Blueprint-Workflows setzen (Vorlagen bleiben so aktuell,
+    auch wenn Dependabot nur .github/workflows anhebt)."""
+    pins = pins if pins is not None else aktuelle_pins()
+    return USES.sub(lambda m: f"{m.group(1)}{m.group(2)}@{pins[m.group(2)]}" if m.group(2) in pins else m.group(0), text)
+
+
 def render(text: str, ctx: dict[str, str]) -> str:
     def repl(m: re.Match) -> str:
         if m.group(1) not in ctx:
@@ -690,6 +709,8 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
                 rep.warn(f"{dst} kann in Actions nicht angelegt werden (GITHUB_TOKEN darf keine Workflows schreiben) – lokal ausführen")
             continue
         content = generated if generated is not None else render((TEMPLATES / src).read_text(encoding="utf-8"), ctx)
+        if src.startswith("workflows/"):
+            content = pins_einsetzen(content)
         target = root / dst
         if exists(dst):
             if target.read_text(encoding="utf-8") == content:
