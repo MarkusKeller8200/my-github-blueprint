@@ -36,7 +36,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          fetch-depth: 0          # vorhandene Tags für «nur_neue_version»
+          fetch-depth: 0 # vorhandene Tags für «nur_neue_version»
       - id: p
         name: Plan aus der Konfiguration
         env:
@@ -52,7 +52,7 @@ jobs:
     timeout-minutes: ${{ fromJSON(needs.plan.outputs.timeout) }}
     permissions:
       contents: read
-      id-token: write          # Herkunftsnachweis (Sigstore)
+      id-token: write # Herkunftsnachweis (Sigstore)
       attestations: write
     strategy:
       fail-fast: false

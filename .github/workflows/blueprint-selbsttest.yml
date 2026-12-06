@@ -2,7 +2,7 @@ name: blueprint-selbsttest
 
 # Selbsttests des GitHub-Blueprints (.github/blueprint/tests): Manifest vollständig, Start-Checkliste aktuell, und
 # vor allem der Ballast-Test – ein Ziel-Repository (web, desktop, beides; leer angelegt oder als Kopie über «Use this
-# template») enthält nach start.py und apply.py nur, was das Projekt braucht. Dazu actionlint für alle Workflows.
+# template») enthält nach start.py und apply.py nur, was das Projekt braucht. Dazu actionlint für alle Workflows und prettier --check für die Dateien, die in Projekte kommen.
 # Läuft nur im Repository my-github-blueprint selbst; in Ziel-Repositorys kommt diese Datei nicht vor (manifest.toml).
 on:
   push:
@@ -46,7 +46,7 @@ jobs:
     name: Blueprint-Version
     permissions:
       contents: read
-      issues: read          # Meilensteine lesen
+      issues: read # Meilensteine lesen
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -77,3 +77,19 @@ jobs:
           done
           cp /tmp/vorlagen/*.yml .github/workflows/
           docker run --rm -v "$PWD:/repo" -w /repo rhysd/actionlint:1.7.7 -color -shellcheck= -pyflakes=
+
+  prettier:
+    # Web-Projekte prüfen oft mit «prettier --check»; Dateien, die der Blueprint dort laufend nachführt (#88),
+    # müssen deshalb Prettier-konform sein.
+    if: ${{ github.repository == 'MarkusKeller8200/my-github-blueprint' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: prettier --check (Workflows, Workflow-Vorlagen, Laufzeit-Dokumente)
+        run: >-
+          npx --yes prettier@3.10.2 --check
+          .github/workflows .github/blueprint/templates/workflows .github/blueprint/MILESTONE-ADMIN.md
+          .github/dependabot.yml

@@ -6,7 +6,7 @@ name: Aufräumen
 # release.py nach jeder finalen Version ohnehin). Code, Tags, Issues und Dateien sind nie betroffen.
 on:
   schedule:
-    - cron: "41 3 * * 0"   # sonntags
+    - cron: "41 3 * * 0" # sonntags
   workflow_dispatch:
     inputs:
       tage:

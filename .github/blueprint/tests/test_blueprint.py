@@ -766,7 +766,7 @@ class Ziel(unittest.TestCase):
         self.assertIn("https://github.com/test/projekt/releases/latest", seite)
         self.assertIn('src="unterstuetzen-ko-fi.svg"', seite)
         self.assertTrue((self.root / "site" / "unterstuetzen-ko-fi.svg").exists())
-        self.assertIn("path: 'site'", (self.root / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8"))
+        self.assertIn('path: "site"', (self.root / ".github" / "workflows" / "pages.yml").read_text(encoding="utf-8"))
         (self.root / "site" / "index.html").write_text("eigene Seite", encoding="utf-8")
         self.apply()
         self.assertEqual((self.root / "site" / "index.html").read_text(encoding="utf-8"), "eigene Seite")
