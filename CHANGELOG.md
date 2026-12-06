@@ -22,6 +22,8 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   meldet einen Konflikt; `--ueberschreiben` ersetzt weiterhin. In bestehenden Workflow-Vorlagen werden mit
   `--aktualisieren` die Action-Stände nachgeführt, eigene Anpassungen bleiben (#51)
 - Probelauf und echter Lauf enden mit einer einzigen Zusammenfassung (#81)
+- Der Blueprint folgt seinem Meilensteinkonzept: Der Job «Blueprint-Version» verlangt zu jeder neuen Version einen
+  Release-Meilenstein «X.Y.Z – …»; die Meilensteine 0.2.1 bis 0.5.0 sind nachgetragen
 
 ## [0.4.0] – 2026-12-06
 

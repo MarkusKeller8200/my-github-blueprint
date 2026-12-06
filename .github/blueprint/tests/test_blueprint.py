@@ -144,6 +144,13 @@ class Grundlagen(unittest.TestCase):
 
 
 class Einzelteile(unittest.TestCase):
+    def test_release_meilenstein_pflicht(self):
+        import versionspruefung as v
+        titel = ["Fehler", "0.4.0 – Übersicht", "0.5.0 – Aktualisieren per PR"]
+        self.assertEqual(v.meilenstein_fehlt("0.5.0", titel), "")
+        self.assertIn("Release-Meilenstein «0.6.0 – …» fehlt", v.meilenstein_fehlt("0.6.0", titel))
+        self.assertTrue(v.meilenstein_fehlt("0.4", titel), "kein Treffer über Präfix ohne Leerzeichen")
+
     def test_aktualisieren_pr(self):
         import aktualisieren as a
         self.assertEqual(a.neueste_version(["v0.2.0", "v0.10.0", "v0.9.1", "v1.0.0-beta.1", "andere"]), "0.10.0")
