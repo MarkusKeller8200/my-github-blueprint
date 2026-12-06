@@ -14,7 +14,7 @@ Teil B nur für neue Repositorys, Teil C nur für bestehende.
 ### Projekt
 - [ ] Wie heisst das Projekt voll, und wie heisst es kurz für Release-Titel? (`projekt.name`, `projekt.kurz`, `versionierung.release_titel`)
 - [ ] Ist es eine **Web-Anwendung** (Server, Browser), eine **Desktop-Anwendung** (Installer für Windows, macOS, Linux) oder **beides**? Davon hängen die Vorgaben für «Fehler melden», Prüfungen, Release-Dateien und SECURITY.md ab. (`projekt.art`)
-- [ ] Unter welcher **Lizenz** steht das Projekt (SPDX, z. B. `MIT`, `GPL-3.0-or-later`), auf wen lautet sie? Öffentliche Repositorys brauchen eine, bei privaten ist sie empfohlen (zeigt, was gilt; später ohne Nacharbeit öffentlich). (`projekt.lizenz`, `lizenz_inhaber`)
+- [ ] Unter welcher **Lizenz** steht das Projekt (SPDX, z. B. `MIT`, `GPL-3.0-or-later`, oder `proprietär`), auf wen lautet sie? Öffentliche Repositorys brauchen eine, bei privaten ist sie empfohlen (zeigt, was gilt; später ohne Nacharbeit öffentlich). Bei `proprietär` entsteht eine kurze LICENSE «Alle Rechte vorbehalten», und die Sponsor-Seite entfällt. (`projekt.lizenz`, `lizenz_inhaber`)
 - [ ] In welchen Sprachen wird die Oberfläche ausgeliefert? Ab zwei Sprachen gilt: jeder Text im selben Commit in allen Sprachen. (`projekt.sprachen_auslieferung`)
 - [ ] Verhaltenskodex (CODE_OF_CONDUCT.md, Pflicht in jedem Repository): Wohin werden Verstösse gemeldet? (`projekt.verhaltenskodex_kontakt`)
 - [ ] SECURITY.md: Antwortzeit, Tabelle «Unterstützte Versionen» (Desktop), was ausserhalb des Geltungsbereichs liegt (z. B. Plugins von Dritten, Signatur-Warnungen)? (`projekt.sicherheit_antwortzeit`, `sicherheit_versionstabelle`, `sicherheit_nicht_im_bereich`)
@@ -36,6 +36,7 @@ Teil B nur für neue Repositorys, Teil C nur für bestehende.
 - [ ] **Web:** Braucht es Entwicklung, Test und Produktion getrennt? (`[betrieb] umgebungen`, z. B. `["entwicklung", "test", "produktion"]`; `[]` = bewusst keine). Details je Umgebung in `[[umgebungen]]`.
 - [ ] **Desktop:** Kanäle Entwicklung, Beta, Stabil (`[betrieb] kanaele`) – über Developer Releases, Vorabversionen und finale Versionen.
 - [ ] Workflow «Konformität prüfen» monatlich (`[konformitaet] workflow`, Label `blueprint`)?
+- [ ] Workflow «Blueprint aktualisieren» wöchentlich (montags): schlägt neue Blueprint-Stände als Pull Request mit Release-Notes vor; im Projekt angepasste Dateien meldet er als Konflikt, statt sie zu überschreiben. Braucht das Secret `BLUEPRINT_ADMIN_TOKEN` mit Schreibrechten (siehe unten). (`[aktualisieren] workflow`)
 
 ### Issues
 - [ ] Welche Bereiche soll die Auswahl in den Formularen anbieten? (`issues.bereiche`)
@@ -88,7 +89,7 @@ Wie jede Einstellung angewendet wird: **API** setzt `apply.py`, sofern es mit Ad
 
 | Einstellung | Frage | Schlüssel | Vorgabe privat / öffentlich | Wie |
 |---|---|---|---|---|
-| Sichtbarkeit | Öffentlich oder privat? Vor «öffentlich»: keine Geheimnisse und keine echten Daten in Code und Verlauf, Lizenz festgelegt? | `repository.sichtbarkeit` | – | API, nur mit `--sichtbarkeit` |
+| Sichtbarkeit | Öffentlich oder privat? Vor «öffentlich»: keine Geheimnisse und keine echten Daten in Code und Verlauf, Lizenz festgelegt? Fehlt der Wert, gilt die Sichtbarkeit auf GitHub. | `repository.sichtbarkeit` | – | API, nur mit `--sichtbarkeit` |
 | Standard-Branch | Heisst er `main`? Andere Namen erfordern Anpassungen in den Workflows. | `repository.standard_branch` | main | API |
 | Beschreibung, Webseite, Themen | Was steht bei «About»? Pflicht: Beschreibung, Website, mind. 3 Topics | `repository.beschreibung`, `webseite`, `themen` | Website «auto» | API |
 | Template-Repository | Dient das Repository selbst als Vorlage? | `repository.vorlage` | aus | API |
@@ -97,7 +98,7 @@ Wie jede Einstellung angewendet wird: **API** setzt `apply.py`, sofern es mit Ad
 | Wiki | Braucht es ein Wiki? Bei privaten Repositorys nur mit kostenpflichtigem Plan. | `repository.wiki` | aus / an | API |
 | Issues | Issues eingeschaltet? «Auto-close issues with merged linked pull requests»? | `repository.issues` | an / an | API; Auto-close von Hand |
 | Issue-Rechte | Wer darf Issues anlegen? Privat nur Mitwirkende, öffentlich alle mit GitHub-Konto. Bei Spam vorübergehend «Interaction limits». | – | – | von Hand bei Bedarf |
-| Sponsoring | Wie kann man unterstützen? GitHub Sponsors, Buy Me a Coffee, Ko-fi, Liberapay, eigene Links (z. B. TWINT, PayPal) | `[sponsoring]` | Pflicht in jedem Repository, auch privat; Vorgabe GitHub Sponsors `MarkusKeller8200` und Ko-fi `markussxch` | Dateien `FUNDING.yml`, `docs/UNTERSTUETZEN.md` (mit «Unterstützt von»), Knöpfe `docs/unterstuetzen-*.svg` in README und Pages-Seite; öffentlich Schalter «Sponsorships» von Hand |
+| Sponsoring | Wie kann man unterstützen? GitHub Sponsors, Buy Me a Coffee, Ko-fi, Liberapay, eigene Links (z. B. TWINT, PayPal) | `[sponsoring]` | Pflicht in jedem Repository, auch privat (ausser bei proprietärer Lizenz); Vorgabe GitHub Sponsors `MarkusKeller8200` und Ko-fi `markussxch` | Dateien `FUNDING.yml`, `docs/UNTERSTUETZEN.md` (mit «Unterstützt von»), Knöpfe `docs/unterstuetzen-*.svg` in README und Pages-Seite; öffentlich Schalter «Sponsorships» von Hand |
 | Preserve this repository | Soll das Repository ins GitHub Archive Program? Nur öffentlich. | – | – / an | von Hand |
 | Discussions | Gibt es ein Forum für Fragen und Ideen? | `repository.diskussionen` | aus / an | API |
 | Projects | Sollen Planungs-Boards verfügbar sein? | `repository.projekte` | an / an | API |
@@ -132,7 +133,7 @@ Wie jede Einstellung angewendet wird: **API** setzt `apply.py`, sofern es mit Ad
 | Planning | GitHub-Projekt (Board) mit Status Triage, Bereit, In Arbeit, Beta-Test, Erledigt; Ansichten Board, Tabelle nach Meilenstein, Roadmap; Sub-Issues für Teilaufgaben | – | – | von Hand (`gh project create`) |
 | Environments | Welche Zielumgebungen gibt es? Wer gibt Produktion frei? Welche Branches und Tags dürfen ausrollen? | `[betrieb] umgebungen`, `[[umgebungen]]` | «entwicklung» (alle Branches), «test» (nur main), «produktion» (Freigabe durch Eigentümer:in, nur main und `v*`); bei Pages zusätzlich «github-pages» | API (Freigaben privat nur mit kostenpflichtigem Plan) |
 | Codespaces | Wird im Browser bzw. Codespace entwickelt? Prebuilds? | `codespaces.devcontainer` | aus | `.devcontainer/devcontainer.json`; Prebuilds von Hand |
-| GitHub Pages | Pflicht in jedem Repository, auch privat (Pro/Team-Plan). Aus welchem Ordner? Achtung: auch die Seite eines privaten Repositorys ist öffentlich | `[pages]` | an, Ordner `site` (Startseite `site/index.html` wird angelegt, wenn sie fehlt) | API und Workflow `pages.yml` (lokal anlegen); Konformität prüft, ob die Seite erreichbar ist |
+| GitHub Pages | Pflicht in jedem Repository, auch privat (Pro/Team-Plan); ab Schutzbedarf «vertraulich» freiwillig. Aus welchem Ordner? Achtung: auch die Seite eines privaten Repositorys ist öffentlich | `[pages]` | an (bei «vertraulich»/«geheim» aus), Ordner `site` (Startseite `site/index.html` wird angelegt, wenn sie fehlt) | API und Workflow `pages.yml` (lokal anlegen); Konformität prüft, ob die Seite erreichbar ist |
 | Advanced Security | Dependabot-Warnungen und -Sicherheitsupdates, `dependabot.yml` (welche Ökosysteme), Secret Scanning mit Push-Schutz, CodeQL, private Sicherheitsmeldungen | `[sicherheit]`, `[dependabot]`, `repository.secret_scanning` | Warnungen und Updates an; Scanning und CodeQL öffentlich an (privat kostenpflichtig); private Meldungen öffentlich an | API und Datei |
 | Deploy-Keys | Welche SSH-Zugänge braucht es? Vorbereitet sind: «Server – Pull» (nur lesen), «Backup – Spiegel» (nur lesen), «Extern – Push» (schreiben). Nicht benötigte entfernen. | `[[deploy_keys]]` | Einträge ohne Schlüssel | Mit `.pub`-Datei per API; ohne Datei steht die Anleitung (`ssh-keygen` → `gh repo deploy-key add`) unter «offen» |
 | Secrets und Variablen | Was braucht das Deployment? Vorbereitet im Block «Deployment» (nur mit Auslieferung «Server» eingeschaltet): Variablen `APP_URL` (test, produktion), `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_PFAD`; Secrets `DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS` (produktion); Beispiele für Dependabot, Codespaces und Agents | `[[variablen]]`, `[[secrets]]`, `secrets_einstellungen.platzhalter` | Variablen ohne Wert (erscheinen unter «Von Hand»); Secrets aus gleichnamiger Umgebungsvariable, sonst unter «Von Hand» (kein Platzhalter) | API bzw. `gh secret set` |
@@ -144,9 +145,9 @@ Wie jede Einstellung angewendet wird: **API** setzt `apply.py`, sofern es mit Ad
 - **Im Projekt per Action (empfohlen für Änderungen):** Workflow «Einstellungen anwenden» (`einstellungen.yml`,
   `[einstellungen] workflow`). Er läuft, wenn `.github/blueprint.toml` auf main geändert wird, oder von Hand (mit
   Probelauf), und führt `apply.py --nur-github` aus dem Blueprint-Stand in `.github/blueprint/VERSION` aus. Keine
-  Durchsetzung nach Zeitplan – ob der Blueprint Neues bringt, zeigt «Konformität prüfen» bzw. `apply.py --probelauf`.
-  Einmalig nötig: Fine-grained PAT nur für dieses Repository mit «Administration» und «Issues» (je Read and write),
-  als Secret `BLUEPRINT_ADMIN_TOKEN` eingetragen – Schritt für Schritt in [ANLEITUNG-EINSTELLUNGEN.md](ANLEITUNG-EINSTELLUNGEN.md). Ohne Secret gibt der Workflow nur einen Hinweis. Das erste Anwenden
+  Durchsetzung nach Zeitplan – neue Blueprint-Stände schlägt der Workflow «Blueprint aktualisieren» wöchentlich als
+  Pull Request vor. Einmalig nötig: Fine-grained PAT mit «Administration» und «Issues», für «Blueprint aktualisieren»
+  zusätzlich «Contents», «Pull requests» und «Workflows» (je Read and write), als Secret `BLUEPRINT_ADMIN_TOKEN` eingetragen – Schritt für Schritt in [ANLEITUNG-EINSTELLUNGEN.md](ANLEITUNG-EINSTELLUNGEN.md). Ohne Secret gibt der Workflow nur einen Hinweis. Das erste Anwenden
   (Admin-Issue, Dateien) bleibt lokal.
 
 Über Claude (Cloud-Sitzung) sind Schreibzugriffe auf Repository-Einstellungen gesperrt: Claude ändert dafür
@@ -190,7 +191,8 @@ Zwei Wege; beide enden mit einem Ziel-Repository, das nur enthält, was das Proj
    Admin-Issue ausprobieren, danach die Test-Issues schliessen.
 3. [ ] Später ein- oder ausgeschaltete Funktionen: erneut `apply.py --ziel ../projekt` – neue Workflows kommen dazu,
    nicht mehr benötigte meldet es als Ballast (`--aufraeumen`). Neuerungen des Blueprints übernimmt
-   `apply.py --ziel ../projekt --aktualisieren` (zuerst mit `--probelauf`): Laufzeitdateien kommen auf den neuen Stand,
+   der Workflow «Blueprint aktualisieren» jeden Montag als Pull Request, von Hand
+   `apply.py --ziel ../projekt --aktualisieren` (zuerst mit `--probelauf`): Laufzeitdateien und Action-Pins kommen auf den neuen Stand,
    und `.github/blueprint.toml` erhält neue Einstellungen mit Vorgabewert und Kommentar – bestehende Werte bleiben;
    offene Entscheide (z. B. `[betrieb] umgebungen`) werden nur gemeldet. Angepasste Dateien des Projekts werden nie
    überschrieben; `--unterschiede` zeigt, was sie von der Vorlage unterscheidet. Ein zweiter Lauf hat keine Schritte.
