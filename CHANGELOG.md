@@ -6,6 +6,14 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.7.3] – 2026-12-07
+
+### Geändert
+- **Issue «Projekte: Übersicht» nur bei Befunden (#105):** Der Workflow «Projekte-Übersicht» hält das Issue nur offen,
+  solange mindestens ein Projekt Pflichtregeln nicht besteht; sind alle in Ordnung, wird es aktualisiert und
+  geschlossen. Die Seite «Projekte» wird bei jeder Prüfung neu gebaut und liest die Daten auch aus dem geschlossenen
+  Issue. Auf der Seite startet ein Knopf die Prüfung über GitHub (#103)
+
 ## [0.7.2] – 2026-12-06
 
 ### Neu
