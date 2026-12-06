@@ -6,6 +6,16 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.4.0] – 2026-12-06
+
+### Neu
+- **Übersicht über alle Projekte (#53):** `konformitaet.py --alle OWNER` zeigt je Repository den Blueprint-Stand (⚠ wenn
+  nicht aktuell), die Zahl der bestandenen und nicht bestandenen Pflichtregeln und die offenen Regeln; archivierte
+  Repositorys, Forks und der Blueprint selbst fehlen. Der monatliche Workflow «Projekte-Übersicht» im Blueprint schreibt
+  sie in das Issue «Projekte: Übersicht» (Label `uebersicht`). Lesen braucht das Secret `BLUEPRINT_LESE_TOKEN`
+  (fein abgestuftes Token, nur lesen); ohne Secret gibt es nur einen Hinweis. Weil der Blueprint öffentlich ist,
+  erscheinen private Repositorys dort nur als Anzahl (`--private anzahl`); die volle Liste gibt es lokal
+
 ## [0.3.0] – 2026-12-06
 
 ### Neu
