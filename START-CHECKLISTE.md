@@ -37,7 +37,7 @@ Die ausführliche [CHECKLISTE.md](CHECKLISTE.md) bleibt für Feineinstellungen.
 10. **Arbeitest du allein oder im Team?** – allein · team
 11. **Ist das Repository öffentlich oder privat?** – privat · öffentlich
 12. **Unter welcher Lizenz steht der Code?** (* wenn öffentlich) – Vorschläge: MIT · Apache-2.0 · GPL-3.0-or-later · keine (oder eigene Antwort)
-   <br>SPDX-Kennung; LICENSE wird aus der GitHub-Vorlage angelegt
+   <br>SPDX-Kennung; LICENSE wird aus der GitHub-Vorlage angelegt. Öffentlich Pflicht, privat empfohlen
 13. **Auf wen lautet die Lizenz?** – Vorschläge je nach bisherigen Antworten (oder eigene Antwort) _(nur mit Lizenz)_
    <br>Person bzw. Organisation, der die Rechte gehören – meist die Eigentümerin bzw. der Eigentümer des Repositorys
 

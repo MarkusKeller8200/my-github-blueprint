@@ -42,6 +42,11 @@ art = "blueprint"
 nur_gleich = true
 
 [[eintrag]]
+muster = "LICENSE"
+art = "blueprint"
+nur_gleich = true       # Lizenz des Blueprints selbst; Projekte erhalten ihre eigene aus projekt.lizenz
+
+[[eintrag]]
 muster = ".gitignore"
 art = "blueprint"
 nur_gleich = true

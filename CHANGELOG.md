@@ -7,6 +7,12 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 ## [Unveröffentlicht]
 
 ### Neu
+- **Lizenz (#56):** Öffentlich Pflicht, privat empfohlen. Die Konformität prüft die Lizenz, die GitHub in der
+  Seitenleiste erkennt (`license.spdx_id`), privat ohne Lizenz nur mit Hinweis; `apply.py --sichtbarkeit` bricht ab,
+  wenn ein Repository ohne Lizenz öffentlich gestellt werden soll; die Start-Checkliste führt «keine» als nicht
+  empfohlen. Der Blueprint selbst steht jetzt unter der MIT-Lizenz
+- **Branch-Schutz (#60):** `branch_schutz = false` nur noch mit Begründung (`branch_schutz_ohne`), sonst «nicht
+  bestanden»; ohne Admin-Rechte meldet `apply.py` den fehlenden Schutz als «fehlgeschlagen» mit Anleitung
 - **CodeQL bei reinen Doku-Änderungen überspringen:** «CodeQL erweitert» analysiert keine Pull Requests bzw. Pushes
   mehr, die nur Dokumentation ändern (`[codeql] nur_doku_ueberspringen`, `doku_muster`; Vorgabe wie `[ci]`). Der Job
   `plan` bleibt grün, die Analyse-Jobs werden übersprungen – ohne `paths-ignore`, damit Pflichtprüfungen den Merge nie

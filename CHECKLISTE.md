@@ -14,7 +14,7 @@ Teil B nur für neue Repositorys, Teil C nur für bestehende.
 ### Projekt
 - [ ] Wie heisst das Projekt voll, und wie heisst es kurz für Release-Titel? (`projekt.name`, `projekt.kurz`, `versionierung.release_titel`)
 - [ ] Ist es eine **Web-Anwendung** (Server, Browser), eine **Desktop-Anwendung** (Installer für Windows, macOS, Linux) oder **beides**? Davon hängen die Vorgaben für «Fehler melden», Prüfungen, Release-Dateien und SECURITY.md ab. (`projekt.art`)
-- [ ] Unter welcher **Lizenz** steht das Projekt (SPDX, z. B. `MIT`, `GPL-3.0-or-later`), auf wen lautet sie? Öffentliche Repositorys brauchen eine. (`projekt.lizenz`, `lizenz_inhaber`)
+- [ ] Unter welcher **Lizenz** steht das Projekt (SPDX, z. B. `MIT`, `GPL-3.0-or-later`), auf wen lautet sie? Öffentliche Repositorys brauchen eine, bei privaten ist sie empfohlen (zeigt, was gilt; später ohne Nacharbeit öffentlich). (`projekt.lizenz`, `lizenz_inhaber`)
 - [ ] In welchen Sprachen wird die Oberfläche ausgeliefert? Ab zwei Sprachen gilt: jeder Text im selben Commit in allen Sprachen. (`projekt.sprachen_auslieferung`)
 - [ ] Verhaltenskodex (CODE_OF_CONDUCT.md, Pflicht in jedem Repository): Wohin werden Verstösse gemeldet? (`projekt.verhaltenskodex_kontakt`)
 - [ ] SECURITY.md: Antwortzeit, Tabelle «Unterstützte Versionen» (Desktop), was ausserhalb des Geltungsbereichs liegt (z. B. Plugins von Dritten, Signatur-Warnungen)? (`projekt.sicherheit_antwortzeit`, `sicherheit_versionstabelle`, `sicherheit_nicht_im_bereich`)
@@ -106,7 +106,7 @@ Wie jede Einstellung angewendet wird: **API** setzt `apply.py`, sofern es mit Ad
 | Commits | Sign-off bei Commits im Browser verlangen (DCO)? | `repository.web_commit_signoff` | aus / an | API |
 | Pushes | Begrenzung, wie viele Branches und Tags ein Push ändern darf? | – | aus / an (5) | von Hand |
 | Push-Schutz | Secret Scanning mit Push-Schutz? Bei privaten Repositorys kostenpflichtig. | `repository.secret_scanning` | aus / an | API |
-| Branch- und Tag-Schutz | Standard-Branch nicht löschen und nicht force-pushen; Tags `v*` unveränderlich | `repository.branch_schutz` | an / an | API (Rulesets; privat nur mit kostenpflichtigem Plan) |
+| Branch- und Tag-Schutz | Standard-Branch nicht löschen und nicht force-pushen; Tags `v*` unveränderlich | `repository.branch_schutz`; aus nur mit Begründung `branch_schutz_ohne` (sonst Konformität «nicht bestanden») | an / an | API (Rulesets; privat nur mit kostenpflichtigem Plan) |
 | Actions-Rechte | Darf der `GITHUB_TOKEN` schreiben (Labels, Releases)? | – | Read and write | API, sonst von Hand |
 | Fork-PR-Workflows | Brauchen Workflows aus Forks eine Freigabe? Nur öffentlich. | – | – / alle Aussenstehenden | von Hand |
 

@@ -188,7 +188,24 @@ def check_von_hand(cfg: dict, repo: str, public: bool) -> list[dict]:
     return out
 
 
-def check_documents(cfg: dict, files, public: bool) -> list[dict]:
+def check_license(cfg: dict, files, public: bool, info: dict | None = None) -> dict:
+    """Lizenz (#56): massgebend ist, was GitHub in der Seitenleiste erkennt (license.spdx_id); ohne API die Datei.
+    Öffentlich ist sie Pflicht, privat empfohlen (zeigt, was gilt, und erleichtert das spätere Öffentlich-Stellen)."""
+    g = "Dokumente"
+    lic = first(files, ["LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING"])
+    spdx = ((info or {}).get("license") or {}).get("spdx_id") or ""
+    if spdx and spdx != "NOASSERTION":
+        return _result(g, "Lizenz", BESTANDEN, f"{spdx} (von GitHub erkannt)")
+    if lic:
+        hinweis = f"{lic} – GitHub erkennt keine Standardlizenz (Seitenleiste)" if info else lic
+        return _result(g, "Lizenz", BESTANDEN, hinweis)
+    if public:
+        return _result(g, "Lizenz", NICHT, "öffentlich ohne LICENSE – projekt.lizenz setzen und apply.py ausführen")
+    return _result(g, "Lizenz", NA, "privat: keine Pflicht, aber empfohlen (projekt.lizenz) – zeigt, was gilt, und "
+                                    "erleichtert das spätere Öffentlich-Stellen")
+
+
+def check_documents(cfg: dict, files, public: bool, info: dict | None = None) -> list[dict]:
     g = "Dokumente"
     out = []
     readme = files.read("README.md")
@@ -199,11 +216,7 @@ def check_documents(cfg: dict, files, public: bool) -> list[dict]:
                          ("Code of Conduct", ["CODE_OF_CONDUCT.md", ".github/CODE_OF_CONDUCT.md", "docs/CODE_OF_CONDUCT.md"])):
         hit = first(files, names)
         out.append(_result(g, label, BESTANDEN if hit else NICHT, hit or f"{names[0]} fehlt – apply.py anwenden"))
-    lic = first(files, ["LICENSE", "LICENSE.md", "LICENSE.txt"])
-    if public:
-        out.append(_result(g, "Lizenz", BESTANDEN if lic else NICHT, lic or "öffentlich ohne LICENSE – projekt.lizenz setzen"))
-    else:
-        out.append(_result(g, "Lizenz", BESTANDEN if lic else NA, lic or "privat: keine Pflicht"))
+    out.append(check_license(cfg, files, public, info))
     log = files.read("CHANGELOG.md")
     ok = bool(log and release.UNRELEASED in log)
     out.append(_result(g, "CHANGELOG mit «Unveröffentlicht»", BESTANDEN if ok else NICHT,
@@ -309,7 +322,11 @@ def check_schutz(cfg: dict, gh_: GitHub | None) -> list[dict]:
     g = "Schutz"
     r = cfg.get("repository", {})
     if not r.get("branch_schutz", True):
-        return [_result(g, "Standard-Branch geschützt", NA, "bewusst aus ([repository] branch_schutz = false)")]
+        grund = str(r.get("branch_schutz_ohne", "")).strip()
+        if grund:
+            return [_result(g, "Standard-Branch geschützt", NA, f"bewusst aus (branch_schutz = false): {grund}")]
+        return [_result(g, "Standard-Branch geschützt", NICHT, "[repository] branch_schutz = false ohne Begründung – "
+                        "branch_schutz = true setzen oder branch_schutz_ohne = \"…\" begründen (#60)")]
     liste = gh_.get("rulesets") if gh_ else None
     if liste is None:
         return [_result(g, "Standard-Branch geschützt", OFFEN, "GitHub nicht erreichbar (Rulesets)")]
@@ -395,7 +412,7 @@ def run_checks(files, repo: str, blueprint_version: str = "", use_github: bool =
     public = public_of(cfg or {}, info)
     base = check_blueprint(cfg, files, public, blueprint_version)
     cfg = cfg or {}
-    return (check_about(cfg, info, repo) + check_documents(cfg, files, public) + check_issues(cfg, files, gh_)
+    return (check_about(cfg, info, repo) + check_documents(cfg, files, public, info) + check_issues(cfg, files, gh_)
             + check_versioning(cfg, files) + check_environments(cfg, gh_) + check_schutz(cfg, gh_)
             + check_von_hand(cfg, repo, public) + check_handover(cfg, files) + base)
 

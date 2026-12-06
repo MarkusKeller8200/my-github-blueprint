@@ -228,6 +228,12 @@ def is_public(cfg: dict) -> bool:
     return cfg.get("repository", {}).get("sichtbarkeit") == "oeffentlich"
 
 
+def has_license(cfg: dict, root: Path) -> bool:
+    """Lizenz konfiguriert (apply.py legt LICENSE an) oder schon als Datei vorhanden (#56)."""
+    return bool(str(cfg.get("projekt", {}).get("lizenz", "")).strip()) or \
+        any((root / n).exists() for n in ("LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING"))
+
+
 def team_rollen(cfg: dict) -> list[str]:
     """Aktive Rollen des Entwicklungsteams: alle ausser agenten.ohne_rollen und, bei nur_doku, Datenbank und Oberfläche."""
     ohne = set(cfg.get("agenten", {}).get("ohne_rollen", []))
@@ -716,8 +722,12 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
             if not rep.dry:
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(third_party.dump(data), encoding="utf-8")
-    if is_public(cfg) and not cfg.get("projekt", {}).get("lizenz") and not any((root / n).exists() for n in ("LICENSE", "LICENSE.md", "LICENSE.txt")):
-        rep.warn("Öffentliches Repository ohne LICENSE – projekt.lizenz setzen (z. B. \"MIT\" oder \"GPL-3.0-or-later\").")
+    if not has_license(cfg, root):
+        if is_public(cfg):
+            rep.warn("Öffentliches Repository ohne LICENSE (Pflicht) – projekt.lizenz setzen (z. B. \"MIT\" oder \"GPL-3.0-or-later\").")
+        else:
+            rep.warn("Privates Repository ohne LICENSE – empfohlen: projekt.lizenz setzen. So ist sichtbar, was gilt, und "
+                     "das Repository lässt sich später ohne Nacharbeit öffentlich stellen.")
 
 
 # Lizenztexte, die Debian/Ubuntu unter /usr/share/common-licenses mitbringt (GitHub-Schlüssel → Datei)
@@ -989,6 +999,9 @@ def check_gates(cfg: dict, root: Path, rep: Report, gone: set[str]) -> None:
     if "installer" in cfg.get("versionierung", {}).get("release_nach", []) and not cfg.get("installer", {}).get("befehl", "").strip():
         rep.warn("[installer] befehl fehlt – ohne Bau-Befehl schlägt «installer» fehl und es entsteht kein Release")
     r = cfg.get("repository", {})
+    if not r.get("branch_schutz", True) and not str(r.get("branch_schutz_ohne", "")).strip():
+        rep.warn("Branch-Schutz: repository.branch_schutz = false ohne Begründung – branch_schutz_ohne = \"…\" setzen, "
+                 "sonst meldet die Konformität «nicht bestanden» (Pflicht: Standard-Branch geschützt)")
     if not str(r.get("beschreibung", "")).strip():
         rep.warn("About: repository.beschreibung ist leer – Pflicht (Start-Checkliste: Zweck)")
     if len([x for x in r.get("themen", []) if x]) < 3:
@@ -1194,6 +1207,10 @@ def main() -> int:
     repo = args.repo or detect_repo(root)
     if not repo and not args.nur_dateien:
         print("✗ GitHub-Repository unbekannt – bitte --repo owner/name angeben.", file=sys.stderr)
+        return 1
+    if args.sichtbarkeit and is_public(cfg) and not args.probelauf and not has_license(cfg, root):
+        print("✗ Öffentlich stellen ohne Lizenz ist nicht erlaubt: zuerst projekt.lizenz setzen (z. B. \"MIT\" oder "
+              "\"GPL-3.0-or-later\") bzw. eine LICENSE anlegen, dann erneut mit --sichtbarkeit.", file=sys.stderr)
         return 1
     try:
         if not args.nur_github and not self_mode:

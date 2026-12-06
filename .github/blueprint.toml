@@ -41,7 +41,7 @@ sprache = "de-CH"
 # Ab zwei Sprachen: Regel «alle Texte im selben Commit übersetzen» in AGENTS.md, CONTRIBUTING und PR-Checkliste.
 sprachen_auslieferung = []
 # Lizenz als SPDX-Kennung, z. B. "MIT", "Apache-2.0", "GPL-3.0-or-later"; legt LICENSE aus der GitHub-Vorlage an,
-# wenn sie fehlt. Leer = keine (öffentliche Repositorys ohne Lizenz erhalten einen Hinweis).
+# wenn sie fehlt. Öffentlich Pflicht (Konformität, apply.py --sichtbarkeit bricht ohne ab), privat empfohlen.
 lizenz = ""
 lizenz_inhaber = ""               # Name in der LICENSE (leer = projekt.name)
 nur_doku = false                  # reines Dokumentations-Repository: tests/test_dokumente.py (Links, Geheimnisse), nur Linux
@@ -76,6 +76,7 @@ pr_pflicht = "auto"               # Änderungen am Standard-Branch nur über Pul
 web_commit_signoff = "auto"       # Sign-off bei Commits im Browser (DCO); auto: öffentlich an
 secret_scanning = "auto"          # Secret Scanning + Push-Schutz; auto: öffentlich an (privat kostenpflichtig)
 branch_schutz = true              # Rulesets: Standard-Branch nicht löschen/force-pushen, Versions-Tags v* unveränderlich
+branch_schutz_ohne = ""            # Pflicht-Begründung, wenn branch_schutz = false (sonst Konformität «nicht bestanden»)
 pflicht_pruefungen = []           # Status-Checks vor dem Merge (Job-Namen, z. B. ["pruefungen"]); start.py: team/öffentlich → ["pruefungen"]
 lineare_historie = "auto"         # keine Merge-Commits auf dem Standard-Branch; auto: öffentlich an
 

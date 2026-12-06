@@ -208,8 +208,10 @@ FRAGEN = [
          typ="text", pflicht=lambda a: a.get("sichtbarkeit") == "öffentlich",
          klick=["MIT", "Apache-2.0", "GPL-3.0-or-later", "keine"],
          info={"MIT": "sehr frei, kurze Lizenz", "Apache-2.0": "frei, mit Patentklausel",
-               "GPL-3.0-or-later": "Weitergabe nur unter gleicher Lizenz", "keine": "nur für private Projekte ohne Weitergabe"},
-         hilfe="SPDX-Kennung; LICENSE wird aus der GitHub-Vorlage angelegt"),
+               "GPL-3.0-or-later": "Weitergabe nur unter gleicher Lizenz",
+               "keine": "nicht empfohlen – nur privat möglich; mit Lizenz ist sichtbar, was gilt, und das Repository lässt "
+                        "sich später ohne Nacharbeit öffentlich stellen"},
+         hilfe="SPDX-Kennung; LICENSE wird aus der GitHub-Vorlage angelegt. Öffentlich Pflicht, privat empfohlen"),
     dict(id="lizenz_inhaber", ab=["lizenz", "name"], chip="Inhaber", teil="B · Verantwortung und Sichtbarkeit", frage="Auf wen lautet die Lizenz?",
          typ="text", wenn=lambda a: a.get("lizenz") not in (None, "", "keine"), wenn_text="nur mit Lizenz",
          vorgabe=lambda a: _owner() or a.get("name", ""),

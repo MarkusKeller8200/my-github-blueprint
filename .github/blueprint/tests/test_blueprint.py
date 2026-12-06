@@ -321,8 +321,43 @@ class Einzelteile(unittest.TestCase):
         self.assertTrue(all(v == k.BESTANDEN for v in mit.values()), mit)
         inaktiv = [dict(rs, enforcement="disabled") for rs in sets]
         self.assertEqual(status(k.check_schutz(cfg, Fake(inaktiv)))["Standard-Branch geschützt (nicht löschen, kein Force-Push)"], k.NICHT)
-        self.assertEqual(k.check_schutz({"repository": {"branch_schutz": False}}, Fake([]))[0]["status"], k.NA)
+        self.assertEqual(k.check_schutz({"repository": {"branch_schutz": False}}, Fake([]))[0]["status"], k.NICHT,
+                         "branch_schutz = false ohne Begründung (#60)")
+        aus = k.check_schutz({"repository": {"branch_schutz": False, "branch_schutz_ohne": "Archiv"}}, Fake([]))[0]
+        self.assertEqual(aus["status"], k.NA)
+        self.assertIn("Archiv", aus["hinweis"], "Ausnahme mit Begründung im Bericht")
         self.assertEqual(k.check_schutz(cfg, None)[0]["status"], k.OFFEN)
+
+    def test_konformitaet_lizenz(self):
+        """#56: öffentlich Pflicht, privat nur empfohlen; massgebend ist die von GitHub erkannte Lizenz."""
+        import konformitaet as k
+
+        class Files:
+            def __init__(self, names):
+                self.names = names
+            def read(self, rel):
+                return "x" if rel in self.names else None
+
+        self.assertEqual(k.check_license({}, Files([]), True)["status"], k.NICHT)
+        privat = k.check_license({}, Files([]), False)
+        self.assertEqual(privat["status"], k.NA)
+        self.assertIn("empfohlen", privat["hinweis"])
+        self.assertEqual(k.check_license({}, Files(["LICENSE"]), True)["status"], k.BESTANDEN)
+        api = k.check_license({}, Files([]), True, {"license": {"spdx_id": "MIT"}})
+        self.assertEqual(api["status"], k.BESTANDEN)
+        self.assertIn("MIT", api["hinweis"])
+
+    def test_sichtbarkeit_ohne_lizenz_bricht_ab(self):
+        import apply
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            self.assertFalse(apply.has_license({"projekt": {"lizenz": ""}}, root))
+            self.assertTrue(apply.has_license({"projekt": {"lizenz": "MIT"}}, root))
+            (root / "LICENSE").write_text("x", encoding="utf-8")
+            self.assertTrue(apply.has_license({}, root))
+
+    def test_blueprint_hat_lizenz(self):
+        self.assertTrue((SOURCE / "LICENSE").is_file(), "Blueprint ist öffentlich und braucht eine Lizenz (#56)")
 
     def test_webseite_auto(self):
         import settings
