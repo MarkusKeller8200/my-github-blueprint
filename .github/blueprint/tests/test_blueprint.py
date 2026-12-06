@@ -368,6 +368,41 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(k.check_pages(cfg, {"has_pages": True}, Fake(), lambda u: False)[0]["status"], k.NICHT)
         self.assertEqual(k.check_pages(cfg, {"has_pages": True}, Fake(), lambda u: None)[0]["status"], k.OFFEN)
 
+    def test_konformitaet_releases(self):
+        """#58: freigegebene Version ohne Release, geschlossener Meilenstein ohne Release, 60 Tage ohne Release."""
+        import datetime
+        import konformitaet as k
+
+        class Files:
+            def __init__(self, log):
+                self.log = log
+            def read(self, rel):
+                return self.log if rel == "CHANGELOG.md" else None
+
+        class Fake:
+            def __init__(self, tags, ms):
+                self.tags, self.ms = tags, ms
+            def get(self, sub=""):
+                if sub.startswith("releases"):
+                    return [{"tag_name": t} for t in self.tags]
+                if sub.startswith("milestones"):
+                    return [{"title": t} for t in self.ms]
+                return None
+
+        log = "## [Unveröffentlicht]\n\n## [0.2.0] – 2026-11-30\n\n## [0.1.0] – 2026-11-01\n"
+        heute = datetime.date(2026, 12, 6)
+        status = lambda res: {r["regel"]: r["status"] for r in res}
+        ok = status(k.check_releases(Files(log), {"created_at": "2026-10-01T00:00:00Z"}, Fake(["v0.1.0", "v0.2.0"], ["0.2.0 – Ausbau"]), heute))
+        self.assertTrue(all(v == k.BESTANDEN for v in ok.values()), ok)
+        res = status(k.check_releases(Files(log), {"created_at": "2026-10-01T00:00:00Z"}, Fake(["v0.1.0"], ["0.3.0 – Neu"]), heute))
+        self.assertEqual(res["Freigegebene Versionen (CHANGELOG) mit Release"], k.NICHT)
+        self.assertEqual(res["Geschlossene Release-Meilensteine mit Release"], k.NICHT)
+        jung = status(k.check_releases(Files("## [Unveröffentlicht]\n"), {"created_at": "2026-11-20T00:00:00Z"}, Fake([], []), heute))
+        self.assertEqual(jung["Mindestens ein Release"], k.NA, "unter 60 Tagen nur Hinweis")
+        alt = status(k.check_releases(Files("## [Unveröffentlicht]\n"), {"created_at": "2026-08-01T00:00:00Z"}, Fake([], []), heute))
+        self.assertEqual(alt["Mindestens ein Release"], k.NICHT)
+        self.assertEqual(k.check_releases(Files(log), None, None)[0]["status"], k.OFFEN)
+
     def test_konformitaet_lizenz(self):
         """#56: öffentlich Pflicht, privat nur empfohlen; massgebend ist die von GitHub erkannte Lizenz."""
         import konformitaet as k

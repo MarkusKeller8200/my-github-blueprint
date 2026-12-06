@@ -49,7 +49,7 @@ fragt sie ab, `apply.py` setzt sie um, und der Workflow **Konformität prüfen**
 | **GitHub Pages** | Projektseite in jedem Repository, auch privat (Ordner `site`, einfache Startseite mit Links und Knöpfen, wenn noch keine existiert); Website bei «About» = Pages-Adresse; die Seite ist auch bei privaten Repositorys öffentlich |
 | **Unterstützung** | `.github/FUNDING.yml` und `docs/UNTERSTUETZEN.md` in jedem Repository, auch privat (Vorgabe GitHub Sponsors und Ko-fi); Knöpfe als eigene SVGs in README und Pages-Seite, ohne Nachladen fremder Server |
 | **Issues und Meilensteine** | Formulare, Status-Labels `triage` → `_3 Beta-Test`, Sammlungen und Release-Meilensteine |
-| **Versionierung** | SemVer in einer Versionsdatei, CHANGELOG «Unveröffentlicht», Release nur nach grünen Prüfungen; SBOM (`sbom.spdx.json`) am Release, Herkunftsnachweis der Installer (öffentlich) |
+| **Versionierung** | SemVer in einer Versionsdatei, CHANGELOG «Unveröffentlicht», Release nur nach grünen Prüfungen; Releases immer geführt (jede freigegebene Version und jeder geschlossene Release-Meilenstein hat ein Release, nach 60 Tagen mindestens eines); SBOM (`sbom.spdx.json`) am Release, Herkunftsnachweis der Installer (öffentlich) |
 | **DEV / TEST / PROD** | Web: Frage «Umgebungen» → GitHub-Umgebungen `entwicklung`, `test`, `produktion` (`[betrieb] umgebungen`); Desktop: Kanäle Entwicklung, Beta, Stabil über Versionen |
 | **Übergabe an KI** | AGENTS.md, CLAUDE.md, docs/UEBERGABE.md, docs/PROJEKTSTAND.md (mit Archiv) – in jedem Projekt |
 

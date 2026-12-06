@@ -17,7 +17,8 @@ Pflichtregeln (Gruppen):
 - Dokumente: README, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, LICENSE (öffentlich; privat empfohlen), CHANGELOG mit
   «Unveröffentlicht», Sponsor-Seite (FUNDING.yml, docs/UNTERSTUETZEN.md)
 - Issues und Meilensteine: Formulare Fehler/Verbesserung/Funktion, Status-Labels, Sammlungen bzw. Release-Meilenstein
-- Versionierung: Versionsdatei mit SemVer, Release-Gate, Workflow release.yml
+- Versionierung: Versionsdatei mit SemVer, Release-Gate, Workflow release.yml; Releases geführt (freigegebene
+  Versionen und geschlossene Release-Meilensteine mit Release, nach 60 Tagen mindestens eines)
 - Umgebungen: DEV/TEST/PROD wie in [betrieb] umgebungen festgelegt (Web); Kanäle über Vorabversionen (Desktop)
 - Von Hand: empfohlene Schalter ohne API (von_hand.py), bestätigt in [konformitaet] von_hand_erledigt
 - Pages: GitHub-Pages-Seite eingeschaltet und erreichbar (Pflicht, auch privat)
@@ -312,6 +313,42 @@ def check_versioning(cfg: dict, files) -> list[dict]:
     return out
 
 
+RELEASE_FRIST = 60      # Tage: ein Projekt ohne einziges Release gilt danach als «nicht bestanden» (#58)
+
+
+def check_releases(files, info: dict | None, gh_: GitHub | None, heute: datetime.date | None = None) -> list[dict]:
+    """Releases führen (#58): freigegebene Versionen im CHANGELOG und geschlossene Release-Meilensteine haben ein
+    Release vX.Y.Z; ein Projekt älter als 60 Tage hat mindestens eines."""
+    g = "Versionierung"
+    rels = gh_.get("releases?per_page=100") if gh_ else None
+    if rels is None or info is None:
+        return [_result(g, "Releases geführt", OFFEN, "GitHub nicht erreichbar")]
+    tags = {r.get("tag_name", "") for r in rels if not r.get("draft")}
+    out = []
+    log = files.read("CHANGELOG.md") or ""
+    versionen = re.findall(r"(?m)^## \[(\d+\.\d+\.\d+[0-9A-Za-z.+-]*)\]", log)
+    fehlt = [v for v in versionen if f"v{v}" not in tags]
+    out.append(_result(g, "Freigegebene Versionen (CHANGELOG) mit Release", NICHT if fehlt else BESTANDEN,
+                       ("ohne Release: " + ", ".join(f"v{v}" for v in fehlt[:6]) + " – Workflow release.yml prüfen bzw. "
+                        "Release von Hand anlegen") if fehlt else (f"{len(versionen)} Version(en)" if versionen else "noch keine Version freigegeben")))
+    ms = gh_.get("milestones?state=closed&per_page=100") or []
+    offen = [m["title"] for m in ms if (mm := re.match(r"^(\d+\.\d+\.\d+)", m.get("title", ""))) and f"v{mm.group(1)}" not in tags]
+    out.append(_result(g, "Geschlossene Release-Meilensteine mit Release", NICHT if offen else BESTANDEN,
+                       ("ohne Release: " + ", ".join(offen[:4]) + " – Version freigeben (CHANGELOG, Versionsdatei)") if offen else ""))
+    try:
+        alter = ((heute or datetime.date.today()) - datetime.date.fromisoformat(str(info.get("created_at", ""))[:10])).days
+    except ValueError:
+        alter = None
+    if tags:
+        out.append(_result(g, "Mindestens ein Release", BESTANDEN, f"{len(tags)} Release(s)"))
+    elif alter is not None and alter > RELEASE_FRIST:
+        out.append(_result(g, "Mindestens ein Release", NICHT, f"Projekt seit {alter} Tagen ohne Release – Startversion "
+                                                               "veröffentlichen (CHANGELOG-Abschnitt, release.yml)"))
+    else:
+        out.append(_result(g, "Mindestens ein Release", NA, f"noch keines (Frist {RELEASE_FRIST} Tage ab Anlage des Repositorys)"))
+    return out
+
+
 def planned_environments(cfg: dict) -> list[str]:
     b = cfg.get("betrieb", {})
     if "umgebungen" in b:
@@ -420,6 +457,9 @@ def check_pages(cfg: dict, info: dict | None, gh_: GitHub | None, fetch=erreichb
         return [_result(g, "GitHub-Pages-Seite", NICHT, hint)]
     data = gh_.get("pages") if gh_ else None
     url = (data or {}).get("html_url") or ""
+    if not url and gh_ and "/" in gh_.repo:                # ohne Leserecht auf /pages: Standardadresse
+        owner, name = gh_.repo.split("/", 1)
+        url = f"https://{owner.lower()}.github.io/{name}/"
     if not url:
         return [_result(g, "GitHub-Pages-Seite", OFFEN, "Adresse nicht lesbar")]
     ok = fetch(url)
@@ -483,7 +523,7 @@ def run_checks(files, repo: str, blueprint_version: str = "", use_github: bool =
     base = check_blueprint(cfg, files, public, blueprint_version)
     cfg = cfg or {}
     return (check_about(cfg, info, repo) + check_documents(cfg, files, public, info) + check_issues(cfg, files, gh_)
-            + check_versioning(cfg, files) + check_environments(cfg, gh_) + check_schutz(cfg, gh_)
+            + check_versioning(cfg, files) + check_releases(files, info, gh_) + check_environments(cfg, gh_) + check_schutz(cfg, gh_)
             + check_pages(cfg, info, gh_) + check_von_hand(cfg, repo, public) + check_handover(cfg, files) + base)
 
 
