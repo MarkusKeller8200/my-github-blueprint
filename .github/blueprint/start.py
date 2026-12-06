@@ -218,9 +218,10 @@ FRAGEN = [
          info={"privat": "nur Mitwirkende sehen es", "öffentlich": "vorher Verlauf ohne Geheimnisse und echte Daten; braucht Lizenz"}),
     dict(id="lizenz", chip="Lizenz", teil="B · Verantwortung und Sichtbarkeit", frage="Unter welcher Lizenz steht der Code?",
          typ="text", pflicht=lambda a: a.get("sichtbarkeit") == "öffentlich",
-         klick=["MIT", "Apache-2.0", "GPL-3.0-or-later", "keine"],
+         klick=["MIT", "Apache-2.0", "GPL-3.0-or-later", "proprietär", "keine"],
          info={"MIT": "sehr frei, kurze Lizenz", "Apache-2.0": "frei, mit Patentklausel",
                "GPL-3.0-or-later": "Weitergabe nur unter gleicher Lizenz",
+               "proprietär": "alle Rechte vorbehalten; ohne Sponsor-Seite",
                "keine": "nicht empfohlen – nur privat möglich; mit Lizenz ist sichtbar, was gilt, und das Repository lässt "
                         "sich später ohne Nacharbeit öffentlich stellen"},
          hilfe="SPDX-Kennung; LICENSE wird aus der GitHub-Vorlage angelegt. Öffentlich Pflicht, privat empfohlen"),
@@ -544,7 +545,8 @@ def settings_from(a: dict) -> list[tuple[str, str, object]]:
     # Pflichtprüfung vor dem Merge: im Team bzw. öffentlich (Admins bleiben über das Ruleset ausgenommen)
     shared = a.get("team") == "team" or a.get("sichtbarkeit") == "öffentlich"
     out.append(("repository", "pflicht_pruefungen", ["pruefungen"] if shared and a.get("pruefbefehl") else []))
-    out += [("pages", "aktiv", True), ("pages", "ordner", "site")]      # Projektseite in jedem Repository (#57)
+    # Projektseite in jedem Repository (#57); ab Schutzbedarf «vertraulich» freiwillig, weil die Seite öffentlich ist (#94)
+    out += [("pages", "aktiv", a.get("schutzbedarf") not in ("vertraulich", "geheim")), ("pages", "ordner", "site")]
     # Vorlagen und Pflege
     extras = []
     if len(langs) > 1:

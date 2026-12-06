@@ -18,13 +18,13 @@ Pflichtregeln (Gruppen):
 - About: Beschreibung, Website, mindestens drei Topics, «Include in the home page» (von Hand, bestätigt in
   [konformitaet] startseite_geprueft)
 - Dokumente: README, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, LICENSE (öffentlich; privat empfohlen), CHANGELOG mit
-  «Unveröffentlicht», Sponsor-Seite (FUNDING.yml, docs/UNTERSTUETZEN.md)
+  «Unveröffentlicht», Sponsor-Seite (FUNDING.yml, docs/UNTERSTUETZEN.md; nicht bei proprietärer Lizenz)
 - Issues und Meilensteine: Formulare Fehler/Verbesserung/Funktion, Status-Labels, Sammlungen bzw. Release-Meilenstein
 - Versionierung: Versionsdatei mit SemVer, Release-Gate, Workflow release.yml; Releases geführt (freigegebene
   Versionen und geschlossene Release-Meilensteine mit Release, nach 60 Tagen mindestens eines)
 - Umgebungen: DEV/TEST/PROD wie in [betrieb] umgebungen festgelegt (Web); Kanäle über Vorabversionen (Desktop)
 - Von Hand: empfohlene Schalter ohne API (von_hand.py), bestätigt in [konformitaet] von_hand_erledigt
-- Pages: GitHub-Pages-Seite eingeschaltet und erreichbar (Pflicht, auch privat)
+- Pages: GitHub-Pages-Seite eingeschaltet und erreichbar (Pflicht, auch privat; freiwillig ab Schutzbedarf «vertraulich»)
 - Schutz: Standard-Branch und Versions-Tags per Ruleset geschützt, Pflicht-Prüfungen vor dem Merge (wie
   [repository] branch_schutz und pflicht_pruefungen); fehlt das, wirkt «Einstellungen anwenden» nicht (Secret)
 - KI-Übergabe: AGENTS.md mit Abschnitt «GitHub-Ablauf», docs/UEBERGABE.md, docs/PROJEKTSTAND.md
@@ -231,9 +231,12 @@ def check_license(cfg: dict, files, public: bool, info: dict | None = None) -> d
                                     "erleichtert das spätere Öffentlich-Stellen")
 
 
-def check_sponsoring(files) -> list[dict]:
-    """Sponsor-Seite (#59): in jedem Repository FUNDING.yml mit mindestens einem Eintrag und docs/UNTERSTUETZEN.md."""
+def check_sponsoring(files, cfg: dict | None = None) -> list[dict]:
+    """Sponsor-Seite (#59): in jedem Repository FUNDING.yml mit mindestens einem Eintrag und docs/UNTERSTUETZEN.md;
+    ausgenommen sind Repositorys mit proprietärer Lizenz (#94)."""
     g = "Dokumente"
+    if cfg and release.proprietaer(cfg):
+        return [_result(g, "Sponsor-Seite", NA, "proprietäre Lizenz: keine Sponsor-Seite nötig")]
     fund = files.read(".github/FUNDING.yml") or ""
     eintraege = [l.split(":", 1)[0].strip() for l in fund.splitlines()
                  if re.match(r"^\s*[a-z_]+\s*:\s*\S", l) and not l.lstrip().startswith("#")]
@@ -258,7 +261,7 @@ def check_documents(cfg: dict, files, public: bool, info: dict | None = None) ->
         hit = first(files, names)
         out.append(_result(g, label, BESTANDEN if hit else NICHT, hit or f"{names[0]} fehlt – apply.py anwenden"))
     out.append(check_license(cfg, files, public, info))
-    out += check_sponsoring(files)
+    out += check_sponsoring(files, cfg)
     log = files.read("CHANGELOG.md")
     ok = bool(log and release.UNRELEASED in log)
     out.append(_result(g, "CHANGELOG mit «Unveröffentlicht»", BESTANDEN if ok else NICHT,
@@ -450,10 +453,13 @@ def erreichbar(url: str) -> bool | None:
 
 
 def check_pages(cfg: dict, info: dict | None, gh_: GitHub | None, fetch=erreichbar) -> list[dict]:
-    """GitHub-Pages-Seite (#57): Pflicht in jedem Repository, auch privat (die Seite selbst ist dann öffentlich)."""
+    """GitHub-Pages-Seite (#57): Pflicht in jedem Repository, auch privat (die Seite selbst ist dann öffentlich);
+    bei Schutzbedarf «vertraulich» oder «geheim» freiwillig (#94)."""
     g = "Pages"
     if info is None:
         return [_result(g, "GitHub-Pages-Seite", OFFEN, "GitHub nicht erreichbar")]
+    if not info.get("has_pages") and release.vertraulich(cfg) and not cfg.get("pages", {}).get("aktiv"):
+        return [_result(g, "GitHub-Pages-Seite", NA, "Schutzbedarf vertraulich: freiwillig, weil die Seite öffentlich ist")]
     if not info.get("has_pages"):
         hint = "[pages] aktiv = true setzen und apply.py ausführen" if not cfg.get("pages", {}).get("aktiv") else \
             "Pages ist nicht eingeschaltet – apply.py als Eigentümer:in bzw. «Einstellungen anwenden» (Secret)"

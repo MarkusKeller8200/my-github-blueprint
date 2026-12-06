@@ -6,6 +6,18 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.7.0] – 2026-12-06
+
+### Neu
+- **Ausnahmen mit Begründung (#94):** Bei proprietärer Lizenz (`projekt.lizenz = "proprietär"`, neu als Antwort in der
+  Start-Checkliste) entfallen FUNDING.yml, docs/UNTERSTUETZEN.md und die Unterstützungsknöpfe; LICENSE wird als kurzer
+  Text «Alle Rechte vorbehalten» mit Inhaber angelegt. Ab Schutzbedarf «vertraulich» ist GitHub Pages freiwillig, weil
+  die Seite auch bei privaten Repositorys öffentlich ist. Die Konformität zeigt beides als «nicht anwendbar»
+
+### Geändert
+- Blueprint-Webseite zeigt den Stand seit 0.3: Aktualisieren per Pull Request, Projekte-Übersicht, Ausnahmen, Pins,
+  Release-Texte und Prettier; beim Anwenden ist das Secret `BLUEPRINT_ADMIN_TOKEN` ein eigener Schritt (#95)
+
 ## [0.6.1] – 2026-12-06
 
 ### Behoben
