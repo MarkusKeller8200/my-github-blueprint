@@ -4,7 +4,7 @@
 # Nur Python-Standardbibliothek (tomllib, Python 3.11+).
 
 [projekt]
-name = "my-github-blueprint"                       # voller Name, z. B. «SekBülach Intranet»
+name = "my-github-blueprint"                       # voller Name, z. B. «Schul-Intranet»
 kurz = "Blueprint"                            # kurzer Name für Release-Titel («Projekt 0.2.0»)
 verantwortlich = "Projektverantwortliche:r"  # wer freigibt (Rolle, kein Name nötig)
 sicherheit_kontakt = "direkt an den Eigentümer dieses Repositorys (E-Mail oder Teams)"
