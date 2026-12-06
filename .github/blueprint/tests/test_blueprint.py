@@ -277,6 +277,32 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(res[0]["status"], k.OFFEN, "ohne GitHub nicht prüfbar")
         self.assertEqual(res[-1]["status"], k.BESTANDEN)
 
+    def test_konformitaet_schutz(self):
+        import konformitaet as k
+
+        class Fake:
+            def __init__(self, sets):
+                self.sets = sets
+            def get(self, sub=""):
+                if sub == "rulesets":
+                    return [{"id": i, "enforcement": rs["enforcement"]} for i, rs in enumerate(self.sets)]
+                if sub.startswith("rulesets/"):
+                    return self.sets[int(sub.split("/")[1])]
+                return None
+
+        cfg = {"repository": {"branch_schutz": True, "pflicht_pruefungen": ["pruefungen"]}}
+        status = lambda res: {r["regel"]: r["status"] for r in res}
+        ohne = status(k.check_schutz(cfg, Fake([])))
+        self.assertTrue(all(v == k.NICHT for v in ohne.values()), "ohne Ruleset nicht bestanden (Banner «not protected»)")
+        import settings
+        sets = [dict(rs, id=i) for i, rs in enumerate(settings.rulesets(cfg, True))]
+        mit = status(k.check_schutz(cfg, Fake(sets)))
+        self.assertTrue(all(v == k.BESTANDEN for v in mit.values()), mit)
+        inaktiv = [dict(rs, enforcement="disabled") for rs in sets]
+        self.assertEqual(status(k.check_schutz(cfg, Fake(inaktiv)))["Standard-Branch geschützt (nicht löschen, kein Force-Push)"], k.NICHT)
+        self.assertEqual(k.check_schutz({"repository": {"branch_schutz": False}}, Fake([]))[0]["status"], k.NA)
+        self.assertEqual(k.check_schutz(cfg, None)[0]["status"], k.OFFEN)
+
     def test_webseite_auto(self):
         import settings
         self.assertEqual(settings.homepage({"repository": {"webseite": "auto"}}, "o/r"), "https://github.com/o/r#readme")

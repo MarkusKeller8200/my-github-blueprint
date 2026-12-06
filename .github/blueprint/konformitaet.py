@@ -18,6 +18,8 @@ Pflichtregeln (Gruppen):
 - Issues und Meilensteine: Formulare Fehler/Verbesserung/Funktion, Status-Labels, Sammlungen bzw. Release-Meilenstein
 - Versionierung: Versionsdatei mit SemVer, Release-Gate, Workflow release.yml
 - Umgebungen: DEV/TEST/PROD wie in [betrieb] umgebungen festgelegt (Web); Kanäle über Vorabversionen (Desktop)
+- Schutz: Standard-Branch und Versions-Tags per Ruleset geschützt, Pflicht-Prüfungen vor dem Merge (wie
+  [repository] branch_schutz und pflicht_pruefungen); fehlt das, wirkt «Einstellungen anwenden» nicht (Secret)
 - KI-Übergabe: AGENTS.md mit Abschnitt «GitHub-Ablauf», docs/UEBERGABE.md, docs/PROJEKTSTAND.md
 - Blueprint: Konfiguration mit beantworteter Start-Checkliste, Actions auf Commit-SHA gepinnt (öffentlich)
 """
@@ -281,6 +283,49 @@ def check_environments(cfg: dict, gh_: GitHub | None) -> list[dict]:
     return out
 
 
+SCHUTZ_HINWEIS = ("Secret BLUEPRINT_ADMIN_TOKEN eintragen (ANLEITUNG-EINSTELLUNGEN.md) und Actions → «Einstellungen "
+                  "anwenden» starten, bzw. apply.py --ziel ../projekt als Eigentümer:in")
+
+
+def check_schutz(cfg: dict, gh_: GitHub | None) -> list[dict]:
+    """Branch- und Tag-Schutz per Ruleset (settings.rulesets). Fehlt er, hat «Einstellungen anwenden» nie gewirkt –
+    meist weil das Secret fehlt; der Workflow selbst endet dann nur mit einem Hinweis."""
+    g = "Schutz"
+    r = cfg.get("repository", {})
+    if not r.get("branch_schutz", True):
+        return [_result(g, "Standard-Branch geschützt", NA, "bewusst aus ([repository] branch_schutz = false)")]
+    liste = gh_.get("rulesets") if gh_ else None
+    if liste is None:
+        return [_result(g, "Standard-Branch geschützt", OFFEN, "GitHub nicht erreichbar (Rulesets)")]
+    aktiv = []
+    for eintrag in liste:
+        if eintrag.get("enforcement") != "active":
+            continue
+        detail = gh_.get(f"rulesets/{eintrag['id']}") or eintrag
+        aktiv.append(detail)
+    standard = r.get("standard_branch", "main")
+    def trifft(rs: dict, ziel: str, muster: tuple[str, ...]) -> bool:
+        inc = rs.get("conditions", {}).get("ref_name", {}).get("include", [])
+        return rs.get("target") == ziel and any(m in inc for m in muster)
+    typen = lambda rs: {x.get("type") for x in rs.get("rules", [])}
+    branch = [rs for rs in aktiv if trifft(rs, "branch", ("~DEFAULT_BRANCH", f"refs/heads/{standard}", "~ALL"))]
+    ok_branch = any({"deletion", "non_fast_forward"} <= typen(rs) for rs in branch)
+    out = [_result(g, "Standard-Branch geschützt (nicht löschen, kein Force-Push)", BESTANDEN if ok_branch else NICHT,
+                   ", ".join(rs.get("name", "") for rs in branch) if ok_branch else f"kein aktives Ruleset – {SCHUTZ_HINWEIS}")]
+    tags = [rs for rs in aktiv if trifft(rs, "tag", ("refs/tags/v*", "~ALL"))]
+    ok_tags = any({"deletion", "update"} <= typen(rs) for rs in tags)
+    out.append(_result(g, "Versions-Tags v* unveränderlich", BESTANDEN if ok_tags else NICHT,
+                       ", ".join(rs.get("name", "") for rs in tags) if ok_tags else f"kein aktives Ruleset – {SCHUTZ_HINWEIS}"))
+    pflicht = list(r.get("pflicht_pruefungen", []))
+    if pflicht:
+        vorhanden = {c.get("context") for rs in branch for x in rs.get("rules", []) if x.get("type") == "required_status_checks"
+                     for c in x.get("parameters", {}).get("required_status_checks", [])}
+        fehlt = [c for c in pflicht if c not in vorhanden]
+        out.append(_result(g, "Pflicht-Prüfungen vor dem Merge", NICHT if fehlt else BESTANDEN,
+                           (f"fehlt: {', '.join(fehlt)} – {SCHUTZ_HINWEIS}") if fehlt else ", ".join(pflicht)))
+    return out
+
+
 def check_handover(cfg: dict, files) -> list[dict]:
     g = "KI-Übergabe"
     agents = files.read("AGENTS.md")
@@ -335,7 +380,8 @@ def run_checks(files, repo: str, blueprint_version: str = "", use_github: bool =
     base = check_blueprint(cfg, files, public, blueprint_version)
     cfg = cfg or {}
     return (check_about(cfg, info, repo) + check_documents(cfg, files, public) + check_issues(cfg, files, gh_)
-            + check_versioning(cfg, files) + check_environments(cfg, gh_) + check_handover(cfg, files) + base)
+            + check_versioning(cfg, files) + check_environments(cfg, gh_) + check_schutz(cfg, gh_)
+            + check_handover(cfg, files) + base)
 
 
 # --- Bericht -------------------------------------------------------------------------------------------------
