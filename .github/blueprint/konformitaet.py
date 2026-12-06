@@ -28,6 +28,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import datetime
 import json
 import os
 import re
@@ -166,12 +167,29 @@ def check_about(cfg: dict, info: dict | None, repo: str) -> list[dict]:
     return out
 
 
-def check_startseite(cfg: dict, repo: str) -> dict:
+STARTSEITE_FRIST = 14   # Tage nach [start] datum, bis eine fehlende Bestätigung als «nicht bestanden» gilt (#55)
+
+
+def tage_seit_start(cfg: dict, heute: datetime.date | None = None) -> int | None:
+    try:
+        start = datetime.date.fromisoformat(str(cfg.get("start", {}).get("datum", "")).strip())
+    except ValueError:
+        return None
+    return ((heute or datetime.date.today()) - start).days
+
+
+def check_startseite(cfg: dict, repo: str, heute: datetime.date | None = None) -> dict:
     done = bool(cfg.get("konformitaet", {}).get("startseite_geprueft", False)) or \
         "startseite" in cfg.get("konformitaet", {}).get("von_hand_erledigt", [])
-    return _result("About", "Include in the home page (Releases, Packages, Deployments)", BESTANDEN if done else OFFEN,
-                   "" if done else f"GitHub bietet keine API: von Hand prüfen (https://github.com/{repo or 'OWNER/REPO'} → "
-                                   "Zahnrad bei «About»), danach [konformitaet] von_hand_erledigt um «startseite» ergänzen")
+    regel = "Include in the home page (Releases, Packages, Deployments)"
+    if done:
+        return _result("About", regel, BESTANDEN)
+    hinweis = (f"GitHub bietet keine API: von Hand prüfen (https://github.com/{repo or 'OWNER/REPO'} → Zahnrad bei "
+               "«About»), danach [konformitaet] von_hand_erledigt um «startseite» ergänzen")
+    tage = tage_seit_start(cfg, heute)
+    if tage is not None and tage > STARTSEITE_FRIST:
+        return _result("About", regel, NICHT, f"seit {tage} Tagen nicht bestätigt – {hinweis}")
+    return _result("About", regel, OFFEN, hinweis)
 
 
 def check_von_hand(cfg: dict, repo: str, public: bool) -> list[dict]:

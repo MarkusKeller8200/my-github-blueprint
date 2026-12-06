@@ -228,6 +228,17 @@ def is_public(cfg: dict) -> bool:
     return cfg.get("repository", {}).get("sichtbarkeit") == "oeffentlich"
 
 
+def about_problems(cfg: dict) -> list[str]:
+    """Pflichtangaben für «About» (#55): Beschreibung und mindestens drei Topics; die Website fällt auf «auto» zurück."""
+    r = cfg.get("repository", {})
+    out = []
+    if not str(r.get("beschreibung", "")).strip():
+        out.append("repository.beschreibung ist leer (Start-Checkliste: Zweck)")
+    if len([x for x in r.get("themen", []) if str(x).strip()]) < 3:
+        out.append("repository.themen braucht mindestens 3 Topics")
+    return out
+
+
 def has_license(cfg: dict, root: Path) -> bool:
     """Lizenz konfiguriert (apply.py legt LICENSE an) oder schon als Datei vorhanden (#56)."""
     return bool(str(cfg.get("projekt", {}).get("lizenz", "")).strip()) or \
@@ -1002,10 +1013,8 @@ def check_gates(cfg: dict, root: Path, rep: Report, gone: set[str]) -> None:
     if not r.get("branch_schutz", True) and not str(r.get("branch_schutz_ohne", "")).strip():
         rep.warn("Branch-Schutz: repository.branch_schutz = false ohne Begründung – branch_schutz_ohne = \"…\" setzen, "
                  "sonst meldet die Konformität «nicht bestanden» (Pflicht: Standard-Branch geschützt)")
-    if not str(r.get("beschreibung", "")).strip():
-        rep.warn("About: repository.beschreibung ist leer – Pflicht (Start-Checkliste: Zweck)")
-    if len([x for x in r.get("themen", []) if x]) < 3:
-        rep.warn("About: repository.themen braucht mindestens 3 Topics (Pflicht)")
+    for text in about_problems(cfg):
+        rep.warn(f"About: {text} – ohne --probelauf bricht apply.py ab")
     if not str(r.get("webseite", "")).strip():
         rep.warn('About: repository.webseite ist leer – Pflicht ("auto" = Pages- bzw. App-Adresse, sonst README)')
     if art(cfg) in ("web", "beides") and "umgebungen" not in cfg.get("betrieb", {}):
@@ -1204,6 +1213,11 @@ def main() -> int:
             print(f"✗ {msg}", file=sys.stderr)
             return 1
         print(f"⚠ {msg}\n")
+    fehlt = [] if self_mode else about_problems(cfg)
+    if fehlt and not args.probelauf:
+        print("✗ About unvollständig (Pflicht, #55): " + "; ".join(fehlt) + ". In .github/blueprint.toml ergänzen bzw. "
+              f"start.py --ziel {args.ziel} erneut ausführen, dann apply.py wiederholen.", file=sys.stderr)
+        return 1
     repo = args.repo or detect_repo(root)
     if not repo and not args.nur_dateien:
         print("✗ GitHub-Repository unbekannt – bitte --repo owner/name angeben.", file=sys.stderr)

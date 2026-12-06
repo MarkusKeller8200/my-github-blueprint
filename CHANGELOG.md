@@ -11,6 +11,9 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   Seitenleiste erkennt (`license.spdx_id`), privat ohne Lizenz nur mit Hinweis; `apply.py --sichtbarkeit` bricht ab,
   wenn ein Repository ohne Lizenz öffentlich gestellt werden soll; die Start-Checkliste führt «keine» als nicht
   empfohlen. Der Blueprint selbst steht jetzt unter der MIT-Lizenz
+- **About ist zwingend (#55):** `apply.py` bricht ab (ausser im Probelauf), solange die Beschreibung fehlt oder weniger
+  als drei Topics gesetzt sind; die Website fällt auf «auto» zurück. «Include in the home page» gilt 14 Tage nach
+  `[start] datum` ohne Bestätigung als «nicht bestanden», die Konformität legt dann ein Issue an
 - **Branch-Schutz (#60):** `branch_schutz = false` nur noch mit Begründung (`branch_schutz_ohne`), sonst «nicht
   bestanden»; ohne Admin-Rechte meldet `apply.py` den fehlenden Schutz als «fehlgeschlagen» mit Anleitung
 - **CodeQL bei reinen Doku-Änderungen überspringen:** «CodeQL erweitert» analysiert keine Pull Requests bzw. Pushes

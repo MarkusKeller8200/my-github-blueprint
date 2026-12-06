@@ -44,7 +44,7 @@ fragt sie ab, `apply.py` setzt sie um, und der Workflow **Konformität prüfen**
 
 | Regel | Umsetzung |
 |---|---|
-| **About** | Beschreibung (aus «Zweck»), Website (`webseite = "auto"`: Pages- bzw. App-Adresse, sonst README), mindestens 3 Topics; «Include in the home page» von Hand, danach `[konformitaet] von_hand_erledigt` um `startseite` ergänzen |
+| **About** | Beschreibung (aus «Zweck»), Website (`webseite = "auto"`: Pages- bzw. App-Adresse, sonst README), mindestens 3 Topics (fehlen Beschreibung oder Topics, bricht `apply.py` ab); «Include in the home page» von Hand, danach `[konformitaet] von_hand_erledigt` um `startseite` ergänzen – 14 Tage nach dem Start ohne Bestätigung «nicht bestanden» |
 | **Dokumente** | README, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT (auch privat), CHANGELOG; LICENSE öffentlich Pflicht (`apply.py --sichtbarkeit` bricht ohne ab), privat empfohlen |
 | **Issues und Meilensteine** | Formulare, Status-Labels `triage` → `_3 Beta-Test`, Sammlungen und Release-Meilensteine |
 | **Versionierung** | SemVer in einer Versionsdatei, CHANGELOG «Unveröffentlicht», Release nur nach grünen Prüfungen; SBOM (`sbom.spdx.json`) am Release, Herkunftsnachweis der Installer (öffentlich) |

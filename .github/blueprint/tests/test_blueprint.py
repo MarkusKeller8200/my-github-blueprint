@@ -328,6 +328,17 @@ class Einzelteile(unittest.TestCase):
         self.assertIn("Archiv", aus["hinweis"], "Ausnahme mit Begründung im Bericht")
         self.assertEqual(k.check_schutz(cfg, None)[0]["status"], k.OFFEN)
 
+    def test_konformitaet_startseite_frist(self):
+        """#55: «Include in the home page» unbestätigt – bis 14 Tage nach dem Start «nicht prüfbar», danach «nicht bestanden»."""
+        import datetime
+        import konformitaet as k
+        cfg = {"start": {"datum": "2026-11-01"}, "konformitaet": {}}
+        self.assertEqual(k.check_startseite(cfg, "o/r", datetime.date(2026, 11, 10))["status"], k.OFFEN)
+        self.assertEqual(k.check_startseite(cfg, "o/r", datetime.date(2026, 11, 20))["status"], k.NICHT)
+        cfg["konformitaet"]["von_hand_erledigt"] = ["startseite"]
+        self.assertEqual(k.check_startseite(cfg, "o/r", datetime.date(2026, 11, 20))["status"], k.BESTANDEN)
+        self.assertEqual(k.check_startseite({"start": {"datum": ""}}, "o/r")["status"], k.OFFEN, "ohne Datum keine Frist")
+
     def test_konformitaet_lizenz(self):
         """#56: öffentlich Pflicht, privat nur empfohlen; massgebend ist die von GitHub erkannte Lizenz."""
         import konformitaet as k
@@ -451,6 +462,20 @@ class Ziel(unittest.TestCase):
 
     def apply(self, *extra: str, check: bool = True) -> subprocess.CompletedProcess:
         return run(PY, str(BP / "apply.py"), "--ziel", str(self.root), "--repo", "test/projekt", "--nur-dateien", *extra, check=check)
+
+    def test_about_unvollstaendig_bricht_ab(self):
+        """#55: ohne Beschreibung bzw. mit weniger als 3 Topics bricht apply.py ab; der Probelauf zeigt nur den Hinweis."""
+        self.start("web")
+        path = self.root / ".github" / "blueprint.toml"
+        text = path.read_text(encoding="utf-8")
+        path.write_text(re.sub(r"(?m)^themen = .*$", 'themen = ["a", "b"]', text), encoding="utf-8")
+        r = self.apply(check=False)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("mindestens 3 Topics", r.stderr)
+        self.assertFalse((self.root / "AGENTS.md").exists(), "nichts eingerichtet")
+        r = self.apply("--probelauf", check=False)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("mindestens 3 Topics", r.stdout)
 
     def assert_schlank(self) -> None:
         cfg = config(self.root)
