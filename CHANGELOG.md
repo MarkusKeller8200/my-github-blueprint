@@ -16,6 +16,11 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   Zustimmung der verantwortlichen Person und trägt die Kennung in `[konformitaet] von_hand_erledigt` ein; die
   Konformität zeigt die Gruppe «Von Hand» (ANLEITUNG-EINSTELLUNGEN Teil D, Regel in AGENTS.md)
 
+### Entfernt
+- **Ordner `sponsoring/`** (Texte und Bilder für die Profile auf GitHub Sponsors und Ko-fi): gehört zum
+  Internetauftritt und liegt neu im privaten Repo `markussxch-medien` unter `markussxch/ko-fi-sponsors/`. Im Blueprint
+  bleiben `FUNDING.yml`, die Vorlage `docs/UNTERSTUETZEN.md` und die Knöpfe, die jedes Projekt bekommt
+
 ### Behoben
 - «Einstellungen anwenden» im Probelauf: Die Actions-Richtlinie meldete einen Fehler (409), solange «ausgewählte
   Actions» noch nicht gesetzt war; jetzt wird sie nur geplant
