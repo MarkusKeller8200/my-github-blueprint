@@ -125,6 +125,26 @@ class Grundlagen(unittest.TestCase):
 
 
 class Einzelteile(unittest.TestCase):
+    def test_site_bauen_version_und_release_notes(self):
+        import site_bauen
+        with tempfile.TemporaryDirectory() as d:
+            ziel = Path(d) / "_site"
+            info = site_bauen.bauen(ziel)
+            version = (BP / "VERSION").read_text(encoding="utf-8").split()[0]
+            self.assertEqual(info["version"], version)
+            index = (ziel / "index.html").read_text(encoding="utf-8")
+            seite = (ziel / "versionen.html").read_text(encoding="utf-8")
+            for text in (index, seite):
+                self.assertNotIn("{{", text)
+            self.assertIn(f"Version {version}", index)
+            self.assertIn(f'id="v{version.replace(".", "-")}"', seite)
+            self.assertIn('id="v0-1-0"', seite)
+            self.assertIn('/issues/36">#36</a>', seite)
+            self.assertIn("<strong>", seite)
+        self.assertEqual(site_bauen.datum_de("2026-12-06"), "6. Dezember 2026")
+        self.assertEqual(site_bauen.markdown_html("### Neu\n- a `x<y`\n  weiter"),
+                         "<h3>Neu</h3>\n<ul>\n<li>a <code>x&lt;y</code> weiter</li>\n</ul>")
+
     def test_kommentare_bleiben_ausgerichtet(self):
         text = '[projekt]\nkurz = "Projekt"                            # kurzer Name\n'
         new = start.set_value(text, "projekt", "kurz", "TD")
