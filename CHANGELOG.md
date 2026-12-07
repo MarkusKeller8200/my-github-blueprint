@@ -6,6 +6,8 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.7.4] – 2026-12-07
+
 ### Behoben
 - **CodeQL erweitert legt akzeptierte Funde nicht mehr neu an:** `codeql_issues.py` liest alle CodeQL-Issues (offen und
   geschlossen) und überspringt Funde, deren Issue als «Nicht geplant» geschlossen ist. Bisher kamen verworfene Funde
