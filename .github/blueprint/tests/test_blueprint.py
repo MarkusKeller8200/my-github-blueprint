@@ -777,6 +777,30 @@ class Einzelteile(unittest.TestCase):
         self.assertIn("plan", checks)
         self.assertFalse(any("${{" in c for c in checks))
 
+    def test_codeql_issues_akzeptierte_nicht_neu(self):
+        """Als «Nicht geplant» geschlossene Funde nicht neu anlegen, «erledigt» geschlossene schon (Regression)."""
+        import codeql_issues as c
+        issues = [{"number": 1, "state": "closed", "state_reason": "not_planned", "body": "<!-- codeql:aaa lang:python -->"},
+                  {"number": 2, "state": "open", "body": "<!-- codeql:bbb lang:python -->"},
+                  {"number": 3, "state": "closed", "state_reason": "completed", "body": "<!-- codeql:ccc lang:python -->"}]
+        calls = []
+
+        def gh(method, path, body=None):
+            calls.append((method, path, body))
+            if "/issues?state=all" in path:
+                return issues
+            return {"number": 9} if method == "POST" else []
+        alt = (c.gh, c.REPO, c.TOKEN, c.results)
+        try:
+            c.gh, c.REPO, c.TOKEN = gh, "o/r", "t"
+            c.results = lambda _d: {fp: {"rule": "r", "file": "f", "line": 1, "name": "n", "help": "", "msg": "m",
+                                         "severity": "", "tags": []} for fp in ("aaa", "bbb", "ccc", "ddd")}
+            c.main("x", "python")
+        finally:
+            c.gh, c.REPO, c.TOKEN, c.results = alt
+        neu = sorted(re.search(r"codeql:(\w+)", b["body"]).group(1) for m, p, b in calls if m == "POST" and p.endswith("/issues"))
+        self.assertEqual(neu, ["ccc", "ddd"])
+
     def test_codeql_nur_doku_ueberspringen(self):
         import ci_plan
         cfg = {"sicherheit": {"code_scanning": True}, "codeql": {"sprachen": ["python"]}}

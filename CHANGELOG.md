@@ -6,6 +6,12 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+### Behoben
+- **CodeQL erweitert legt akzeptierte Funde nicht mehr neu an:** `codeql_issues.py` liest alle CodeQL-Issues (offen und
+  geschlossen) und überspringt Funde, deren Issue als «Nicht geplant» geschlossen ist. Bisher kamen verworfene Funde
+  nach jedem Lauf auf `main` als neue Issues zurück, weil die SARIF-Datei die Verwerfung im Security-Tab nicht kennt.
+  Als «erledigt» geschlossene Funde, die wieder auftauchen, werden weiterhin neu angelegt
+
 ## [0.7.3] – 2026-12-07
 
 ### Geändert
