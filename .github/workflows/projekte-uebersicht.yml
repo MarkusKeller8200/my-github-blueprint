@@ -4,6 +4,9 @@ name: Projekte-Übersicht
 # in das Issue «Projekte: Übersicht» schreiben – offen nur, solange ein Projekt Pflichtregeln nicht besteht (#105). Lesen braucht das Secret BLUEPRINT_LESE_TOKEN (fein abgestuftes Token,
 # alle Repositorys, nur lesen: Administration, Contents, Issues, Actions, Metadata); ohne Secret nur ein Hinweis.
 # Danach baut der Workflow «blueprint-site» die Webseite mit der Seite projekte.html neu (#101).
+# Projekte melden sich nach ihrer Prüfung bzw. nach dem Übernehmen eines Blueprint-Stands selbst (repository_dispatch
+# «projekt-gemeldet», #109); die Meldung löst nur die Prüfung aus, übernommen wird nichts ungeprüft. Treffen mehrere
+# Meldungen kurz nacheinander ein, genügt ein weiterer Lauf: er prüft alle Projekte.
 # Der Blueprint ist öffentlich: private Repositorys erscheinen nur als Anzahl (--private anzahl). Die volle Liste lokal:
 #   python3 .github/blueprint/konformitaet.py --alle MarkusKeller8200
 on:
@@ -11,6 +14,8 @@ on:
     - cron: "17 6 3 * *" # am 3. jedes Monats, nach den Konformitätsprüfungen der Projekte
     - cron: "17 6 * * 2" # dienstags, nach den Update-PRs vom Montag (#101)
   workflow_dispatch:
+  repository_dispatch:
+    types: [projekt-gemeldet]
 
 permissions:
   contents: read
@@ -30,6 +35,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Meldung
+        if: ${{ github.event_name == 'repository_dispatch' }}
+        env:
+          MELDUNG: ${{ toJSON(github.event.client_payload) }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re
+          d = json.loads(os.environ.get("MELDUNG") or "{}")
+          repo = str(d.get("repo") or "")
+          wer = "ein privates Projekt" if d.get("privat") or not re.fullmatch(r"[\w.-]+/[\w.-]+", repo) else repo
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as fh:
+              fh.write(f"Ausgelöst durch die Meldung von {wer}.\n\n")
+          print(f"Meldung von {wer}")
+          PY
       - name: Alle Projekte prüfen
         id: pruefen
         env:
