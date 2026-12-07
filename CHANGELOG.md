@@ -6,6 +6,17 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.8.1] – 2026-12-07
+
+### Behoben
+- **Bestehende Rulesets werden ergänzt (#111):** «Einstellungen anwenden» bzw. `apply.py` legte das Ruleset
+  «Standard-Branch schützen» nur an, wenn es fehlte; später hinzugekommene Regeln wie die Pflicht-Prüfungen aus
+  `[repository] pflicht_pruefungen` kamen in älteren Projekten nie an (Konformität «Pflicht-Prüfungen vor dem Merge»
+  nicht bestanden). Fehlende Regeln und Pflicht-Prüfungen werden jetzt ergänzt; vorhandene bleiben, nichts wird entfernt
+- **paths-ignore nur bei Pflicht-Jobs (#111):** Die Regel «Pflichtprüfungen ohne paths-ignore» zählt nur noch Workflows,
+  die einen Job aus `pflicht_pruefungen` enthalten. `paths-ignore` in anderen Workflows (z. B. einer eigenen `ci.yml`)
+  blockiert keinen Merge
+
 ## [0.8.0] – 2026-12-07
 
 ### Neu

@@ -508,9 +508,15 @@ def check_blueprint(cfg: dict | None, files, public: bool, blueprint_version: st
         same = bool(stand) and stand[0] == blueprint_version
         out.append(_result(g, "Blueprint-Stand", BESTANDEN if same else NICHT,
                            f"{stand[0] if stand else '–'} (aktuell {blueprint_version})" + ("" if same else " – apply.py --aktualisieren")))
-    if cfg.get("repository", {}).get("pflicht_pruefungen"):
+    pflicht = list(cfg.get("repository", {}).get("pflicht_pruefungen", []))
+    if pflicht:
+        # nur Workflows mit einem Pflicht-Job zählen: paths-ignore anderswo blockiert keinen Merge (#111)
+        def mit_pflicht(text: str) -> bool:
+            return any(re.search(rf"(?m)^  {re.escape(c)}\s*:\s*$", text)
+                       or re.search(rf"(?m)^\s+name\s*:\s*['\"]?{re.escape(c)}['\"]?\s*$", text) for c in pflicht)
         ignore = [n for n in files.listdir(".github/workflows") if n.endswith((".yml", ".yaml"))
-                  and re.search(r"(?m)^\s+paths-ignore\s*:", files.read(f".github/workflows/{n}") or "")]
+                  and re.search(r"(?m)^\s+paths-ignore\s*:", t := files.read(f".github/workflows/{n}") or "")
+                  and mit_pflicht(t)]
         out.append(_result(g, "Pflichtprüfungen ohne paths-ignore", NICHT if ignore else BESTANDEN,
                            ("paths-ignore in " + ", ".join(ignore) + " – fehlt der Lauf, blockiert die Pflichtprüfung den "
                             "Merge; Doku-Änderungen im Job überspringen (docs/GITHUB-ABLAUF.md §6, #63)") if ignore else ""))

@@ -568,6 +568,19 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(aus["status"], k.NA)
         self.assertIn("Archiv", aus["hinweis"], "Ausnahme mit Begründung im Bericht")
         self.assertEqual(k.check_schutz(cfg, None)[0]["status"], k.OFFEN)
+        # #111: bestehendes Ruleset ohne Pflicht-Prüfung wird ergänzt, nichts entfernt
+        soll = settings.rulesets(cfg, True)[0]["rules"]
+        alt = [{"type": "deletion"}, {"type": "non_fast_forward"}, {"type": "required_linear_history"}]
+        neu, was = settings.ruleset_ergaenzen(soll, alt)
+        self.assertIn({"type": "required_linear_history"}, neu)
+        self.assertIn("required_status_checks", was)
+        self.assertEqual(status(k.check_schutz(cfg, Fake([dict(sets[0], rules=neu)])))["Pflicht-Prüfungen vor dem Merge"], k.BESTANDEN)
+        self.assertIsNone(settings.ruleset_ergaenzen(soll, neu), "zweiter Lauf: nichts zu tun")
+        andere = [{"type": "required_status_checks", "parameters": {"required_status_checks": [{"context": "x"}]}}]
+        neu, was = settings.ruleset_ergaenzen(soll, andere)
+        kontexte = [c["context"] for r in neu if r["type"] == "required_status_checks" for c in r["parameters"]["required_status_checks"]]
+        self.assertEqual(kontexte, ["x", "pruefungen"])
+        self.assertIn("Pflicht-Prüfungen pruefungen", was)
 
     def test_konformitaet_startseite_frist(self):
         """#55: «Include in the home page» unbestätigt – bis 14 Tage nach dem Start «nicht prüfbar», danach «nicht bestanden»."""
@@ -665,9 +678,13 @@ class Einzelteile(unittest.TestCase):
                 return self.wf.get(rel.rsplit("/", 1)[-1]) if rel.startswith(".github/workflows/") else ("x" if rel.endswith("VERSION") else None)
 
         cfg = {"start": {"erledigt": True}, "repository": {"pflicht_pruefungen": ["pruefungen"]}}
-        wf = {"ci.yml": "on:\n  pull_request:\n    paths-ignore: ['**/*.md']\n"}
+        wf = {"ci.yml": "on:\n  pull_request:\n    paths-ignore: ['**/*.md']\njobs:\n  pruefungen:\n    runs-on: x\n"}
         res = {r["regel"]: r["status"] for r in k.check_blueprint(cfg, Files(wf), False, "")}
         self.assertEqual(res["Pflichtprüfungen ohne paths-ignore"], k.NICHT)
+        wf = {"ci.yml": "on:\n  pull_request:\n    paths-ignore: ['**/*.md']\njobs:\n  ci:\n    runs-on: x\n",
+              "pruefungen.yml": "on: pull_request\njobs:\n  pruefungen:\n    runs-on: x\n"}
+        res = {r["regel"]: r["status"] for r in k.check_blueprint(cfg, Files(wf), False, "")}
+        self.assertEqual(res["Pflichtprüfungen ohne paths-ignore"], k.BESTANDEN, "paths-ignore ohne Pflicht-Job (#111)")
         res = {r["regel"]: r["status"] for r in k.check_blueprint(cfg, Files({"ci.yml": "on: pull_request\n"}), False, "")}
         self.assertEqual(res["Pflichtprüfungen ohne paths-ignore"], k.BESTANDEN)
 
