@@ -133,6 +133,28 @@ def rulesets(cfg: dict, public: bool) -> list[dict]:
     ]
 
 
+def ruleset_ergaenzen(soll: list[dict], ist: list[dict]) -> tuple[list[dict], list[str]] | None:
+    """Regeln eines bestehenden Rulesets um fehlende Soll-Regeln ergänzen (#111); vorhandene bleiben unverändert,
+    nichts wird entfernt. Pflicht-Prüfungen werden zu den vorhandenen hinzugefügt. None = nichts zu tun."""
+    neu, was = [dict(x) for x in ist], []
+    typen = {x.get("type"): x for x in neu}
+    for regel in soll:
+        t = regel.get("type")
+        if t not in typen:
+            neu.append(regel)
+            was.append(t)
+        elif t == "required_status_checks":
+            par = dict(typen[t].get("parameters") or {})
+            da = list(par.get("required_status_checks") or [])
+            fehlt = [c for c in regel["parameters"]["required_status_checks"]
+                     if c["context"] not in {x.get("context") for x in da}]
+            if fehlt:
+                par["required_status_checks"] = da + fehlt
+                typen[t]["parameters"] = par
+                was.append("Pflicht-Prüfungen " + ", ".join(c["context"] for c in fehlt))
+    return (neu, was) if was else None
+
+
 def funding(cfg: dict) -> str:
     """Inhalt für .github/FUNDING.yml (leer = keine Unterstützungsmöglichkeiten konfiguriert oder proprietäre Lizenz, #94)."""
     lic = str(cfg.get("projekt", {}).get("lizenz", "")).strip()
@@ -217,9 +239,15 @@ def apply_settings(cfg: dict, repo: str, rep, change_visibility: bool, root=None
                      "als Eigentümer:in (ANLEITUNG-EINSTELLUNGEN.md)")
     elif admin:
         try:
-            existing = {x["name"] for x in _gh(f"repos/{repo}/rulesets")}
+            existing = {x["name"]: x["id"] for x in _gh(f"repos/{repo}/rulesets") or []}
             for rs in rulesets(cfg, public):
                 if rs["name"] in existing:
+                    ist = (_gh(f"repos/{repo}/rulesets/{existing[rs['name']]}") or {}).get("rules") or []
+                    erg = ruleset_ergaenzen(rs["rules"], ist)
+                    if erg:
+                        rep.do(f"Ruleset «{rs['name']}» ergänzt: {', '.join(erg[1])}")
+                        if not rep.dry:
+                            _gh("-X", "PUT", f"repos/{repo}/rulesets/{existing[rs['name']]}", input_json={"rules": erg[0]})
                     continue
                 rep.do(f"Ruleset «{rs['name']}» angelegt")
                 if not rep.dry:
