@@ -264,6 +264,10 @@ kanaele = ["entwicklung", "beta", "stabil"]
 # «apply.py --ziel ../projekt --pruefen» bzw. «konformitaet.py --alle OWNER» für alle Repositorys.
 workflow = true
 label = "blueprint"
+# Nach jeder Prüfung (auch nach dem Merge eines Update-PRs) das Ergebnis an den Blueprint melden, der seine Seite
+# «Projekte» nachführt. Secret BLUEPRINT_MELDE_TOKEN (nur my-github-blueprint, «Contents: Read and write») oder
+# BLUEPRINT_ADMIN_TOKEN mit Zugriff auf den Blueprint; private Repositorys melden ohne Namen.
+melden = true
 # «Include in the home page» (Releases, Packages, Deployments) hat keine API: von Hand prüfen, dann true setzen
 startseite_geprueft = false
 # Erledigte Einstellungen «von Hand» (Kennungen aus .github/blueprint/von_hand.py, z. B. ["release_immutability",

@@ -149,6 +149,10 @@ Wie jede Einstellung angewendet wird: **API** setzt `apply.py`, sofern es mit Ad
   Pull Request vor. Einmalig nötig: Fine-grained PAT mit «Administration» und «Issues», für «Blueprint aktualisieren»
   zusätzlich «Contents», «Pull requests» und «Workflows» (je Read and write), als Secret `BLUEPRINT_ADMIN_TOKEN` eingetragen – Schritt für Schritt in [ANLEITUNG-EINSTELLUNGEN.md](ANLEITUNG-EINSTELLUNGEN.md). Ohne Secret gibt der Workflow nur einen Hinweis. Das erste Anwenden
   (Admin-Issue, Dateien) bleibt lokal.
+- **Meldung an den Blueprint (0.8.0):** «Konformität prüfen» meldet nach jeder Prüfung und nach dem Merge eines
+  Update-PRs an my-github-blueprint, der die Seite «Projekte» nachführt. Braucht `BLUEPRINT_MELDE_TOKEN` (nur
+  Blueprint, «Contents: Read and write») oder ein `BLUEPRINT_ADMIN_TOKEN`, das den Blueprint einschliesst
+  ([ANLEITUNG-EINSTELLUNGEN.md](ANLEITUNG-EINSTELLUNGEN.md), Teil C2).
 
 Über Claude (Cloud-Sitzung) sind Schreibzugriffe auf Repository-Einstellungen gesperrt: Claude ändert dafür
 `.github/blueprint.toml` per PR; nach dem Merge setzt der Workflow die Werte. Geheime Werte stehen nie in

@@ -276,6 +276,47 @@ class Einzelteile(unittest.TestCase):
             self.assertIn('href="https://github.com/o/alt"', projekte)
             self.assertIn('href="projekte.html"', (ziel / "index.html").read_text(encoding="utf-8"))
 
+    def test_projekte_melden_sich_beim_blueprint(self):
+        """#109: Projekte melden nach ihrer Prüfung; private ohne Namen; Seite zeigt die letzte Meldung."""
+        import konformitaet as k
+        import site_bauen
+        res = [{"status": k.BESTANDEN}] * 5 + [{"status": k.NICHT}]
+        self.assertEqual(k.melde_inhalt("o/geheim", True, "0.8.0", res, "x"), {"privat": True})
+        self.assertEqual(k.melde_inhalt("o/a", False, "0.8.0", res, "von Hand gestartet"),
+                         {"privat": False, "repo": "o/a", "stand": "0.8.0", "bestanden": 5, "nicht": 1,
+                          "anlass": "von Hand gestartet"})
+        alt = k.gh
+        try:
+            k.gh = lambda pfad, *a: {"workflow_runs": [{"event": "push", "created_at": "2026-12-07T08:01:02Z",
+                                                        "head_commit": {"message": "Blueprint 0.8.0 übernehmen (#12)\n\nx"}}]}
+            self.assertEqual(k.letzte_meldung("o/a"), {"zeit": "2026-12-07 08:01 UTC", "anlass": "Blueprint-Stand übernommen"})
+            k.gh = lambda pfad, *a: {"workflow_runs": [{"event": "schedule", "created_at": "2026-12-02T05:41:00Z"}]}
+            self.assertEqual(k.letzte_meldung("o/a")["anlass"], "monatliche Prüfung")
+            k.gh = lambda pfad, *a: {"workflow_runs": []}
+            self.assertIsNone(k.letzte_meldung("o/a"))
+        finally:
+            k.gh = alt
+        self.assertFalse(k.melden("o/bp", {"privat": True}, ""), "ohne Token nur ein Hinweis")
+        z = {k.BESTANDEN: 20, k.NICHT: 0, k.NA: 0, k.OFFEN: 0}
+        g = {"zeit": "2026-12-07 08:01 UTC", "anlass": "Blueprint-Stand übernommen"}
+        rows = [{"repo": "o/a", "privat": False, "stand": "0.8.0", "zahlen": z, "offen": [], "gemeldet": g},
+                {"repo": "o/b", "privat": False, "stand": "0.8.0", "zahlen": z, "offen": [], "gemeldet": None},
+                {"repo": "o/geheim", "privat": True, "stand": "0.8.0", "zahlen": z, "offen": [], "gemeldet": g}]
+        body = k.uebersicht_markdown(rows, "0.8.0", "anzahl", "jetzt")
+        self.assertIn("| 2026-12-07 08:01 UTC (Blueprint-Stand übernommen) |", body)
+        self.assertNotIn("geheim", body)
+        seite = site_bauen.uebersicht_html(site_bauen.uebersicht_lesen(body))
+        self.assertIn("<th>Letzte Meldung</th>", seite)
+        self.assertIn("2026-12-07 08:01 UTC<br>", seite)
+        self.assertIn("noch keine", seite)
+        wf = (SOURCE / ".github" / "workflows" / "konformitaet.yml").read_text(encoding="utf-8")
+        self.assertIn(".github/blueprint/VERSION", wf, "läuft nach dem Merge eines Update-PRs")
+        self.assertIn("--melden", wf)
+        wf = (SOURCE / ".github" / "workflows" / "projekte-uebersicht.yml").read_text(encoding="utf-8")
+        self.assertIn("types: [projekt-gemeldet]", wf)
+        self.assertNotIn("${{ github.event.client_payload", wf.split("run:", 1)[1].split("env:", 1)[0],
+                         "Meldung nur über env, nie direkt im Skript")
+
     def test_site_bauen_version_und_release_notes(self):
         import site_bauen
         with tempfile.TemporaryDirectory() as d:

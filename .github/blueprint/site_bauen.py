@@ -162,13 +162,16 @@ def uebersicht_html(daten: dict | None) -> str:
         offen = p.get("offen") or []
         regeln = ("<details><summary>" + f"{len(offen)} offen</summary><ul>"
                   + "".join(f"<li>{html.escape(r)}</li>" for r in offen) + "</ul></details>") if offen else "✓ alles erfüllt"
+        g = p.get("gemeldet") if isinstance(p.get("gemeldet"), dict) else {}
+        meldung = (f'{html.escape(g.get("zeit") or "")}<br><span class="muted">{html.escape(g.get("anlass") or "")}</span>'
+                   if g.get("zeit") else '<span class="muted">noch keine</span>')
         zeilen.append(
             f'<tr class="{"offen" if nicht else "gut"}"><td>{_repo_link(p["repo"])}</td><td>{stand_html}</td>'
             f'<td><div class="balken" title="{anteil} % bestanden"><span style="width:{anteil}%"></span></div>'
-            f'<span class="zahl">{bestanden} ✓ · {nicht} ✗</span></td><td>{regeln}</td></tr>')
+            f'<span class="zahl">{bestanden} ✓ · {nicht} ✗</span></td><td>{regeln}</td><td>{meldung}</td></tr>')
     if zeilen:
         teile.append('<div class="tabelle"><table><thead><tr><th>Repository</th><th>Blueprint-Stand</th>'
-                     '<th>Pflichtregeln</th><th>Offene Regeln</th></tr></thead><tbody>\n'
+                     '<th>Pflichtregeln</th><th>Offene Regeln</th><th>Letzte Meldung</th></tr></thead><tbody>\n'
                      + "\n".join(zeilen) + "\n</tbody></table></div>")
     if privat.get("anzahl"):
         teile.append(f'<p>Dazu {int(privat["anzahl"])} private Repositorys ({int(privat.get("offen", 0))} mit offenen '

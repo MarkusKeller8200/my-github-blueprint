@@ -49,6 +49,22 @@ sofern es dafür freigegeben ist). Bei Organisationen geht auch ein Organisation
    - «admin_issue = 0» oder «Start-Checkliste» – zuerst lokal `apply.py --ziel ../projekt` ausführen.
    - Fehler 403 / «Resource not accessible» – Token hat das Repository oder «Administration» nicht (Teil A).
 
+## C2 · Meldung an den Blueprint (ab 0.8.0, freiwillig)
+
+Nach jeder Konformitätsprüfung – auch direkt nach dem Merge eines Update-PRs – meldet das Projekt sein Ergebnis an
+my-github-blueprint; der Blueprint prüft dann alle Projekte und führt die Seite «Projekte» nach. Private
+Repositorys melden ohne Namen. GitHub verlangt dafür ein Token mit **Contents: Read and write** auf dem Blueprint.
+Zwei Wege:
+
+- **Eigenes Token (empfohlen):** Fine-grained PAT `BLUEPRINT_MELDE_TOKEN`, «Only select repositories» → nur
+  `my-github-blueprint`, **Contents: Read and write**, sonst nichts. In jedem Projekt als Secret
+  `BLUEPRINT_MELDE_TOKEN` eintragen (wie Teil B).
+- **Bestehendes Token:** beim Token `BLUEPRINT_ADMIN_TOKEN` unter «Repository access» zusätzlich `my-github-blueprint`
+  auswählen. Kein neues Secret nötig, das Token bekommt dann aber auch Admin-Rechte auf dem Blueprint.
+
+Ohne Zugriff gibt der Workflow «Konformität prüfen» nur einen Hinweis; die Seite wird dann wie bisher monatlich und
+dienstags nachgeführt. Ausschalten: `[konformitaet] melden = false`.
+
 ## D · Liste «von Hand» abarbeiten
 
 Am Schluss jedes Laufs (lokal und im Workflow) steht die Liste «Offen bzw. von Hand» – dafür bietet GitHub keine

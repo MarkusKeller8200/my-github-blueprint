@@ -6,6 +6,18 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.8.0] – 2026-12-07
+
+### Neu
+- **Projekte melden sich beim Blueprint (#109):** Der Workflow «Konformität prüfen» läuft auch nach dem Merge eines
+  Update-PRs (Änderung an `.github/blueprint/VERSION`) und meldet danach das Ergebnis per `repository_dispatch`
+  («projekt-gemeldet») an my-github-blueprint. Dort startet «Projekte-Übersicht», prüft alle Projekte mit dem eigenen
+  Lese-Token (aus der Meldung wird nichts ungeprüft übernommen), schreibt das Issue «Projekte: Übersicht» und baut die
+  Seite «Projekte» neu. Issue und Seite zeigen je Projekt neu die letzte Meldung (Zeit und Anlass, z. B.
+  «Blueprint-Stand übernommen»). Private Repositorys melden ohne Namen und erscheinen weiterhin nur als Anzahl. Token:
+  Secret `BLUEPRINT_MELDE_TOKEN` (nur Blueprint, «Contents: Read and write») oder `BLUEPRINT_ADMIN_TOKEN` mit Zugriff
+  auf den Blueprint; ohne Zugriff nur ein Hinweis. Ausschalten: `[konformitaet] melden = false`
+
 ## [0.7.4] – 2026-12-07
 
 ### Behoben
