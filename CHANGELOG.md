@@ -6,6 +6,16 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.8.2] – 2026-12-08
+
+### Behoben
+- **Projekte-Übersicht bei API-Limit (#115):** Melden sich mehrere Projekte kurz nacheinander, kann das Kontingent von
+  `BLUEPRINT_LESE_TOKEN` erschöpft sein. Bisher galten dann alle danach geprüften Repositorys als «nicht mit dem
+  Blueprint eingerichtet» und verschwanden von der Seite «Projekte». Jetzt gilt ein Repository nur als nicht
+  eingerichtet, wenn die Dateien nachweislich fehlen (HTTP 404); jeder andere Lesefehler oder ein erschöpftes Limit
+  bricht die Übersicht mit einer Warnung ab. Issue «Projekte: Übersicht» und Seite bleiben dann unverändert, der
+  nächste Lauf holt es nach
+
 ## [0.8.1] – 2026-12-07
 
 ### Behoben
