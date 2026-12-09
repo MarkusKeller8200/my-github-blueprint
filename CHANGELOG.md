@@ -6,6 +6,15 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Pakete aus GitHub-Releases aktuell halten:** Neuer Workflow «Pakete aus Releases» (`paket-releases.yml`,
+  `paket_releases.py`) für Pakete, die ein Projekt als Datei aus einem GitHub-Release bezieht
+  (`…/releases/download/vX.Y.Z/…tgz` in `package.json`) und die Dependabot nicht erkennt. Täglich: neuestes Release
+  prüfen, bei neuerer Version PR «<Paket> X.Y.Z übernehmen» mit Adresse, Lockfile und den CHANGELOG-Einträgen seit
+  der eigenen Version; Einträge mit «**Übernahme nötig**» als Liste zum Abhaken oben, mit `kennung` (z. B. `EDX-UI`)
+  hervorgehoben, was das Projekt laut Kennungen im Code nutzt. Eingerichtet nur mit `[paket_releases] pakete`
+  (Anlass: EduKSX-UI #197, DS36)
+
 ## [0.8.1] – 2026-12-07
 
 ### Behoben
