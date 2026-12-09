@@ -6,6 +6,8 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.9.0] – 2026-12-09
+
 ### Neu
 - **Pakete aus GitHub-Releases aktuell halten:** Neuer Workflow «Pakete aus Releases» (`paket-releases.yml`,
   `paket_releases.py`) für Pakete, die ein Projekt als Datei aus einem GitHub-Release bezieht
