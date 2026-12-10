@@ -40,6 +40,17 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   wenn VERSION schon den neuen Stand nennt (Review REV-001, REV-003). Neu `[aktualisieren] eigene_dateien` für
   bewusst selbst gepflegte Dateien: Updates ersetzen sie nicht und zählen sie nicht als offen. Der Update-PR führt
   Konflikte und offene Dateien gemeinsam auf
+- **Schema-Prüfung der Konfiguration (#143):** `apply.py` meldet unbekannte Abschnitte und Schlüssel in
+  `.github/blueprint.toml` (mit Vorschlag bei Tippfehlern, z. B. «gemeint aktualisieren.kanal?») und falsche Typen
+  gegenüber der Vorlage. Die Konformität hat dafür die Regel «Konfiguration ohne unbekannte Einstellungen» (geprüft
+  vom Blueprint aus, also in der Projekte-Übersicht). Bisher wurde ein falsch geschriebener Schlüssel still ignoriert
+- **Updates nur aus Releases (#143):** «Blueprint aktualisieren» wählt den neuen Stand aus den veröffentlichten
+  Releases des Blueprints (ohne Entwürfe, Vorabversionen nur im Kanal beta), nicht mehr aus den Tags. Die Tags bleiben
+  Rückfall, wenn die API nicht erreichbar ist (Review REV-007)
+- **Release fortsetzbar, SBOM Pflicht (#143):** Gibt es den Tag schon, aber kein Release, legt
+  `release.py github-release` das Release zum Tag nach (Prüfungen und Dateien des Tag-Commits). Ist `release_dateien.sbom`
+  eingeschaltet und die SBOM nicht verfügbar, entsteht kein Release mehr ohne sie: der Lauf scheitert mit Hinweis
+  auf den Abhängigkeitsgraphen; danach holt der nächste Lauf das Release nach (Review REV-010)
 
 ### Geändert
 

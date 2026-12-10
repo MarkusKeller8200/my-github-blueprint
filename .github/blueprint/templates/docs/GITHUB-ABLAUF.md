@@ -103,7 +103,9 @@ Ohne diese Aufrufe gilt die Release-Regel im Projekt nicht. Der Workflow «Konfo
 `installer-macos`. Der Workflow **release** holt die Artefakte mit passendem Namen (`artefakte = ["installer-*"]`) aus
 genau diesen Läufen, legt `SHA256SUMS.txt` dazu und prüft die Dateien auf Wunsch bei VirusTotal (Secret
 `VIRUSTOTAL_API_KEY`). Meldet ein Scanner etwas, entsteht **kein** Release. Jedes Release erhält ausserdem
-`sbom.spdx.json` (Stückliste der Abhängigkeiten aus dem Abhängigkeitsgraphen von GitHub, `release_dateien.sbom`);
+`sbom.spdx.json` (Stückliste der Abhängigkeiten aus dem Abhängigkeitsgraphen von GitHub, `release_dateien.sbom`;
+fehlt sie, entsteht kein Release, bis sie verfügbar ist). Gibt es den Tag schon, aber kein Release, holt der nächste
+Lauf das Release zum Tag nach;
 Installer öffentlicher Repositorys bekommen einen Herkunftsnachweis, prüfbar mit
 `gh attestation verify DATEI --repo {{repo}}` (`release_dateien.herkunftsnachweis`). Mit
 `versionierung.vorabversionen_aufraeumen = true` verschwinden nach einer finalen Version die Release-Einträge ihrer

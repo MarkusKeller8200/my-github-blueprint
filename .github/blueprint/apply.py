@@ -1560,6 +1560,10 @@ def main() -> int:
             print(f"✗ {msg}", file=sys.stderr)
             return 1
         print(f"⚠ {msg} Ohne --probelauf bricht apply.py hier ab.\n")
+    if not self_mode:               # Tippfehler in der Konfiguration würden still ignoriert (#143)
+        import konformitaet
+        for befund in konformitaet.schema_befunde(cfg, (SOURCE / ".github" / "blueprint.toml").read_text(encoding="utf-8")):
+            print(f"⚠ Konfiguration: {befund}")
     fehlt = [] if self_mode else about_problems(cfg)
     if fehlt and not args.probelauf:
         print("✗ About unvollständig (Pflicht, #55): " + "; ".join(fehlt) + ". In .github/blueprint.toml ergänzen bzw. "
