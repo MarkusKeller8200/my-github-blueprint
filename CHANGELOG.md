@@ -14,6 +14,11 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   eigene Workflow schneller war). Für die Release-Regel ruft der eigene Workflow neu `release.py regel-pruefen X.Y.Z`
   (Exit 1 mit Gründen) vor und `release.py meilenstein-abschliessen X.Y.Z` nach dem Release auf. Konformität,
   Release-Gate, AGENTS.md und GITHUB-ABLAUF.md nennen den eigenen Workflow
+- **Renovate für interne Pakete (#129):** Neuer Abschnitt `[renovate]` mit `pakete` (z. B. `["eduksx/core"]`) und
+  `intervall`. Daraus entsteht `renovate.json` (nur diese Pakete, Label `abhaengigkeiten`, kein Automerge,
+  `rangeStrategy: bump`, ohne Dependency Dashboard), und `.github/dependabot.yml` nimmt sie per `ignore` aus. Eine
+  unverändert erzeugte `dependabot.yml` wird dabei auch beim Aktualisieren nachgeführt. Die Konformität prüft beides,
+  «Von Hand» nennt die Installation der Renovate-App (Kennung `renovate_app`). Ohne `[renovate]` ändert sich nichts
 
 ## [0.10.0] – 2026-12-10
 

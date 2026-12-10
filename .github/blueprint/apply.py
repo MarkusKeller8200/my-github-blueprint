@@ -186,7 +186,59 @@ def dependabot_yml(cfg: dict, root: Path | None = None, rep=None) -> str:
         lines += ["    groups:", f"      {eco.replace('-', '_')}:", '        patterns: ["*"]']
         if d.get("commit_praefix"):
             lines += ["    commit-message:", f'      prefix: "{d["commit_praefix"]}"']
+        intern = renovate_pakete(cfg)
+        if intern and eco != "github-actions":           # Renovate übernimmt diese Pakete (#129)
+            lines += ["    ignore:", *[f'      - dependency-name: "{p}"' for p in intern]]
     return "\n".join(lines) + "\n"
+
+
+RENOVATE_ZEITPLAN = {"daily": "before 6am", "weekly": "before 6am on monday",
+                     "monthly": "before 6am on the first day of the month"}
+
+
+def renovate_pakete(cfg: dict) -> list[str]:
+    """Interne Pakete, die Renovate statt Dependabot vorschlägt ([renovate] pakete, #129)."""
+    return [str(p).strip() for p in cfg.get("renovate", {}).get("pakete", []) if str(p).strip()]
+
+
+def renovate_json(cfg: dict) -> str:
+    """renovate.json: nur die genannten Pakete, Label «abhaengigkeiten», kein Automerge, Version in der Paketdatei
+    mitziehen (rangeStrategy bump), ohne Dependency Dashboard (#129)."""
+    r = cfg.get("renovate", {})
+    zeitplan = RENOVATE_ZEITPLAN.get(str(r.get("intervall", "weekly")), RENOVATE_ZEITPLAN["weekly"])
+    daten = {
+        "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+        "description": "GitHub-Blueprint, [renovate] in .github/blueprint.toml: nur interne Pakete; alles andere macht Dependabot",
+        "labels": ["abhaengigkeiten"],
+        "automerge": False,
+        "rangeStrategy": "bump",
+        "dependencyDashboard": False,
+        "timezone": "Europe/Zurich",
+        "schedule": [zeitplan],
+        "packageRules": [
+            {"description": "Alles ausser den internen Paketen bleibt bei Dependabot", "matchPackageNames": ["*"],
+             "enabled": False},
+            {"description": "Interne Pakete", "matchPackageNames": renovate_pakete(cfg), "enabled": True},
+        ],
+    }
+    return json_prettier(daten) + "\n"
+
+
+def json_prettier(wert, einzug: int = 0, spalte: int = 0) -> str:
+    """JSON wie Prettier (Breite 80): Objekte ausgeklappt, Listen aus einfachen Werten auf einer Zeile, wenn sie passen."""
+    pad = " " * einzug
+    if isinstance(wert, dict):
+        teile = [f'{pad}  {json.dumps(k, ensure_ascii=False)}: '
+                 + json_prettier(v, einzug + 2, einzug + 4 + len(json.dumps(k, ensure_ascii=False))) for k, v in wert.items()]
+        return "{\n" + ",\n".join(teile) + f"\n{pad}}}" if teile else "{}"
+    if isinstance(wert, list):
+        if all(not isinstance(x, (dict, list)) for x in wert):
+            kurz = "[" + ", ".join(json.dumps(x, ensure_ascii=False) for x in wert) + "]"
+            if spalte + len(kurz) + 1 <= 80:
+                return kurz
+        teile = [f"{pad}  " + json_prettier(x, einzug + 2, einzug + 2) for x in wert]
+        return "[\n" + ",\n".join(teile) + f"\n{pad}]" if teile else "[]"
+    return json.dumps(wert, ensure_ascii=False)
 AGENTS_START, AGENTS_END = "<!-- blueprint:github-ablauf -->", "<!-- /blueprint:github-ablauf -->"
 
 
@@ -710,6 +762,8 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
     items = [(src, dst, cond, None) for src, dst, cond in FILES]
     if cfg.get("dependabot", {}).get("oekosysteme", ["github-actions"]):
         items.append(("(erzeugt)", ".github/dependabot.yml", None, dependabot_yml(cfg, root, rep)))
+    if renovate_pakete(cfg):
+        items.append(("(erzeugt)", "renovate.json", None, renovate_json(cfg)))
     for src, dst, cond, generated in items:
         if cond and cond not in extras:
             continue
@@ -724,6 +778,12 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
         target = root / dst
         if exists(dst):
             if target.read_text(encoding="utf-8") == content:
+                continue
+            if dst == ".github/dependabot.yml" and renovate_pakete(cfg) and target.read_text(encoding="utf-8") == \
+                    dependabot_yml({k: v for k, v in cfg.items() if k != "renovate"}, root):
+                rep.do(f"Datei {dst}: interne Pakete für Renovate ausgenommen (#129)")   # unverändert erzeugt
+                if not rep.dry:
+                    target.write_text(content, encoding="utf-8")
                 continue
             if update and not force and src.startswith("workflows/"):
                 alt = target.read_text(encoding="utf-8")
