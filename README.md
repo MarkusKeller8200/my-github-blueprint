@@ -90,9 +90,11 @@ eingerichtet werden, Schritt für Schritt [ANLEITUNG-EINSTELLUNGEN.md](ANLEITUNG
 2. Die/der Projektverantwortliche gibt frei → `_1 bereit`.
 3. Umsetzung → `_2 in Arbeit`, Commits mit `Refs #n`, CHANGELOG unter «Unveröffentlicht».
 4. Ausgerollt → `_3 Beta-Test`, die Testliste «Zum Testen abhaken:» wartet.
-5. Abgehakt → Issue geschlossen. Ist der Meilenstein leer: Release nach Freigabe mit
+5. Abgehakt → Issue geschlossen (Status-Labels werden entfernt; ist noch ein Kästchen offen, wird es wieder geöffnet).
+   Ist der Release-Meilenstein «X.Y.Z – …» leer und nichts mehr auf `_3 Beta-Test`: Release nach Freigabe mit
    `python3 .github/blueprint/release.py set X.Y.Z --commit`. `release.yml` legt Tag und Release an, sobald der
-   Commit grün ist.
+   Commit grün ist, schliesst den Meilenstein und legt den nächsten an. Vorabversionen `X.Y.Z-beta.N` nur für TEST,
+   DEV-Versionen `X.Y.Z-dev.N` nie mit Tag.
 
 Details: [docs/GITHUB-ABLAUF.md](.github/blueprint/templates/docs/GITHUB-ABLAUF.md) (Vorlage).
 
