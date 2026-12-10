@@ -6,7 +6,7 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
-## [0.9.0] – 2026-12-09
+## [0.9.0] – 2026-12-10
 
 ### Neu
 - **Pakete aus GitHub-Releases aktuell halten:** Neuer Workflow «Pakete aus Releases» (`paket-releases.yml`,
@@ -16,6 +16,11 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   der eigenen Version; Einträge mit «**Übernahme nötig**» als Liste zum Abhaken oben, mit `kennung` (z. B. `EDX-UI`)
   hervorgehoben, was das Projekt laut Kennungen im Code nutzt. Eingerichtet nur mit `[paket_releases] pakete`
   (Anlass: EduKSX-UI #197, DS36)
+- **Status-Labels beim Schliessen abräumen (#113):** Neuer Workflow `issue-status.yml` (immer dabei). Wird ein Issue
+  als erledigt geschlossen und ist die Testliste vollständig abgehakt, entfernt er `_1 bereit`, `_2 in Arbeit` und
+  `_3 Beta-Test`; «geschlossen» ist der Status «erledigt». Ist noch ein Kästchen `- [ ]` offen (Codeblöcke zählen
+  nicht), öffnet er das Issue wieder und schreibt einen Kommentar. Als «Nicht geplant» oder Duplikat geschlossene
+  Issues verlieren nur das Status-Label. Bereits geschlossene Issues mit Status-Label einmalig von Hand bereinigen
 
 ## [0.8.2] – 2026-12-08
 

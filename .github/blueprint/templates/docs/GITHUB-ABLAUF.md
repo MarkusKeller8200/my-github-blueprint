@@ -18,7 +18,8 @@ Versionsnummer für einen bewusst freigegebenen Stand steht.
 2. `_1 bereit`: freigegeben, nur durch {{verantwortlich}}.
 3. `_2 in Arbeit`: wird umgesetzt.
 4. `_3 Beta-Test`: umgesetzt und ausgerollt, die Testliste wartet.
-5. geschlossen: die Testliste ist abgehakt.
+5. geschlossen: die Testliste ist abgehakt. Der Workflow `issue-status.yml` entfernt beim Schliessen das
+   Status-Label; ist noch ein Kästchen `- [ ]` offen, öffnet er das Issue wieder. «Nicht geplant» räumt nur ab.
 
 **Regeln:**
 
