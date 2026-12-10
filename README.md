@@ -32,6 +32,8 @@ Danach die Liste «Von Hand» abarbeiten, die `apply.py` am Schluss ausgibt (z. 
   [Start-Checkliste](START-CHECKLISTE.md) in Runden mit Antworten zum Anklicken (`start.py --runde`). Danach folgt
   der Probelauf, und erst nach deiner Bestätigung wird angewendet. Das Grundgerüst entsteht erst, wenn der Steckbrief
   `docs/PROJEKTSTART.md` bestätigt ist.
+  Fertige Anweisungen zum Kopieren (Einrichten und Nachziehen, ohne feste Version) stehen auf der Seite
+  [KI-Anweisungen](https://markuskeller8200.github.io/my-github-blueprint/ki-anweisungen.html).
 
 Alles läuft nur mit der Python-Standardbibliothek (3.11+) und der `gh`-CLI. Es braucht keine Pakete und keinen
 persönlichen Token.
