@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Neuen Blueprint-Stand als Pull Request vorschlagen (GitHub-Blueprint, Workflow blueprint-aktualisieren.yml, #54).
 
-Vergleicht .github/blueprint/VERSION mit dem neuesten Release des Blueprints. Ist es neuer, holt es den Blueprint in
-diesem Stand, führt dessen «apply.py --ziel . --aktualisieren --nur-dateien» aus und öffnet einen Pull Request mit den
+Vergleicht .github/blueprint/VERSION mit dem neuesten veröffentlichten Release des Blueprints (nicht nur einem Tag,
+#143). Ist es neuer, holt es den Blueprint in diesem Stand, führt dessen «apply.py --ziel . --aktualisieren --nur-dateien» aus und öffnet einen Pull Request mit den
 Änderungen, den Release-Notes seit dem eigenen Stand und den Konflikten (im Projekt angepasste Dateien werden nicht
 überschrieben, sondern gemeldet). Repository-Einstellungen bleiben bei «Einstellungen anwenden» bzw. apply.py.
 Token in GH_TOKEN: BLUEPRINT_ADMIN_TOKEN mit «Contents», «Pull requests» und «Workflows» (Read and write) – dann
@@ -54,6 +54,24 @@ def neueste_version(tags: list[str], beta: bool = False) -> str:
     return max(versionen, key=key) if versionen else ""
 
 
+def release_tags(source: str) -> list[str] | None:
+    """Tags der veröffentlichten Releases des Blueprints (ohne Entwürfe; Vorabversionen filtert neueste_version
+    nach Kanal). Ein Tag ohne Release wird so nie angeboten (#143, Review REV-007). None, wenn die API scheitert."""
+    tags: list[str] = []
+    for seite in range(1, 6):
+        r = gh(f"repos/{source}/releases?per_page=100&page={seite}")
+        if r.returncode != 0:
+            return None
+        try:
+            liste = json.loads(r.stdout or "[]")
+        except json.JSONDecodeError:
+            return None
+        tags += [x.get("tag_name", "") for x in liste if not x.get("draft")]
+        if len(liste) < 100:
+            break
+    return tags
+
+
 def release_notes(changelog: str, alt: str, neu: str) -> str:
     """CHANGELOG-Abschnitte der Versionen nach «alt» bis und mit «neu», neueste zuerst."""
     treffer = list(KOPF.finditer(changelog))
@@ -74,17 +92,19 @@ def release_notes(changelog: str, alt: str, neu: str) -> str:
 
 def pr_text(alt: str, neu: str, source: str, notes: str, ausgabe: str, workflows: bool) -> str:
     zeilen = ausgabe.splitlines()
-    konflikte = [z[2:] for z in zeilen if z.startswith("⚠ Konflikt:")]
-    hinweise = [z[2:] for z in zeilen if z.startswith("⚠ ") and not z.startswith("⚠ Konflikt:")]
+    konflikte = [z[2:] for z in zeilen if z.startswith(("⚠ Konflikt:", "⚠ Offen:"))]
+    hinweise = [z[2:] for z in zeilen if z.startswith("⚠ ") and not z.startswith(("⚠ Konflikt:", "⚠ Offen:"))]
     schritte = [z for z in zeilen if z and not z.startswith(("⚠", "✗", "Zusammenfassung", "Danach", "Dann", "Probelauf"))
                 and not z.startswith(" ")]
     teile = [f"Neuer Stand des [GitHub-Blueprints](https://github.com/{source}): **{alt or '–'} → {neu}** "
              f"([Release-Notes](https://github.com/{source}/releases/tag/v{neu})).", ""]
     if konflikte:
-        teile += ["## ⚠ Konflikte (im Projekt angepasst, nicht ersetzt)", "",
+        teile += ["## ⚠ Konflikte und offene Dateien (nicht übernommen)", "",
                   *[f"- [ ] {k}" for k in konflikte], "",
                   "Von Hand mit dem neuen Stand zusammenführen (im Blueprint: `apply.py --ziel . --aktualisieren "
-                  "--unterschiede`) oder bewusst ersetzen (`--ueberschreiben`).", ""]
+                  "--unterschiede`) und in `[aktualisieren] eigene_dateien` eintragen, oder bewusst ersetzen "
+                  "(`--ueberschreiben`). Bis dahin stehen sie in `.github/blueprint/DATEIEN` als «offen», und die "
+                  "Konformität meldet das Projekt als teilweise aktualisiert.", ""]
     teile += ["## Änderungen", "", *([f"- {s}" for s in schritte] or ["- (keine Dateien)"]), ""]
     if hinweise:
         teile += ["<details><summary>Hinweise von apply.py</summary>", "", *[f"- {h}" for h in hinweise], "", "</details>", ""]
@@ -121,8 +141,11 @@ def main() -> int:
     vfile = ROOT / ".github" / "blueprint" / "VERSION"
     alt = (vfile.read_text(encoding="utf-8").split() or [""])[0] if vfile.exists() else ""
     env = {k: v for k, v in os.environ.items() if k != "GH_TOKEN"}       # Blueprint ist öffentlich: ohne Token
-    tags = [l.split("refs/tags/")[-1] for l in git("ls-remote", "--tags", "--refs", f"https://github.com/{source}.git",
-                                                    env=env).stdout.splitlines()]
+    tags = release_tags(source)
+    if tags is None:                    # API nicht erreichbar: Tags als Rückfall (#143)
+        print("::warning title=Blueprint aktualisieren::Releases des Blueprints nicht lesbar – Auswahl über die Tags.")
+        tags = [l.split("refs/tags/")[-1] for l in git("ls-remote", "--tags", "--refs",
+                                                        f"https://github.com/{source}.git", env=env).stdout.splitlines()]
     kanal = str(cfg.get("aktualisieren", {}).get("kanal", "stabil") or "stabil").lower()
     neu = neueste_version(tags, beta=kanal == "beta")
     if not neu or key(neu) <= key(alt):

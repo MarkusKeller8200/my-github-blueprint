@@ -181,7 +181,7 @@ release_workflow = "release.yml"
 artefakte = []                    # Namensmuster der Artefakte, z. B. ["installer-*", "app-*.zip"]
 pruefsummen = true                # SHA256SUMS.txt beilegen
 virustotal = false                # Dateien bei VirusTotal prüfen (Secret VIRUSTOTAL_API_KEY); Funde halten das Release an
-sbom = true                       # SBOM (SPDX) aus dem Abhängigkeitsgraphen von GitHub als sbom.spdx.json anhängen
+sbom = true                       # SBOM (SPDX) aus dem Abhängigkeitsgraphen als sbom.spdx.json; fehlt sie, kein Release (#143)
 herkunftsnachweis = "auto"        # Herkunftsnachweis der Installer (gh attestation verify); auto = öffentlich (privat: Enterprise)
 # Code-Signatur (Authenticode, Apple-Notarisierung) ist nicht eingerichtet – braucht Zertifikate (OFFEN, Blueprint #23).
 
@@ -300,6 +300,9 @@ workflow = true
 # Kanal (#120): «stabil» = nur finale Blueprint-Versionen; «beta» = auch Vorabversionen X.Y.Z-beta.N (nur für ein
 # Testprojekt, Beta gehört auf TEST, nie in alle Projekte).
 kanal = "stabil"
+# Eigene Dateien (#139): Blueprint-Dateien, die das Projekt bewusst selbst pflegt (z. B. nach einem Konflikt von Hand
+# zusammengeführt). Updates ersetzen sie nicht und melden sie nicht als offen, nur als Hinweis im Update-PR.
+eigene_dateien = []               # z. B. [".github/workflows/pruefungen.yml"]
 
 [paket_releases]
 # Pakete, die das Projekt als Datei aus einem GitHub-Release bezieht (Adresse …/releases/download/vX.Y.Z/…tgz in

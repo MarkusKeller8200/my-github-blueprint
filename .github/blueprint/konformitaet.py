@@ -30,13 +30,16 @@ Pflichtregeln (Gruppen):
 - Schutz: Standard-Branch und Versions-Tags per Ruleset geschützt, Pflicht-Prüfungen vor dem Merge (wie
   [repository] branch_schutz und pflicht_pruefungen); fehlt das, wirkt «Einstellungen anwenden» nicht (Secret)
 - KI-Übergabe: AGENTS.md mit Abschnitt «GitHub-Ablauf», docs/UEBERGABE.md, docs/PROJEKTSTAND.md
-- Blueprint: Konfiguration mit beantworteter Start-Checkliste, Actions auf Commit-SHA gepinnt (öffentlich)
+- Blueprint: Konfiguration mit beantworteter Start-Checkliste und ohne unbekannte Einstellungen (vom Blueprint aus,
+  #143), Blueprint-Dateien vollständig übernommen (.github/blueprint/DATEIEN, #139), Actions auf Commit-SHA gepinnt
+  (öffentlich)
 """
 from __future__ import annotations
 
 import argparse
 import base64
 import datetime
+import difflib
 import json
 import os
 import re
@@ -545,6 +548,81 @@ def check_handover(cfg: dict, files) -> list[dict]:
     return out
 
 
+def vorlage_text() -> str:
+    """Vorlage .github/blueprint.toml, wenn dieses Skript im Blueprint liegt (sonst leer: Projekte haben sie nicht)."""
+    if (ROOT / ".github" / "blueprint-repo.toml").exists() and (ROOT / ".github" / "blueprint.toml").exists():
+        return (ROOT / ".github" / "blueprint.toml").read_text(encoding="utf-8")
+    return ""
+
+
+def vorlage_schema(vorlage: str) -> dict[str, set[str]]:
+    """Bekannte Abschnitte und Schlüssel der Vorlage, auch auskommentierte (#143) → {Abschnitt: {Schlüssel}}."""
+    schema: dict[str, set[str]] = {}
+    abschnitt = None
+    for zeile in vorlage.splitlines():
+        kopf = re.match(r"^#?~?\s*\[\[?([A-Za-z_][\w.]*)\]\]?(?:\s|$)", zeile)
+        if kopf:
+            abschnitt = kopf.group(1)
+            schema.setdefault(abschnitt, set())
+            continue
+        m = re.match(r"^#?~?\s*([A-Za-z_]\w*)\s*=", zeile)
+        if m and abschnitt:
+            schema[abschnitt].add(m.group(1))
+    return schema
+
+
+def _typ(wert) -> str:
+    return {bool: "Wahrheitswert", int: "Zahl", float: "Zahl", str: "Text", list: "Liste", dict: "Tabelle"}.get(
+        type(wert), type(wert).__name__)
+
+
+def schema_befunde(cfg: dict, vorlage: str) -> list[str]:
+    """Unbekannte Abschnitte/Schlüssel (mit Vorschlag bei Tippfehlern) und falsche Typen gegenüber der Vorlage (#143).
+    Ein Tippfehler würde sonst still ignoriert. Texte wie "auto" sind auch bei Schaltern erlaubt."""
+    if not vorlage:
+        return []
+    schema = vorlage_schema(vorlage)
+    try:
+        werte = tomllib.loads(vorlage)
+    except tomllib.TOMLDecodeError:
+        werte = {}
+    out = []
+    for abschnitt, inhalt in cfg.items():
+        if abschnitt not in schema:
+            tipp = difflib.get_close_matches(abschnitt, list(schema), 1, 0.75)
+            out.append(f"[{abschnitt}] ist unbekannt" + (f" – gemeint [{tipp[0]}]?" if tipp else ""))
+            continue
+        if not isinstance(inhalt, dict):
+            continue                                    # Tabellen-Arrays [[…]]
+        for key, wert in inhalt.items():
+            if key not in schema[abschnitt]:
+                tipp = difflib.get_close_matches(key, sorted(schema[abschnitt]), 1, 0.75)
+                out.append(f"{abschnitt}.{key} ist unbekannt" + (f" – gemeint {abschnitt}.{tipp[0]}?" if tipp else ""))
+                continue
+            vorgabe = (werte.get(abschnitt) or {}).get(key)
+            if vorgabe is None or isinstance(vorgabe, str):
+                continue                                # auskommentiert oder Text (auch «auto» u. ä.): nicht prüfen
+            if isinstance(vorgabe, bool):
+                passt = isinstance(wert, bool) or wert == "auto"
+            elif isinstance(vorgabe, (int, float)):
+                passt = isinstance(wert, (int, float)) and not isinstance(wert, bool)
+            else:
+                passt = isinstance(wert, type(vorgabe))
+            if not passt:
+                out.append(f"{abschnitt}.{key} ist {_typ(wert)}, erwartet {_typ(vorgabe)}")
+    return out
+
+
+def _dateien(text: str) -> dict[str, str]:
+    """.github/blueprint/DATEIEN (apply.py, #139) → {Pfad: Status}."""
+    out = {}
+    for zeile in text.splitlines():
+        teile = zeile.split(None, 2)
+        if len(teile) == 3 and not zeile.startswith("#"):
+            out[teile[2].strip()] = teile[1]
+    return out
+
+
 def check_blueprint(cfg: dict | None, files, public: bool, blueprint_version: str) -> list[dict]:
     g = "Blueprint"
     if cfg is None:
@@ -560,6 +638,24 @@ def check_blueprint(cfg: dict | None, files, public: bool, blueprint_version: st
         same = bool(stand) and aktuell(stand[0], blueprint_version)
         out.append(_result(g, "Blueprint-Stand", BESTANDEN if same else NICHT,
                            f"{stand[0] if stand else '–'} (aktuell {blueprint_version})" + ("" if same else " – apply.py --aktualisieren")))
+    vorlage = vorlage_text()
+    if not vorlage:
+        out.append(_result(g, "Konfiguration ohne unbekannte Einstellungen", NA, "Vergleich nur vom Blueprint aus"))
+    else:
+        befunde = schema_befunde(cfg, vorlage)
+        out.append(_result(g, "Konfiguration ohne unbekannte Einstellungen", NICHT if befunde else BESTANDEN,
+                           ("; ".join(befunde[:4]) + (" …" if len(befunde) > 4 else "") + " – .github/blueprint.toml "
+                            "korrigieren (Tippfehler werden sonst still ignoriert)") if befunde else ""))
+    dateien = files.read(".github/blueprint/DATEIEN")
+    if dateien is None:
+        out.append(_result(g, "Blueprint-Dateien vollständig übernommen", NA if stand else NICHT,
+                           "noch ohne .github/blueprint/DATEIEN – das nächste Update legt sie an" if stand else ""))
+    else:                           # #139: Konflikte und nicht übernommene Workflows bleiben sichtbar
+        offen = sorted(rel for rel, z in (_dateien(dateien)).items() if z == "offen")
+        out.append(_result(g, "Blueprint-Dateien vollständig übernommen", NICHT if offen else BESTANDEN,
+                           (f"teilweise aktualisiert, {len(offen)} offen: " + ", ".join(offen[:4]) + (", …" if len(offen) > 4 else "")
+                            + " – zusammenführen und in [aktualisieren] eigene_dateien eintragen bzw. apply.py --aktualisieren "
+                            "(--ueberschreiben)") if offen else ""))
     pflicht = list(cfg.get("repository", {}).get("pflicht_pruefungen", []))
     if pflicht:
         # nur Workflows mit einem Pflicht-Job zählen: paths-ignore anderswo blockiert keinen Merge (#111)

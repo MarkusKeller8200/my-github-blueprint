@@ -156,6 +156,55 @@ class Einzelteile(unittest.TestCase):
         _, _, notes = settings.target({"repository": {"sichtbarkeit": "privat"}}, {"visibility": "public"}, False)
         self.assertTrue([n for n in notes if "Sichtbarkeit" in n], "ausdrücklicher Widerspruch bleibt sichtbar")
 
+    def test_release_nachholen_und_sbom_pflicht(self):
+        """#143 (REV-010): Tag ohne Release → Release zum Tag nachholen; fehlt die SBOM, entsteht kein Release."""
+        import contextlib
+        import io
+        from unittest import mock
+        import release as r
+        aufrufe = []
+        cfg = {"projekt": {"name": "X"}, "versionierung": {}, "release_dateien": {}}
+        gemeinsam = dict(read_version=mock.DEFAULT, changelog=mock.DEFAULT, notes_nachfuehren=mock.DEFAULT,
+                         tag_exists=mock.DEFAULT, release_exists=mock.DEFAULT, tag_commit=mock.DEFAULT,
+                         meilenstein_pruefen=mock.DEFAULT, release_gate=mock.DEFAULT, wait_for=mock.DEFAULT,
+                         check=mock.DEFAULT, release_files=mock.DEFAULT, sbom_file=mock.DEFAULT,
+                         start_after_release=mock.DEFAULT, gh=mock.DEFAULT)
+        with mock.patch.dict(os.environ, {"GH_REPO": "o/p"}), mock.patch.multiple(r, **gemeinsam) as m:
+            m["read_version"].return_value = "1.2.0"
+            m["changelog"].return_value = "## [1.2.0] – 2026-12-10\n\n- neu\n"
+            m["tag_exists"].return_value = True
+            m["release_exists"].return_value = False
+            m["tag_commit"].return_value = "f" * 40
+            m["meilenstein_pruefen"].return_value = ([], None, [])
+            m["release_gate"].return_value = ("ok", "ok")
+            m["wait_for"].return_value = []
+            m["check"].return_value = []
+            m["release_files"].return_value = ([], "")
+            m["sbom_file"].return_value = Path("sbom.spdx.json")
+            m["gh"].side_effect = lambda *a, **k: aufrufe.append(a)
+            with contextlib.redirect_stdout(io.StringIO()):
+                r.github_release(cfg, "a" * 40, False)
+            create = next(a for a in aufrufe if a[:2] == ("release", "create"))
+            self.assertIn("--verify-tag", create, "Release zum vorhandenen Tag")
+            self.assertNotIn("--target", create)
+            self.assertIn("sbom.spdx.json", create)
+            self.assertEqual(m["wait_for"].call_args.args[1], "f" * 40, "Prüfungen des Tag-Commits")
+            aufrufe.clear()
+            m["release_exists"].return_value = True
+            with contextlib.redirect_stdout(io.StringIO()) as out:
+                r.github_release(cfg, "a" * 40, False)
+            self.assertIn("Developer Release", out.getvalue())
+            self.assertFalse(aufrufe)
+            m["tag_exists"].return_value = False
+            m["sbom_file"].return_value = None
+            with contextlib.redirect_stdout(io.StringIO()), self.assertRaisesRegex(RuntimeError, "SBOM nicht verfügbar"):
+                r.github_release(cfg, "a" * 40, False)
+            self.assertFalse([a for a in aufrufe if a[:2] == ("release", "create")], "kein Release ohne SBOM")
+            m["sbom_file"].reset_mock()
+            with contextlib.redirect_stdout(io.StringIO()):
+                r.github_release({**cfg, "release_dateien": {"sbom": False}}, "a" * 40, False)
+            m["sbom_file"].assert_not_called()
+
     def test_release_meilenstein_pflicht(self):
         import versionspruefung as v
         titel = ["Fehler", "0.4.0 – Übersicht", "0.5.0 – Aktualisieren per PR"]
@@ -350,6 +399,41 @@ class Einzelteile(unittest.TestCase):
         self.assertIn("Workflow-Dateien sind nicht dabei", text)
         self.assertNotIn("Workflow-Dateien sind nicht dabei", a.pr_text("0.2.0", "0.4.0", "o/bp", "", ausgabe, True))
 
+    def test_konfiguration_schema(self):
+        """#143: Tippfehler und falsche Typen in blueprint.toml fallen auf, auskommentierte Schlüssel sind bekannt."""
+        import konformitaet as k
+        vorlage = (SOURCE / ".github" / "blueprint.toml").read_text(encoding="utf-8")
+        cfg = tomllib.loads(vorlage)
+        self.assertEqual(k.schema_befunde(cfg, vorlage), [])
+        self.assertIn("secrets", k.vorlage_schema(vorlage), "auskommentierte [[secrets]] gelten als bekannt")
+        cfg["aktualisieren"]["kannal"] = "beta"
+        cfg["paegs"] = {"aktiv": False}
+        cfg["pages"]["aktiv"] = "ja"
+        cfg["ci"]["timeout_minuten"] = "30"
+        cfg["actions"]["sha_pinning"] = True
+        befunde = k.schema_befunde(cfg, vorlage)
+        self.assertIn("aktualisieren.kannal ist unbekannt – gemeint aktualisieren.kanal?", befunde)
+        self.assertIn("[paegs] ist unbekannt – gemeint [pages]?", befunde)
+        self.assertIn("pages.aktiv ist Text, erwartet Wahrheitswert", befunde)
+        self.assertIn("ci.timeout_minuten ist Text, erwartet Zahl", befunde)
+        self.assertEqual(len(befunde), 4, "sha_pinning = true statt \"auto\" ist erlaubt")
+        self.assertEqual(k.schema_befunde(cfg, ""), [], "ohne Vorlage (im Projekt) nichts prüfen")
+
+    def test_aktualisieren_nur_releases(self):
+        """#143 (REV-007): angeboten wird nur, was als Release veröffentlicht ist (keine Entwürfe, keine Tags allein)."""
+        from unittest import mock
+        import aktualisieren as a
+        antwort = lambda code, out="": subprocess.CompletedProcess([], code, out, "")
+        liste = json.dumps([{"tag_name": "v0.12.0", "draft": True}, {"tag_name": "v0.11.0-beta.2", "prerelease": True},
+                            {"tag_name": "v0.11.0"}])
+        with mock.patch.object(a, "gh", return_value=antwort(0, liste)):
+            tags = a.release_tags("o/bp")
+        self.assertEqual(tags, ["v0.11.0-beta.2", "v0.11.0"], "Entwurf nicht dabei")
+        self.assertEqual(a.neueste_version(tags), "0.11.0")
+        self.assertEqual(a.neueste_version(["v0.11.0-beta.2", "v0.10.0"], beta=True), "0.11.0-beta.2")
+        with mock.patch.object(a, "gh", return_value=antwort(1)):
+            self.assertIsNone(a.release_tags("o/bp"), "API scheitert: Rückfall auf Tags")
+
     def test_aktualisieren_pr_nachholen(self):
         """#138 (REV-008): Branch da, aber kein PR → nachholen; Branch mit PR (offen oder geschlossen) → nichts tun."""
         from unittest import mock
@@ -375,6 +459,7 @@ class Einzelteile(unittest.TestCase):
                     return antwort(0, "x\trefs/heads/blueprint/1.2.0\n")
                 raise AssertionError(f"unerwartet: git {args}")
             with mock.patch.object(a, "ROOT", root), mock.patch.object(a, "git", side_effect=git), \
+                    mock.patch.object(a, "release_tags", return_value=["v1.2.0"]), \
                     mock.patch.object(a, "vorhandene_prs", return_value=["https://x/pull/7"]), \
                     mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "o/r"}):
                 self.assertEqual(a.main(), 0, "PR gibt es: nichts klonen, nichts anlegen")
@@ -1416,6 +1501,9 @@ class Ziel(unittest.TestCase):
     def assert_schlank(self) -> None:
         cfg = config(self.root)
         self.assertEqual(manifest.ballast(self.root, cfg), [])
+        import konformitaet
+        self.assertEqual(konformitaet.schema_befunde(cfg, (SOURCE / ".github" / "blueprint.toml").read_text(encoding="utf-8")),
+                         [], "start.py/apply.py schreiben nur Einstellungen, die die Vorlage kennt (#143)")
         entries = manifest.load()
         wanted = set(manifest.runtime_files(cfg))
         for n in manifest.files(self.root):
@@ -1424,7 +1512,7 @@ class Ziel(unittest.TestCase):
                 continue                                    # eigene Datei des Projekts mit gleichem Namen
             if hits and hits[0]["art"] != "laufzeit":
                 self.fail(f"{n} gehört nicht ins Ziel ({hits[0]['art']})")
-            if n.startswith(".github/blueprint/") and n != ".github/blueprint/VERSION":
+            if n.startswith(".github/blueprint/") and n not in (".github/blueprint/VERSION", ".github/blueprint/DATEIEN"):
                 self.assertIn(n, wanted, f"{n} ist Ballast")
         # Workflows rufen nur vorhandene Skripte auf, Skripte importieren nur vorhandene Module
         for wf in (self.root / ".github" / "workflows").glob("*.yml"):
@@ -1816,6 +1904,7 @@ class Ziel(unittest.TestCase):
         self.assertIn("# alt", release_py.read_text(encoding="utf-8"))
         vfile = self.root / ".github" / "blueprint" / "VERSION"
         vfile.write_text("0.0.1 0000000\n", encoding="utf-8")                # früherer Stand unbekannt (#138, REV-002)
+        (self.root / ".github" / "blueprint" / "DATEIEN").unlink()          # wie ein Projekt vor #139
         r = self.apply("--aktualisieren")
         self.assertIn("Konflikt: .github/blueprint/release.py wurde im Projekt angepasst (entspricht keinem früheren", r.stdout,
                       "unbekannter Stand: Anpassung nicht überschreiben")
@@ -1833,6 +1922,56 @@ class Ziel(unittest.TestCase):
         self.assertEqual(release_py.read_bytes(), (BP / "release.py").read_bytes())
         version = (self.root / ".github" / "blueprint" / "VERSION").read_text(encoding="utf-8").split()[0]
         self.assertEqual(version, (BP / "VERSION").read_text(encoding="utf-8").split()[0])
+
+    def test_dateien_pruefsummen(self):
+        """#139 (REV-001, REV-003): DATEIEN hält Prüfsumme und Status fest; Offenes bleibt in der Konformität sichtbar."""
+        import apply as a
+        import konformitaet as k
+        self.start("web")
+        self.apply()
+        dfile = self.root / ".github" / "blueprint" / "DATEIEN"
+        lesen = lambda: a.dateien_lesen(dfile.read_text(encoding="utf-8"))
+        rel = ".github/blueprint/release.py"
+        self.assertEqual(lesen()[rel], (a.pruefsumme((BP / "release.py").read_bytes()), "ok"))
+        self.assertTrue(all(st == "ok" for _, st in lesen().values()))
+        regel = lambda: next(r for r in k.check_blueprint(config(self.root), k.LocalFiles(self.root), False, "")
+                             if r["regel"] == "Blueprint-Dateien vollständig übernommen")
+        self.assertEqual(regel()["status"], k.BESTANDEN)
+        release_py = self.root / rel
+        release_py.write_text(release_py.read_text(encoding="utf-8") + "\n# eigen\n", encoding="utf-8")
+        r = self.apply("--aktualisieren")
+        self.assertIn(f"Konflikt: {rel} wurde im Projekt angepasst (weicht vom Blueprint-Stand in .github/blueprint/DATEIEN",
+                      r.stdout, "Konflikt über die Prüfsumme, ohne Git-Historie")
+        self.assertEqual(lesen()[rel][1], "offen")
+        self.assertEqual(regel()["status"], k.NICHT, "teilweise aktualisiert ist nicht «aktuell» (REV-001)")
+        self.assertIn("1 offen: .github/blueprint/release.py", regel()["hinweis"])
+        r = self.apply("--aktualisieren")
+        self.assertIn("Konflikt:", r.stdout, "bleibt offen, bis entschieden")
+        cfg_path = self.root / ".github" / "blueprint.toml"
+        cfg_path.write_text(cfg_path.read_text(encoding="utf-8").replace(
+            "eigene_dateien = []", f'eigene_dateien = ["{rel}"]'), encoding="utf-8")
+        r = self.apply("--aktualisieren")
+        self.assertNotIn("Konflikt:", r.stdout)
+        self.assertIn("ist eine eigene Datei", r.stdout)
+        self.assertIn("# eigen", release_py.read_text(encoding="utf-8"))
+        self.assertEqual(lesen()[rel][1], "eigen")
+        self.assertEqual(regel()["status"], k.BESTANDEN, "bewusste Abweichung zählt nicht als offen")
+        # Workflow ohne Recht (Actions mit GITHUB_TOKEN): nicht angelegt → offen (REV-003)
+        wf = ".github/workflows/konformitaet.yml"
+        (self.root / wf).unlink()
+        env = dict(os.environ, PYTHONUTF8="1", GITHUB_ACTIONS="true")
+        env.pop("BLUEPRINT_WORKFLOWS_SCHREIBEN", None)
+        r = subprocess.run([PY, str(BP / "apply.py"), "--ziel", str(self.root), "--repo", "test/projekt", "--nur-dateien",
+                            "--aktualisieren"], capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(f"Offen: {wf} nicht angelegt", r.stdout)
+        self.assertEqual(lesen()[wf], ("-", "offen"))
+        self.apply("--aktualisieren")                                     # lokal: Workflow kommt, Status wieder ok
+        self.assertEqual(lesen()[wf][1], "ok")
+        # Windows-Checkout (CRLF) gilt nicht als Anpassung
+        pruef = self.root / ".github" / "blueprint" / "konformitaet.py"
+        pruef.write_bytes(pruef.read_bytes().replace(b"\n", b"\r\n"))
+        self.assertNotIn("Konflikt: .github/blueprint/konformitaet.py", self.apply("--aktualisieren").stdout)
 
 
 class Vorlagenkopie(unittest.TestCase):

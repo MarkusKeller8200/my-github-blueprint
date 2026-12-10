@@ -486,6 +486,17 @@ def tag_exists(repo: str, tag: str) -> bool:
     return gh("api", f"repos/{repo}/git/ref/tags/{tag}", "--silent", check_ok=False).returncode == 0
 
 
+def release_exists(repo: str, tag: str) -> bool:
+    """Gibt es zum Tag ein veröffentlichtes Release (Entwürfe zählen nicht)?"""
+    return gh("api", f"repos/{repo}/releases/tags/{tag}", "--silent", check_ok=False).returncode == 0
+
+
+def tag_commit(repo: str, tag: str) -> str:
+    """Commit, auf den ein Tag zeigt (auch bei annotierten Tags); leer, wenn unbekannt."""
+    r = gh("api", f"repos/{repo}/commits/{tag}", "--jq", ".sha", check_ok=False)
+    return r.stdout.strip() if r.returncode == 0 else ""
+
+
 def wait_for(repo: str, sha: str, workflows: list[str], minutes: int = 45, grace: int = 5) -> list[int] | None:
     """Wartet, bis die genannten Workflows für diesen Commit fertig sind → IDs der grünen Läufe. None = kein Release
     jetzt (Workflow nicht grün oder für diesen Commit gar nicht gelaufen, z. B. reine Doku-Änderung)."""
@@ -595,7 +606,7 @@ def sbom_file(repo: str, folder: Path) -> Path | None:
     except ValueError:
         data = None
     if not data:
-        print("::warning title=SBOM::leere Antwort – keine SBOM angehängt")
+        print("::warning title=SBOM::leere Antwort")
         return None
     target = folder / "sbom.spdx.json"
     target.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
@@ -654,9 +665,17 @@ def github_release(cfg: dict, sha: str, backfill: bool) -> None:
         print(f"::notice title=Kein Release::{version} ist eine DEV-Version – DEV-Versionen bekommen kein Tag und kein Release.")
         return
     notes_nachfuehren(repo, text)
+    nachholen = False
     if tag_exists(repo, f"v{version}"):
-        print(f"Tag v{version} gibt es schon – Developer Release, kein neues Release.")
-        return
+        if release_exists(repo, f"v{version}"):
+            print(f"Tag v{version} gibt es schon – Developer Release, kein neues Release.")
+            return
+        # Tag ohne veröffentlichtes Release (Abbruch, Tag von Hand): Release zum Tag nachholen (#143, Review REV-010)
+        tag_sha = tag_commit(repo, f"v{version}")
+        if not tag_sha:
+            raise RuntimeError(f"Tag v{version} ohne Release, Commit des Tags nicht lesbar")
+        print(f"::notice title=Release nachholen::Tag v{version} gibt es, das Release fehlt – wird zum Tag ({tag_sha[:7]}) angelegt.")
+        sha, nachholen = tag_sha, True
     if "-" not in version and f"## [{version}]" not in text:
         print(f"Version {version} hat noch keinen Abschnitt im CHANGELOG – noch nicht freigegeben, kein Release.")
         return
@@ -682,13 +701,18 @@ def github_release(cfg: dict, sha: str, backfill: bool) -> None:
         files, extra = release_files(cfg, run_ids, Path(tmp))
         if cfg.get("release_dateien", {}).get("sbom", True):
             sbom = sbom_file(repo, Path(tmp))
-            if sbom:
-                files.append(sbom)
-                extra = "\n\n".join(e for e in (extra, "Stückliste der Abhängigkeiten: `sbom.spdx.json` (SPDX, aus dem Abhängigkeitsgraphen von GitHub).") if e)
+            if not sbom:      # Pflicht-Anhang fehlt: lieber kein Release als eines ohne SBOM (#143, Review REV-010)
+                raise RuntimeError("SBOM nicht verfügbar – kein Release ohne die vorgeschriebene Stückliste. "
+                                   "Abhängigkeitsgraph einschalten (Settings → Code security → Dependency graph) und "
+                                   "den Workflow erneut starten (das Release wird dann nachgeholt), oder bewusst "
+                                   "[release_dateien] sbom = false setzen.")
+            files.append(sbom)
+            extra = "\n\n".join(e for e in (extra, "Stückliste der Abhängigkeiten: `sbom.spdx.json` (SPDX, aus dem Abhängigkeitsgraphen von GitHub).") if e)
         body = release_text(notes(text, version) or unreleased_text(text)) or "–"
         if extra:
             body += TRENNER + "\n" + extra
-        args = ["release", "create", f"v{version}", "--target", sha, "--title", title(cfg, version), "--notes", body]
+        args = ["release", "create", f"v{version}", *(["--verify-tag"] if nachholen else ["--target", sha]),
+                "--title", title(cfg, version), "--notes", body]
         if "-" in version:
             args.append("--prerelease")
         gh(*args, *map(str, files))
