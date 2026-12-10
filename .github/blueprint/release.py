@@ -6,7 +6,7 @@
     python3 .github/blueprint/release.py dev-version [--docker] [--build N]
                                                               DEV-Version: künftige Version mit Build und Zeit,
                                                               z. B. 0.10.0-dev.42+20261210.1548 (nur für DEV)
-    python3 .github/blueprint/release.py build-info --stufe dev|beta|stabil
+    python3 .github/blueprint/release.py build-info --stufe dev|beta|rc|stabil
                                                               APP_VERSION, APP_STUFE, APP_COMMIT für den Build
                                                               (Zeilen für $GITHUB_ENV, Beta-Stempel #114)
     python3 .github/blueprint/release.py check                Version, CHANGELOG, Plugin-Versionen prüfen

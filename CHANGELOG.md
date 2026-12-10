@@ -33,6 +33,20 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   maskiert, Einzug ab Frage 10). Die Markdown-Dateien im Wurzelordner sind formatiert, und der Selbsttest prüft sie
   mit `prettier --check`
 
+### Geändert
+
+- **Ohne Secret kein Update-PR (#136):** «Blueprint aktualisieren» und «Pakete aus Releases» legen ohne
+  `BLUEPRINT_ADMIN_TOKEN` keinen Pull Request mehr mit dem `GITHUB_TOKEN` an, sondern nennen den neuen Stand als
+  Hinweis und bleiben grün. Bisher scheiterten sie dann immer, weil der Blueprint «Allow GitHub Actions to create and
+  approve pull requests» bewusst ausschaltet
+- **Release-Regel im eigenen Workflow prüfen (#136):** Mit `versionierung.release_workflow` meldet die Konformität
+  «Release-Regel im eigenen Workflow» als nicht bestanden, wenn der Workflow `release.py regel-pruefen` oder
+  `meilenstein-abschliessen` nicht aufruft (nicht bei `meilenstein_pflicht = false`)
+- **Doku nachgeführt (#136):** Token-Aussage in README und Webseite, Anzahl Fragen der Start-Checkliste, Renovate in
+  README, CHECKLISTE, GITHUB-ABLAUF und Liste «Von Hand» (Renovate-App), Release-Regel, DEV/Beta/Stempel und eigener
+  Release-Workflow in der CHECKLISTE, alle Workflows in GITHUB-ABLAUF Abschnitt 6, `--ziel` in den KI-Anweisungen,
+  Stufe `rc` in der Hilfe von `release.py`. Label `abhaengigkeiten` beschreibt auch Renovate und Pakete aus Releases
+
 ## [0.10.0] – 2026-12-10
 
 ### Neu

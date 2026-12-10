@@ -68,7 +68,7 @@ zusatzvorlagen = []
 # GitHub-Standard-Labels (bug, enhancement, …) entfernen
 standard_labels_entfernen = true
 # Eigene zusätzliche Labels: { name = "…", farbe = "rrggbb", beschreibung = "…" }
-zusatzlabels = []
+zusatzlabels = [{ name = "barrierefreiheit", farbe = "f143ab", beschreibung = "Hindernis für Menschen mit Behinderungen (Webseite, Formulare)" }]
 
 [meilensteine]
 # Sammlungen Fehler / Verbesserungen / Funktionen anlegen und neue Issues danach zuordnen

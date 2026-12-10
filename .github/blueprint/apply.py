@@ -58,7 +58,7 @@ KIND_LABELS = [
     ("doku", "0075ca", "Dokumentation"),
     ("sicherheit", "b60205", "Sicherheit und Datenschutz"),
     ("duplikat", "cfd3d7", "Gibt es schon"),
-    ("abhaengigkeiten", "0366d6", "Aktualisierung von Abhängigkeiten (Dependabot)"),
+    ("abhaengigkeiten", "0366d6", "Aktualisierung von Abhängigkeiten (Dependabot, Renovate, Pakete aus Releases)"),
     ("wird nicht umgesetzt", "ffffff", "Bewusst abgelehnt"),
     ("blueprint", "c2e0c6", "Abweichung von den Blueprint-Vorgaben (Workflow «Konformität prüfen»)"),
 ]

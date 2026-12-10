@@ -361,6 +361,14 @@ def check_versioning(cfg: dict, files) -> list[dict]:
                        BESTANDEN if da else NICHT,
                        ("" if not eigen else "versionierung.release_workflow") if da else
                        ("apply.py anwenden" if not eigen else f"{datei} fehlt – versionierung.release_workflow prüfen")))
+    if eigen and da and cfg.get("versionierung", {}).get("meilenstein_pflicht", True):
+        # Release-Regel (#120) gilt mit eigenem Workflow nur, wenn er release.py aufruft (#124, #136)
+        text = files.read(datei) or ""
+        fehlt = [a for a in ("regel-pruefen", "meilenstein-abschliessen") if a not in text]
+        out.append(_result(g, "Release-Regel im eigenen Workflow", NICHT if fehlt else BESTANDEN,
+                           f"{eigen} ruft «release.py {' / '.join(fehlt)}» nicht auf (docs/GITHUB-ABLAUF.md, "
+                           "«Eigener Release-Workflow»); sonst versionierung.meilenstein_pflicht = false" if fehlt else
+                           "regel-pruefen und meilenstein-abschliessen"))
     return out
 
 

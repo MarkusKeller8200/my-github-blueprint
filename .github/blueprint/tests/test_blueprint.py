@@ -194,6 +194,18 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(ergebnis["Eigener Release-Workflow installer.yml"]["status"], k.BESTANDEN)
         ergebnis = {e["regel"]: e for e in k.check_versioning(eigen, Dateien(set()))}
         self.assertEqual(ergebnis["Eigener Release-Workflow installer.yml"]["status"], k.NICHT)
+        regel = "Release-Regel im eigenen Workflow"
+        ergebnis = {e["regel"]: e for e in k.check_versioning(eigen, Dateien({".github/workflows/installer.yml"}))}
+        self.assertEqual(ergebnis[regel]["status"], k.NICHT, "#136: ohne Aufrufe")
+        aufrufe = "release.py regel-pruefen X; release.py meilenstein-abschliessen X"
+
+        class MitAufruf(Dateien):
+            def read(self, name):
+                return aufrufe if name in self.namen else None
+        ergebnis = {e["regel"]: e for e in k.check_versioning(eigen, MitAufruf({".github/workflows/installer.yml"}))}
+        self.assertEqual(ergebnis[regel]["status"], k.BESTANDEN)
+        aus = {"versionierung": {**eigen["versionierung"], "meilenstein_pflicht": False}}
+        self.assertNotIn(regel, {e["regel"] for e in k.check_versioning(aus, Dateien({".github/workflows/installer.yml"}))})
 
     def test_renovate_interne_pakete(self):
         import json as j
