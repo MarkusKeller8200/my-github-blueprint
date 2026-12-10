@@ -7,6 +7,7 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 ## [Unveröffentlicht]
 
 ### Neu
+
 - **Eigener Release-Workflow (#124):** `versionierung.release_workflow` nennt den Workflow, der Tag und Release
   anlegt. Standard ist `"release.yml"` des Blueprints. Mit einem eigenen Workflow (z. B. `"installer.yml"` eines
   Desktop-Projekts, der das Release selbst erstellt) kommt `release.yml` nicht ins Projekt (vorhanden = Ballast), und
@@ -25,10 +26,17 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   `packaging/release.py`. Mit eigener CI bleibt `pruefungen` aus (`[ci] aktiv = false`), `release_nach` und
   `pflicht_pruefungen` nennen diesen Workflow bzw. seine Jobs; mit eigenem Release-Workflow setzt sie
   `release_workflow`, `release_befehl` und lässt `release_dateien` leer. Neue Repositorys: wie bisher
+- **Webseite einmal ausliefern (#133):** «Projekte-Übersicht» baut die Webseite nur noch neu, wenn sich die Daten
+  der Übersicht (ohne Prüfzeit) geändert haben (`konformitaet.py --uebersicht-vergleich`). «blueprint-site»
+  wiederholt den Deploy einmal nach 45 Sekunden, wenn GitHub das Artefakt noch nicht findet
+- **Markdown wie Prettier (#134):** `start.py --markdown` schreibt die Start-Checkliste prettier-konform (Stern
+  maskiert, Einzug ab Frage 10). Die Markdown-Dateien im Wurzelordner sind formatiert, und der Selbsttest prüft sie
+  mit `prettier --check`
 
 ## [0.10.0] – 2026-12-10
 
 ### Neu
+
 - **Release-Regel (#120):** Eine finale Version `X.Y.Z` entsteht nur, wenn ihr Release-Meilenstein «X.Y.Z – …»
   existiert, alle Issues darin geschlossen sind und keines mehr auf `_3 Beta-Test` steht. Sonst legt `release.yml`
   kein Tag an und nennt den Grund; der nächste Push holt es nach. Nach dem finalen Release schliesst der Workflow den
@@ -47,12 +55,14 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   ohne `APP_STUFE` gilt `dev`
 
 ### Geändert
+
 - **Blueprint-Version:** Vorabversionen `X.Y.Z-beta.N` sind erlaubt (Einträge unter «Unveröffentlicht», Abschnitt
   erst mit der finalen Version), DEV-Versionen nie
 
 ## [0.9.0] – 2026-12-10
 
 ### Neu
+
 - **Pakete aus GitHub-Releases aktuell halten:** Neuer Workflow «Pakete aus Releases» (`paket-releases.yml`,
   `paket_releases.py`) für Pakete, die ein Projekt als Datei aus einem GitHub-Release bezieht
   (`…/releases/download/vX.Y.Z/…tgz` in `package.json`) und die Dependabot nicht erkennt. Täglich: neuestes Release
@@ -69,6 +79,7 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 ## [0.8.2] – 2026-12-08
 
 ### Behoben
+
 - **Projekte-Übersicht bei API-Limit (#115):** Melden sich mehrere Projekte kurz nacheinander, kann das Kontingent von
   `BLUEPRINT_LESE_TOKEN` erschöpft sein. Bisher galten dann alle danach geprüften Repositorys als «nicht mit dem
   Blueprint eingerichtet» und verschwanden von der Seite «Projekte». Jetzt gilt ein Repository nur als nicht
@@ -79,6 +90,7 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 ## [0.8.1] – 2026-12-07
 
 ### Behoben
+
 - **Bestehende Rulesets werden ergänzt (#111):** «Einstellungen anwenden» bzw. `apply.py` legte das Ruleset
   «Standard-Branch schützen» nur an, wenn es fehlte; später hinzugekommene Regeln wie die Pflicht-Prüfungen aus
   `[repository] pflicht_pruefungen` kamen in älteren Projekten nie an (Konformität «Pflicht-Prüfungen vor dem Merge»
@@ -90,6 +102,7 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 ## [0.8.0] – 2026-12-07
 
 ### Neu
+
 - **Projekte melden sich beim Blueprint (#109):** Der Workflow «Konformität prüfen» läuft auch nach dem Merge eines
   Update-PRs (Änderung an `.github/blueprint/VERSION`) und meldet danach das Ergebnis per `repository_dispatch`
   («projekt-gemeldet») an my-github-blueprint. Dort startet «Projekte-Übersicht», prüft alle Projekte mit dem eigenen
@@ -102,6 +115,7 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 ## [0.7.4] – 2026-12-07
 
 ### Behoben
+
 - **CodeQL erweitert legt akzeptierte Funde nicht mehr neu an:** `codeql_issues.py` liest alle CodeQL-Issues (offen und
   geschlossen) und überspringt Funde, deren Issue als «Nicht geplant» geschlossen ist. Bisher kamen verworfene Funde
   nach jedem Lauf auf `main` als neue Issues zurück, weil die SARIF-Datei die Verwerfung im Security-Tab nicht kennt.
@@ -110,6 +124,7 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 ## [0.7.3] – 2026-12-07
 
 ### Geändert
+
 - **Issue «Projekte: Übersicht» nur bei Befunden (#105):** Der Workflow «Projekte-Übersicht» hält das Issue nur offen,
   solange mindestens ein Projekt Pflichtregeln nicht besteht; sind alle in Ordnung, wird es aktualisiert und
   geschlossen. Die Seite «Projekte» wird bei jeder Prüfung neu gebaut und liest die Daten auch aus dem geschlossenen
@@ -118,6 +133,7 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 ## [0.7.2] – 2026-12-06
 
 ### Neu
+
 - **Projekte-Übersicht auf der Webseite (#101):** Die neue Seite «Projekte» der Blueprint-Webseite zeigt für jedes
   Projekt den Blueprint-Stand, bestandene und nicht bestandene Pflichtregeln und die offenen Regeln. Der Workflow
   «Projekte-Übersicht» läuft neu zusätzlich dienstags und baut nach jeder Prüfung die Webseite neu; die Daten stehen
@@ -132,11 +148,12 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   «Prüfen», z. B. damit Desktop-Tests keinen echten Schlüsselbund abfragen
 
 ### Behoben
+
 - **CodeQL erweitert neben dem Standard-Setup (#90):** Der Job `plan` erkennt das eingeschaltete Standard-Setup auch
   ohne Administrationsrecht: mit dem Secret `BLUEPRINT_ADMIN_TOKEN`, sonst anhand der letzten Analysen. Ist es nicht
   feststellbar, gibt es eine Warnung statt der stillen Annahme «aus»
 - **Formatierer-konforme Dateien (#91):** Markdown und JSON, die `start.py`, `apply.py`, `release.py` und
-  `third_party.py` schreiben (u. a. docs/*.md, SECURITY.md, docs/third-party.json), bestehen `prettier --check`:
+  `third_party.py` schreiben (u. a. docs/\*.md, SECURITY.md, docs/third-party.json), bestehen `prettier --check`:
   Tabellen werden nach dem Einsetzen der Werte ausgerichtet, JSON mit 2 Leerzeichen. Der Selbsttest prüft das an einem
   Beispielprojekt (Web und Desktop)
 - **Erstes Einrichten bestehender Projekte (#92):** «Einstellungen anwenden» bricht bei `admin_issue = 0` nicht mehr ab;
@@ -148,24 +165,28 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 ## [0.7.1] – 2026-12-06
 
 ### Geändert
+
 - Herkunft und Beispiele anonymisiert: Webseite und README nennen statt des Schulprojekts eine «Schul-Webanwendung»,
   der Beispielname in Start-Checkliste, `start.py` und `blueprint.toml` heisst «Schul-Intranet» (#99)
 
 ## [0.7.0] – 2026-12-06
 
 ### Neu
+
 - **Ausnahmen mit Begründung (#94):** Bei proprietärer Lizenz (`projekt.lizenz = "proprietär"`, neu als Antwort in der
   Start-Checkliste) entfallen FUNDING.yml, docs/UNTERSTUETZEN.md und die Unterstützungsknöpfe; LICENSE wird als kurzer
   Text «Alle Rechte vorbehalten» mit Inhaber angelegt. Ab Schutzbedarf «vertraulich» ist GitHub Pages freiwillig, weil
   die Seite auch bei privaten Repositorys öffentlich ist. Die Konformität zeigt beides als «nicht anwendbar»
 
 ### Geändert
+
 - Blueprint-Webseite zeigt den Stand seit 0.3: Aktualisieren per Pull Request, Projekte-Übersicht, Ausnahmen, Pins,
   Release-Texte und Prettier; beim Anwenden ist das Secret `BLUEPRINT_ADMIN_TOKEN` ein eigener Schritt (#95)
 
 ## [0.6.1] – 2026-12-06
 
 ### Behoben
+
 - **Workflows Prettier-konform (#88):** Alle Workflows und Workflow-Vorlagen, die der Blueprint in Projekte bringt,
   bestehen `prettier --check`; Web-Projekte mit Prettier-Prüfung (z. B. markussxch) scheitern am Update-PR nicht mehr.
   Der Selbsttest prüft das mit einem eigenen Job «prettier»
@@ -173,11 +194,13 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 ## [0.6.0] – 2026-12-06
 
 ### Geändert
+
 - **Sichtbarkeit von GitHub übernehmen (#78):** Fehlt `repository.sichtbarkeit` bzw. legt `apply.py` die Konfiguration
   neu an, gilt die Sichtbarkeit auf GitHub (statt «privat» aus der Vorlage); nur ein ausdrücklich konfigurierter
   Widerspruch führt weiter zu ✗ Sichtbarkeit
 
 ### Behoben
+
 - Unter Windows zeigen Meldungen Pfade einheitlich mit `/` (#79)
 - Deploy-Key: sauberer Dateiname aus dem Titel, z. B. `~/.ssh/server-pull` statt `server-–-pull` (#80)
 - Der Probelauf mit `--aktualisieren` prüft die ergänzte Konfiguration und meldet eine fehlende Start-Checkliste wie
@@ -186,6 +209,7 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 ## [0.5.0] – 2026-12-06
 
 ### Neu
+
 - **Aktualisieren per Pull Request im Projekt (#54):** Der Workflow «Blueprint aktualisieren» (montags und von Hand,
   `[aktualisieren] workflow`) vergleicht `.github/blueprint/VERSION` mit dem neuesten Release des Blueprints und schlägt
   einen neueren Stand als Pull Request «Blueprint X.Y.Z übernehmen» vor: Änderungen, Release-Notes seit dem eigenen
@@ -194,6 +218,7 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   `GITHUB_TOKEN` allein ohne Workflow-Dateien. Repository-Einstellungen bleiben bei «Einstellungen anwenden»
 
 ### Geändert
+
 - **Eigene Anpassungen bleiben (#54):** `apply.py --aktualisieren` ersetzt eine Laufzeitdatei nicht mehr, wenn sie im
   Projekt gegenüber dem früheren Blueprint-Stand (Commit in `.github/blueprint/VERSION`) angepasst wurde, sondern
   meldet einen Konflikt; `--ueberschreiben` ersetzt weiterhin. In bestehenden Workflow-Vorlagen werden mit
@@ -205,6 +230,7 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 ## [0.4.0] – 2026-12-06
 
 ### Neu
+
 - **Übersicht über alle Projekte (#53):** `konformitaet.py --alle OWNER` zeigt je Repository den Blueprint-Stand (⚠ wenn
   nicht aktuell), die Zahl der bestandenen und nicht bestandenen Pflichtregeln und die offenen Regeln; archivierte
   Repositorys, Forks und der Blueprint selbst fehlen. Der monatliche Workflow «Projekte-Übersicht» im Blueprint schreibt
@@ -216,11 +242,13 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 ## [0.3.0] – 2026-12-06
 
 ### Neu
+
 - **Release-Texte aus dem CHANGELOG nachführen (#52):** Der Workflow «release» gleicht bei jedem Push die Texte
   bestehender Releases mit ihrem CHANGELOG-Abschnitt ab und führt sie nach; angehängte Dateien und der Zusatz nach
   «---» (Prüfsummen, SBOM, VirusTotal) bleiben. Umbrochene Zeilen werden für GitHub zusammengezogen
 
 ### Geändert
+
 - **Actions in Workflow-Vorlagen immer aktuell (#51):** `apply.py` setzt beim Anwenden in jeder Workflow-Vorlage den
   Stand ein, den Dependabot in den Workflows des Blueprints hält; Vorlagen müssen nicht mehr von Hand nachgezogen
   werden. Actions, die nur in Vorlagen vorkommen, stehen in `vorlagen-pins.yml` (Job läuft nie). Projekte erhalten
@@ -229,16 +257,19 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 ## [0.2.1] – 2026-12-06
 
 ### Neu
+
 - **Webseite mit Version und Release-Notes:** Die Blueprint-Seite zeigt die aktuelle Version und die Neuerungen; die
   Seite `versionen.html` listet alle Versionen mit den Notes aus diesem CHANGELOG. `site_bauen.py` baut beides, der
   Workflow «blueprint-site» läuft auch bei Änderungen an VERSION und CHANGELOG. In Projekte kommt davon nichts
 
 ### Geändert
+
 - CHANGELOG 0.2.0: doppelter Abschnitt «Neu» zusammengeführt
 
 ## [0.2.0] – 2026-12-06
 
 ### Neu
+
 - **Jede Änderung bekommt eine Version:** Ändert ein Pull Request etwas, das in Projekte kommt oder sie einrichtet,
   verlangt der Selbsttest (Job «Blueprint-Version», `versionspruefung.py`) eine höhere `.github/blueprint/VERSION` und
   einen CHANGELOG-Abschnitt dafür; nach dem Merge entsteht das Release. Projekte vermerken den übernommenen Stand
@@ -287,11 +318,13 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   nie Branches mit offenem Pull Request. Gilt für PRs auf jeden Ziel-Branch, nicht nur main
 
 ### Entfernt
+
 - **Ordner `sponsoring/`** (Texte und Bilder für die Profile auf GitHub Sponsors und Ko-fi): gehört zum
   Internetauftritt und liegt neu im privaten Repo `markussxch-medien` unter `markussxch/ko-fi-sponsors/`. Im Blueprint
   bleiben `FUNDING.yml`, die Vorlage `docs/UNTERSTUETZEN.md` und die Knöpfe, die jedes Projekt bekommt
 
 ### Behoben
+
 - «Einstellungen anwenden» im Probelauf: Die Actions-Richtlinie meldete einen Fehler (409), solange «ausgewählte
   Actions» noch nicht gesetzt war; jetzt wird sie nur geplant
 - Konformität prüft jetzt den **Branch- und Tag-Schutz** (Gruppe «Schutz»: Ruleset für den Standard-Branch, Versions-Tags
@@ -303,6 +336,7 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 ## [0.1.0] – 2026-11-29
 
 ### Neu
+
 - Start-Checkliste vor dem Einrichten und vor dem Grundgerüst, mit Antworten zum Anklicken; Zielgruppe, öffentliche
   Organe, Schutzbedarf, Topics, Website und Umgebungen (DEV/TEST/PROD)
 - Ziel-Repository ohne Ballast: nur die Dateien der eingeschalteten Funktionen (Manifest), `--aufraeumen` (#4)
@@ -316,6 +350,7 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 - Marke bzw. CI-Farben im Vorschaubild (#30)
 
 ### Geändert
+
 - Release-Gate: kein Release ohne vorausgehende Prüfung, Pflichtprüfungen auf vorhandene Workflows abgestimmt (#20, #21)
 - Actions auf Commit-SHA gepinnt (#9), Dependabot für den Blueprint (#8), Selbsttests (#7)
 - Desktop-Vorgaben in der Start-Checkliste vervollständigt (#12), keine Platzhalter-Secrets (#11)
@@ -323,6 +358,7 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 - README als kurzer Einstieg (#16); Befunde aus dem ersten Praxistest umgesetzt (#27)
 
 ### Behoben
+
 - Beispielwerte für das Deployment wurden in jedes Projekt übernommen (#5)
 - Desktop: `release_nach` nannte den Workflow «installer», den es nicht gab (#6)
 - milestone-admin funktionierte nicht in Repositorys von Organisationen (#10)

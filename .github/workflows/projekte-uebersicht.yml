@@ -64,6 +64,20 @@ jobs:
           if [ -s "$RUNNER_TEMP/uebersicht.md" ]; then
             echo "datei=$RUNNER_TEMP/uebersicht.md" >> "$GITHUB_OUTPUT"
           fi
+      - name: Hat sich die Übersicht geändert?
+        id: vergleich
+        if: ${{ steps.pruefen.outputs.datei != '' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          DATEI: ${{ steps.pruefen.outputs.datei }}
+        run: |
+          # #133: Webseite nur neu bauen, wenn sich die Daten (ohne Prüfzeit) geändert haben – sonst lief sie nach
+          # jedem Merge doppelt (Push und Übersicht) und der Deploy kollidierte
+          gh api "repos/$REPO/issues?state=all&labels=uebersicht&per_page=100" \
+            --jq '[.[] | select(.body // "" | contains("blueprint:uebersicht-daten"))][0].body // ""' \
+            > "$RUNNER_TEMP/alt.md" || : > "$RUNNER_TEMP/alt.md"
+          python3 .github/blueprint/konformitaet.py --uebersicht-vergleich "$RUNNER_TEMP/alt.md" "$DATEI" >> "$GITHUB_OUTPUT"
       - name: "Issue «Projekte: Übersicht»"
         if: ${{ steps.pruefen.outputs.datei != '' }}
         env:
@@ -71,7 +85,7 @@ jobs:
           DATEI: ${{ steps.pruefen.outputs.datei }}
         run: python3 .github/blueprint/konformitaet.py --uebersicht-issue "$DATEI"
       - name: Webseite neu bauen
-        if: ${{ steps.pruefen.outputs.datei != '' }}
+        if: ${{ steps.pruefen.outputs.datei != '' && steps.vergleich.outputs.geaendert != 'nein' }}
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}

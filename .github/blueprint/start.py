@@ -827,7 +827,7 @@ def markdown() -> str:
            "beantwortet – vom Blueprint aus im Terminal mit `python3 .github/blueprint/start.py --ziel ../projekt` oder im",
            "Gespräch mit Claude. Aus den Antworten entstehen im Ziel die Werte in `.github/blueprint.toml` und der Steckbrief",
            "`docs/PROJEKTSTART.md`. Solange",
-           "`[start] erledigt = false` gilt, richtet `apply.py` nichts ein (nur Probelauf). Pflichtfragen sind mit * markiert.",
+           "`[start] erledigt = false` gilt, richtet `apply.py` nichts ein (nur Probelauf). Pflichtfragen sind mit \\* markiert.",
            "", "**Antworten zum Anklicken:** Fast jede Frage bietet Antworten zur Auswahl (im Terminal als Nummern, mit Claude",
            "als Klick-Antworten in Runden zu höchstens vier Fragen, `start.py --runde`). «Andere» bzw. eine eigene Eingabe",
            "geht immer. Freitext sind nur Name, Zweck, Nichtziele und erste Funktionen.", "",
@@ -839,7 +839,7 @@ def markdown() -> str:
             part = q["teil"]
             out += ["", f"## {part}", ""]
         n += 1
-        star = " *" if q.get("pflicht") is True else (" (* wenn öffentlich)" if callable(q.get("pflicht")) else "")
+        star = " \\*" if q.get("pflicht") is True else (" (\\* wenn öffentlich)" if callable(q.get("pflicht")) else "")
         line = f"{n}. **{q['frage']}**{star}"
         if q.get("optionen"):
             line += f" – {' · '.join(q['optionen'])}" + (" (mehrere möglich)" if q["typ"] == "mehrfach" else "")
@@ -855,8 +855,8 @@ def markdown() -> str:
             line += f" _({q.get('wenn_text', 'nur wenn zutreffend')})_"
         out.append(line)
         if q.get("hilfe"):
-            out.append(f"   <br>{q['hilfe']}")
-    return "\n".join(out) + "\n"
+            out.append(" " * len(f"{n}. ") + f"<br>{q['hilfe']}")   # Einzug wie Prettier (ab Nummer 10 vier Leerzeichen)
+    return formatieren.markdown("\n".join(out) + "\n")             # wie Prettier (#134)
 
 
 def template() -> str:
