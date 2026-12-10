@@ -38,20 +38,21 @@
       <li><strong>Freigeben</strong><br>Nur die/der Verantwortliche: <span class="label" style="background:#7ee08a">_1 bereit</span></li>
       <li><strong>Umsetzen</strong><br>Commits mit <code>Refs #n</code>: <span class="label" style="background:#8fb8f5">_2 in Arbeit</span></li>
       <li><strong>Testen</strong><br>Testliste «Zum Testen abhaken»: <span class="label" style="background:var(--s4)">_3 Beta-Test</span></li>
-      <li><strong>Veröffentlichen</strong><br>Nach Freigabe: Version setzen, der Workflow legt Tag und Release an.</li>
+      <li><strong>Veröffentlichen</strong><br>Meilenstein = Version: Ist der Meilenstein leer und nichts mehr auf <code>_3 Beta-Test</code>, Version setzen. Der Workflow legt Tag und Release an, schliesst den Meilenstein und legt den nächsten an.</li>
     </ol>
   </section>
 
   <section>
-    <h2>Neu seit Version 0.3</h2>
+    <h2>Neu seit Version 0.3 <span class="muted">(neueste zuerst)</span></h2>
     <div class="grid">
-      <div class="card neu"><h3>Aktualisieren per Pull Request</h3><p>Der Workflow «Blueprint aktualisieren» prüft jeden Montag, ob es einen neuen Blueprint-Stand gibt, und schlägt ihn als Pull Request mit den Release-Notes vor. Im Projekt angepasste Dateien werden nicht überschrieben, sondern als Konflikt gemeldet.</p></div>
-      <div class="card neu"><h3>Übersicht über alle Projekte</h3><p>Die Seite <a href="projekte.html">Projekte</a> und ein Issue im Blueprint zeigen für jedes Repository den übernommenen Blueprint-Stand und das Ergebnis der Konformität. Seit 0.8.0 melden sich die Projekte nach ihrer Prüfung und nach jedem Update selbst, und die Seite wird gleich nachgeführt. Private Repositorys erscheinen nur als Anzahl.</p></div>
+      <div class="card neu"><h3>Release-Regel: DEV, Beta, Stabil</h3><p>Seit 0.10.0: Eine finale Version entsteht erst, wenn ihr Meilenstein «X.Y.Z – …» keine offenen Issues mehr hat und keines auf <code>_3 Beta-Test</code> steht; danach schliesst der Workflow ihn und legt den nächsten an. DEV-Versionen <code>X.Y.Z-dev.N</code> gehen nur auf DEV und bekommen nie ein Release, Vorabversionen <code>X.Y.Z-beta.N</code> nur auf TEST, PROD bekommt nur finale Versionen. <code>release.py build-info</code> liefert der Anwendung Version, Stufe und Commit für den Stempel hinter der Version.</p></div>
+      <div class="card neu"><h3>KI-Anweisungen zum Kopieren</h3><p>Die Seite <a href="ki-anweisungen.html">KI-Anweisungen</a> enthält Texte, mit denen ein KI-Agent ein Projekt einrichtet oder auf den aktuellen Blueprint nachzieht. Sie nennen keine feste Version: Der Agent liest den Stand selbst aus dem Blueprint.</p></div>
+      <div class="card neu"><h3>Status-Labels räumen sich ab</h3><p>Seit 0.9.0: Wird ein Issue mit vollständig abgehakter Testliste geschlossen, verschwinden <code>_1 bereit</code>, <code>_2 in Arbeit</code> und <code>_3 Beta-Test</code>. Ist noch ein Kästchen offen, öffnet der Workflow das Issue wieder und schreibt einen Kommentar.</p></div>
+      <div class="card neu"><h3>Pakete aus GitHub-Releases</h3><p>Seit 0.9.0: Bezieht ein Projekt ein Paket als Datei aus einem GitHub-Release, schlägt der Workflow «Pakete aus Releases» eine neue Version als Pull Request vor, mit den CHANGELOG-Einträgen seither. Eingeschaltet mit <code>[paket_releases]</code>.</p></div>
+      <div class="card neu"><h3>Übersicht über alle Projekte</h3><p>Die Seite <a href="projekte.html">Projekte</a> und ein Issue im Blueprint zeigen für jedes Repository den übernommenen Blueprint-Stand und das Ergebnis der Konformität. Seit 0.8.0 melden sich die Projekte nach ihrer Prüfung und nach jedem Update selbst. Seit 0.8.2 bleibt die Seite bei erschöpftem API-Limit unverändert, statt Projekte wegzulassen. Private Repositorys erscheinen nur als Anzahl.</p></div>
+      <div class="card neu"><h3>Aktualisieren per Pull Request</h3><p>Der Workflow «Blueprint aktualisieren» prüft jeden Montag, ob es einen neuen Blueprint-Stand gibt, und schlägt ihn als Pull Request mit den Release-Notes vor. Im Projekt angepasste Dateien werden nicht überschrieben, sondern als Konflikt gemeldet. Ein Testprojekt mit <code>[aktualisieren] kanal = "beta"</code> bekommt auch Vorabversionen.</p></div>
       <div class="card neu"><h3>Ausnahmen mit Begründung</h3><p>Proprietäre Repositorys brauchen keine Sponsor-Seite und bekommen eine kurze LICENSE «Alle Rechte vorbehalten». Ab Schutzbedarf «vertraulich» ist GitHub Pages freiwillig, weil die Seite öffentlich wäre.</p></div>
       <div class="card neu"><h3>Sauber in jedem Projekt</h3><p>Actions sind auf Commit-SHA gepinnt und werden beim Aktualisieren nachgeführt, Release-Texte werden aus dem CHANGELOG nachgetragen, und alle Workflows bestehen <code>prettier --check</code>. Die Sichtbarkeit kommt von GitHub, wenn sie nicht konfiguriert ist.</p></div>
-      <div class="card neu"><h3>Status-Labels räumen sich ab</h3><p>Seit 0.9.0: Wird ein Issue mit vollständig abgehakter Testliste geschlossen, verschwinden <code>_1 bereit</code>, <code>_2 in Arbeit</code> und <code>_3 Beta-Test</code>. Ist noch ein Kästchen offen, wird das Issue wieder geöffnet und kommentiert.</p></div>
-      <div class="card neu"><h3>Pakete aus GitHub-Releases</h3><p>Seit 0.9.0: Bezieht ein Projekt ein Paket als Datei aus einem GitHub-Release, schlägt der Workflow «Pakete aus Releases» eine neue Version als Pull Request vor, mit den CHANGELOG-Einträgen seither. Eingeschaltet mit <code>[paket_releases]</code>.</p></div>
-      <div class="card neu"><h3>Release-Regel: DEV, Beta, Stabil</h3><p>Seit 0.10.0: Eine finale Version entsteht erst, wenn ihr Meilenstein keine offenen Issues mehr hat und keines auf <code>_3 Beta-Test</code> steht; danach wird er geschlossen und der nächste angelegt. DEV-Versionen <code>X.Y.Z-dev.N</code> gehen nur auf DEV, Vorabversionen <code>X.Y.Z-beta.N</code> nur auf TEST, PROD bekommt nur finale Versionen. Die Anwendung zeigt die Stufe als Stempel hinter der Version.</p></div>
     </div>
     <p><a href="versionen.html">Alle Änderungen und Release-Notes</a></p>
   </section>
@@ -62,7 +63,7 @@
       <div class="card"><h3>Start-Checkliste</h3><p>36 Grundfragen vor dem Einrichten und vor dem Grundgerüst – im Terminal oder mit Claude. Die Antworten füllen die Konfiguration und den Steckbrief <code>docs/PROJEKTSTART.md</code>.</p></div>
       <div class="card"><h3>Desktop und Web</h3><p>Ein Schalter <code>projekt.art</code>: Browser oder Betriebssystem im Fehlerformular, passende Zielsysteme für die Tests, Installer am Release, Versionstabelle in SECURITY.md.</p></div>
       <div class="card"><h3>Issue-Formulare</h3><p>Fehler, Verbesserung, Funktion, optional Plugin, GUI und Übersetzung – mit Bereich, Plattform, Datenschutz-Hinweis und automatischem Label.</p></div>
-      <div class="card"><h3>Labels und Meilensteine</h3><p>Deutsche Art- und Status-Labels, Sammlungen mit automatischer Zuordnung, Meilensteine per Kommentar verwalten.</p></div>
+      <div class="card"><h3>Labels und Meilensteine</h3><p>Deutsche Art- und Status-Labels, Sammlungen mit automatischer Zuordnung, Release-Meilensteine mit dem Namen der Version, Meilensteine per Kommentar verwalten.</p></div>
       <div class="card"><h3>Versionen und Releases</h3><p>SemVer, Keep a Changelog, DEV-Versionen und Vorabversionen, Tag und GitHub-Release erst nach grünen Prüfungen und mit leerem Meilenstein – auf Wunsch mit Installern, SHA256SUMS und VirusTotal-Prüfung.</p></div>
       <div class="card"><h3>Prüfungen und Pflege</h3><p>Tests auf allen Zielsystemen mit Fehlern als Anmerkung, CodeQL-Funde als Issues, monatliche Prüfung der Fremdkomponenten, Aufräumen alter Durchläufe.</p></div>
       <div class="card"><h3>Repository-Einstellungen</h3><p>Pull Requests, Rulesets, Actions-Richtlinien, Umgebungen, Advanced Security, Secrets, Deploy-Keys – privat und öffentlich unterschiedlich.</p></div>
@@ -82,7 +83,7 @@
           <li>Start-Checkliste: <code>start.py --ziel ../projekt</code></li>
           <li><code>apply.py --ziel ../projekt --probelauf</code>, danach ohne Probelauf</li>
           <li>Prüfen, committen, die Liste «von Hand» abarbeiten</li>
-          <li>Secret <code>BLUEPRINT_ADMIN_TOKEN</code> eintragen – danach kommen neue Stände jeden Montag als Pull Request</li>
+          <li>Secrets <code>BLUEPRINT_ADMIN_TOKEN</code> und <code>BLUEPRINT_MELDE_TOKEN</code> eintragen – danach kommen neue Stände jeden Montag als Pull Request, und das Projekt meldet sich auf der Seite «Projekte»</li>
         </ol>
         <p>Ins Projekt kommt nur, was es braucht – Werkzeuge und Vorlagen bleiben im Blueprint.</p>
       </div>
@@ -100,7 +101,7 @@ python3 .github/blueprint/apply.py \
 </main>
 
 <footer>
-  <div class="wrap">Entstanden aus TagStudio und einer Schul-Webanwendung · <a href="https://github.com/MarkusKeller8200/my-github-blueprint">github.com/MarkusKeller8200/my-github-blueprint</a> · <a href="versionen.html">Version {{version}}</a> · <a href="https://github.com/MarkusKeller8200/my-github-blueprint/blob/main/LICENSE">MIT-Lizenz</a> · Unterstützen: <a href="https://github.com/sponsors/MarkusKeller8200">GitHub Sponsors</a>, <a href="https://ko-fi.com/markussxch">Ko-fi</a></div>
+  <div class="wrap">Entstanden aus TagStudio und einer Schul-Webanwendung · <a href="https://github.com/MarkusKeller8200/my-github-blueprint">github.com/MarkusKeller8200/my-github-blueprint</a> · <a href="versionen.html">Version {{version}}</a> · <a href="ki-anweisungen.html">KI-Anweisungen</a> · <a href="https://github.com/MarkusKeller8200/my-github-blueprint/blob/main/LICENSE">MIT-Lizenz</a> · Unterstützen: <a href="https://github.com/sponsors/MarkusKeller8200">GitHub Sponsors</a>, <a href="https://ko-fi.com/markussxch">Ko-fi</a></div>
 </footer>
 </body>
 </html>
