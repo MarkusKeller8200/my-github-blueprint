@@ -140,11 +140,12 @@ def uebersicht_html(daten: dict | None) -> str:
                 '«Projekte-Übersicht» die Repositorys geprüft hat (monatlich und von Hand, braucht das Secret '
                 '<code>BLUEPRINT_LESE_TOKEN</code>).</p>')
     aktuell = daten.get("blueprint") or ""
+    staende = {aktuell, daten.get("vorab") or ""} - {""}      # Testprojekte auf der aktuellen Beta gelten als aktuell (#138)
     projekte = sorted(daten["projekte"], key=lambda p: (-int(p.get("nicht", 0)), p["repo"].lower()))
     privat = daten.get("privat") or {}
     anzahl = len(projekte) + int(privat.get("anzahl", 0))
     mit_offen = sum(1 for p in projekte if p.get("nicht")) + int(privat.get("offen", 0))
-    alt = sum(1 for p in projekte if aktuell and p.get("stand") != aktuell) + int(privat.get("alt", 0))
+    alt = sum(1 for p in projekte if aktuell and p.get("stand") not in staende) + int(privat.get("alt", 0))
     ok = anzahl - mit_offen
     kacheln = [(anzahl, "Projekte"), (ok, "alle Pflichtregeln erfüllt"), (mit_offen, "mit offenen Pflichtregeln"),
                (alt, f"nicht auf {html.escape(aktuell) or 'dem aktuellen Stand'}")]
@@ -157,8 +158,9 @@ def uebersicht_html(daten: dict | None) -> str:
         bestanden, nicht = int(p.get("bestanden", 0)), int(p.get("nicht", 0))
         anteil = round(100 * bestanden / (bestanden + nicht)) if bestanden + nicht else 100
         stand = p.get("stand") or "–"
-        stand_html = (f'<span class="stand {"ok" if stand == aktuell else "alt"}" '
-                      f'title="{"aktuell" if stand == aktuell else "älterer Stand"}">{html.escape(stand)}</span>')
+        ist = stand in staende
+        stand_html = (f'<span class="stand {"ok" if ist else "alt"}" '
+                      f'title="{"aktuell" if ist else "älterer Stand"}">{html.escape(stand)}</span>')
         offen = p.get("offen") or []
         regeln = ("<details><summary>" + f"{len(offen)} offen</summary><ul>"
                   + "".join(f"<li>{html.escape(r)}</li>" for r in offen) + "</ul></details>") if offen else "✓ alles erfüllt"

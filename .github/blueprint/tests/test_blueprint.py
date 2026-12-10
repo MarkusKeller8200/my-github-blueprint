@@ -350,6 +350,35 @@ class Einzelteile(unittest.TestCase):
         self.assertIn("Workflow-Dateien sind nicht dabei", text)
         self.assertNotIn("Workflow-Dateien sind nicht dabei", a.pr_text("0.2.0", "0.4.0", "o/bp", "", ausgabe, True))
 
+    def test_aktualisieren_pr_nachholen(self):
+        """#138 (REV-008): Branch da, aber kein PR → nachholen; Branch mit PR (offen oder geschlossen) → nichts tun."""
+        from unittest import mock
+        import aktualisieren as a
+        antwort = lambda code, out="": subprocess.CompletedProcess([], code, out, "")
+        with mock.patch.object(a, "gh", return_value=antwort(0, '[{"html_url": "https://x/pull/7"}]')) as g:
+            self.assertEqual(a.vorhandene_prs("o/r", "blueprint/1.2.0"), ["https://x/pull/7"])
+            self.assertIn("state=all&head=o:blueprint/1.2.0", g.call_args.args[0])
+        with mock.patch.object(a, "gh", return_value=antwort(0, "[]")):
+            self.assertEqual(a.vorhandene_prs("o/r", "blueprint/1.2.0"), [])
+        with mock.patch.object(a, "gh", return_value=antwort(1)):
+            self.assertIsNone(a.vorhandene_prs("o/r", "blueprint/1.2.0"), "Abfrage gescheitert: nichts anlegen")
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            (root / ".github" / "blueprint").mkdir(parents=True)
+            (root / ".github" / "blueprint.toml").write_text("", encoding="utf-8")
+            (root / ".github" / "blueprint" / "VERSION").write_text("1.1.0 abc1234\n", encoding="utf-8")
+
+            def git(*args, **kw):
+                if args[:2] == ("ls-remote", "--tags"):
+                    return antwort(0, "x\trefs/tags/v1.2.0\n")
+                if args[:2] == ("ls-remote", "--heads"):
+                    return antwort(0, "x\trefs/heads/blueprint/1.2.0\n")
+                raise AssertionError(f"unerwartet: git {args}")
+            with mock.patch.object(a, "ROOT", root), mock.patch.object(a, "git", side_effect=git), \
+                    mock.patch.object(a, "vorhandene_prs", return_value=["https://x/pull/7"]), \
+                    mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "o/r"}):
+                self.assertEqual(a.main(), 0, "PR gibt es: nichts klonen, nichts anlegen")
+
     def test_projekte_uebersicht(self):
         import konformitaet as k
         z = lambda n: {k.BESTANDEN: 20, k.NICHT: n, k.NA: 0, k.OFFEN: 0}
@@ -407,6 +436,30 @@ class Einzelteile(unittest.TestCase):
             k.gh = alt
         wf = (SOURCE / ".github" / "workflows" / "blueprint-site.yml").read_text(encoding="utf-8")
         self.assertIn("state=all", wf, "Webseite liest auch das geschlossene Issue")
+
+    def test_projekte_uebersicht_beta(self):
+        """#138 (REV-005): in einer Beta-Phase gelten der finale Stand und die aktuelle Vorabversion als aktuell."""
+        from unittest import mock
+        import konformitaet as k
+        import site_bauen
+        z = {k.BESTANDEN: 20, k.NICHT: 0, k.NA: 0, k.OFFEN: 0}
+        rows = [{"repo": "o/stabil", "privat": False, "stand": "0.10.0", "zahlen": z, "offen": []},
+                {"repo": "o/test", "privat": False, "stand": "0.11.0-beta.3", "zahlen": z, "offen": []},
+                {"repo": "o/altbeta", "privat": False, "stand": "0.11.0-beta.2", "zahlen": z, "offen": []}]
+        with mock.patch.object(k, "vorabversion", return_value="0.11.0-beta.3"):
+            self.assertTrue(k.aktuell("0.11.0-beta.3", "0.10.0"))
+            self.assertTrue(k.aktuell("0.10.0", "0.10.0"))
+            self.assertFalse(k.aktuell("0.11.0-beta.2", "0.10.0"))
+            self.assertFalse(k.aktuell("", "0.10.0"))
+            body = k.uebersicht_markdown(rows, "0.10.0", "zeigen", "2026-12-10 21:00 UTC")
+            self.assertIn("davon 0 mit offenen Pflichtregeln und 1 nicht auf dem aktuellen Stand", body)
+            self.assertIn("| o/test | 0.11.0-beta.3 | ", body)
+            self.assertIn("| o/altbeta | 0.11.0-beta.2 ⚠ |", body)
+            seite = site_bauen.uebersicht_html(site_bauen.uebersicht_lesen(body))
+        self.assertIn('<span class="stand ok" title="aktuell">0.11.0-beta.3</span>', seite)
+        self.assertIn('<span class="stand alt" title="älterer Stand">0.11.0-beta.2</span>', seite)
+        with mock.patch.object(k, "vorabversion", return_value=""):
+            self.assertFalse(k.aktuell("0.11.0-beta.3", "0.10.0"), "ohne laufende Beta zählt nur der finale Stand")
 
     def test_projekte_uebersicht_auf_der_webseite(self):
         import konformitaet as k
@@ -1100,6 +1153,10 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(st.entscheiden({"labels": lab("_3 Beta-Test"), "body": offen, "state_reason": "not_planned"}),
                          ("abraeumen", ["_3 Beta-Test"], 0), "nicht geplant: nur abräumen")
         self.assertEqual(st.entscheiden({"labels": lab("fehler"), "body": fertig, "state_reason": "completed"}), ("nichts", [], 0))
+        self.assertEqual(st.entscheiden({"labels": lab("triage", "fehler"), "body": "", "state_reason": "not_planned"}),
+                         ("abraeumen", ["triage"], 0), "in der Triage geschlossen: triage weg (#138)")
+        import apply
+        self.assertEqual(st.STATUS_LABELS, [n for n, _, _ in apply.STATUS_LABELS], "dieselben Status-Labels wie apply.py")
         self.assertEqual(st.offene_kaestchen("```md\n- [ ] Beispiel\n```\n- [x] echt"), 0, "Codeblöcke zählen nicht")
         self.assertEqual(st.offene_kaestchen("Text mit - [ ] mitten im Satz"), 0)
         self.assertEqual(st.offene_kaestchen(None), 0)
@@ -1758,10 +1815,21 @@ class Ziel(unittest.TestCase):
                       "eigene Anpassung wird nicht überschrieben (#54)")
         self.assertIn("# alt", release_py.read_text(encoding="utf-8"))
         vfile = self.root / ".github" / "blueprint" / "VERSION"
-        vfile.write_text("0.0.1 0000000\n", encoding="utf-8")                # früherer Stand unbekannt: ersetzen wie bisher
-        r = self.apply("--aktualisieren", "--probelauf")
-        self.assertIn("release.py aktualisiert", r.stdout)
-        self.apply("--aktualisieren")
+        vfile.write_text("0.0.1 0000000\n", encoding="utf-8")                # früherer Stand unbekannt (#138, REV-002)
+        r = self.apply("--aktualisieren")
+        self.assertIn("Konflikt: .github/blueprint/release.py wurde im Projekt angepasst (entspricht keinem früheren", r.stdout,
+                      "unbekannter Stand: Anpassung nicht überschreiben")
+        self.assertIn("# alt", release_py.read_text(encoding="utf-8"))
+        bisher = subprocess.run(["git", "-C", str(SOURCE), "show", "HEAD:.github/blueprint/release.py"], capture_output=True)
+        if bisher.returncode == 0 and bisher.stdout != (BP / "release.py").read_bytes().replace(b"\r\n", b"\n"):
+            bisher = None                                                    # release.py lokal geändert, nicht committet
+        if bisher is not None and bisher.returncode == 0:
+            release_py.write_bytes(bisher.stdout.replace(b"\n", b"\r\n"))  # früherer Stand, nur Zeilenenden anders
+            r = self.apply("--aktualisieren", "--probelauf")
+            self.assertIn("release.py aktualisiert", r.stdout, "entspricht einem Blueprint-Stand: ersetzen")
+            release_py.write_text(release_py.read_text(encoding="utf-8") + "\n# alt\n", encoding="utf-8")
+        r = self.apply("--ueberschreiben")
+        self.assertNotIn("Konflikt", r.stdout)
         self.assertEqual(release_py.read_bytes(), (BP / "release.py").read_bytes())
         version = (self.root / ".github" / "blueprint" / "VERSION").read_text(encoding="utf-8").split()[0]
         self.assertEqual(version, (BP / "VERSION").read_text(encoding="utf-8").split()[0])

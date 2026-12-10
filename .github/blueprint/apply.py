@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import html
 import difflib
+import hashlib
 import json
 import os
 import re
@@ -975,10 +976,28 @@ def _gleich(a: bytes, b: bytes) -> bool:
     return a.replace(b"\r\n", b"\n") == b.replace(b"\r\n", b"\n")
 
 
+def frueherer_blueprint_inhalt(rel: str, inhalt: bytes) -> bool:
+    """Entspricht «inhalt» (Zeilenenden egal) irgendeinem früheren Stand dieser Datei im Blueprint (Git-Historie aller
+    Branches und Tags)? Dann wurde sie im Projekt nicht angepasst und darf ersetzt werden (#138, REV-002). Ohne
+    Git-Historie: False – lieber ein Konflikt als eine überschriebene Anpassung."""
+    daten = inhalt.replace(b"\r\n", b"\n")
+    blob = hashlib.sha1(b"blob %d\0" % len(daten) + daten).hexdigest()
+    r = subprocess.run(["git", "-C", str(SOURCE), "log", "--all", "--format=", "--raw", "--no-abbrev", "--", rel],
+                       capture_output=True, text=True, encoding="utf-8")
+    if r.returncode != 0:
+        return False
+    if blob in {z.split()[3] for z in r.stdout.splitlines() if z.startswith(":") and len(z.split()) > 4}:
+        return True
+    # flacher Klon: die Historie fehlt, der aktuelle Stand nicht
+    k = subprocess.run(["git", "-C", str(SOURCE), "rev-parse", f"HEAD:{rel}"], capture_output=True, text=True, encoding="utf-8")
+    return k.returncode == 0 and k.stdout.strip() == blob
+
+
 def sync_runtime(cfg: dict, root: Path, rep: Report, update: bool, gone: set[str], force: bool = False) -> list[str]:
     """Laufzeitdateien der eingeschalteten Funktionen aus dem Blueprint ins Ziel kopieren (manifest.toml).
     Abweichende Dateien nur mit --aktualisieren (bzw. --ueberschreiben) ersetzen. Wurde eine Datei im Projekt angepasst
     (weicht vom früheren Blueprint-Stand ab), ersetzt --aktualisieren sie nicht, sondern meldet einen Konflikt (#54).
+    Ist der frühere Stand unbekannt, gilt jede Datei als angepasst, die keinem früheren Blueprint-Stand entspricht (#138).
     → Liste der Konflikte."""
     konflikte: list[str] = []
     stand = frueherer_stand(root) if update and not force else ""
@@ -999,6 +1018,15 @@ def sync_runtime(cfg: dict, root: Path, rep: Report, update: bool, gone: set[str
                 konflikte.append(rel)
                 rep.warn(f"Konflikt: {rel} wurde im Projekt angepasst (weicht vom Blueprint-Stand {stand} ab) – nicht "
                          f"ersetzt ({_diffstat(dst, src)} gegenüber dem neuen Stand); von Hand zusammenführen oder mit "
+                         "--ueberschreiben ersetzen")
+                continue
+            if alt is None and not force and not frueherer_blueprint_inhalt(rel, dst.read_bytes()):
+                # früherer Stand unbekannt (VERSION ohne Commit, Commit nicht mehr im Blueprint): nur ersetzen, was
+                # einem früheren Blueprint-Stand entspricht – sonst als Konflikt melden statt überschreiben (#138)
+                konflikte.append(rel)
+                rep.warn(f"Konflikt: {rel} wurde im Projekt angepasst (entspricht keinem früheren Blueprint-Stand; Stand "
+                         f"im Projekt {'unbekannt' if not stand else stand + ' nicht im Blueprint'}) – nicht ersetzt "
+                         f"({_diffstat(dst, src)} gegenüber dem neuen Stand); von Hand zusammenführen oder mit "
                          "--ueberschreiben ersetzen")
                 continue
             rep.do(f"Datei {rel} aktualisiert ({_diffstat(dst, src)})")
@@ -1439,7 +1467,7 @@ def main() -> int:
             return 1
         if args.pruefen:
             import konformitaet
-            version = (SOURCE / ".github" / "blueprint" / "VERSION").read_text(encoding="utf-8").split()[0]
+            version = konformitaet.own_blueprint_version()    # in einer Beta-Phase der letzte finale Stand (#138)
             repo = args.repo or detect_repo(root)
             results = konformitaet.run_checks(konformitaet.LocalFiles(root), repo, version, not args.nur_dateien)
             print(konformitaet.text_report(results, repo))
