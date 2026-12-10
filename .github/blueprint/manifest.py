@@ -62,6 +62,7 @@ BEDINGUNGEN = {
     "konformitaet": lambda c: bool(c.get("konformitaet", {}).get("workflow", True)),
     "einstellungen": lambda c: bool(c.get("einstellungen", {}).get("workflow", True)),
     "aktualisieren": lambda c: bool(c.get("aktualisieren", {}).get("workflow", True)),
+    "paket_releases": lambda c: bool(c.get("paket_releases", {}).get("pakete", [])),
     "web": lambda c: c.get("projekt", {}).get("art", "web") in ("web", "beides"),
 }
 

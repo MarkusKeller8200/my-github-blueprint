@@ -13,7 +13,7 @@
 #   (README.md, .gitignore … darf ein Projekt selbst haben)
 #
 # Bedingungen (manifest.py → BEDINGUNGEN): sammlungen, milestone_admin, ci, codeql, fremdkomponenten, aufraeumen,
-# vorabversionen, release_dateien, installer, konformitaet, einstellungen, web (art web bzw. beides)
+# vorabversionen, release_dateien, installer, konformitaet, einstellungen, aktualisieren, paket_releases, web (art web bzw. beides)
 
 # --- nur Blueprint -------------------------------------------------------------------------------------------
 [[eintrag]]
@@ -180,6 +180,14 @@ art = "laufzeit"
 wenn = ["sammlungen"]
 
 [[eintrag]]
+muster = ".github/workflows/issue-status.yml"
+art = "laufzeit"          # Status-Labels beim Schliessen abräumen (#113)
+
+[[eintrag]]
+muster = ".github/blueprint/issue_status.py"
+art = "laufzeit"
+
+[[eintrag]]
 muster = ".github/workflows/milestone-admin.yml"
 art = "laufzeit"
 wenn = ["milestone_admin"]
@@ -265,6 +273,16 @@ wenn = ["aktualisieren"]
 muster = ".github/workflows/blueprint-aktualisieren.yml"
 art = "laufzeit"
 wenn = ["aktualisieren"]
+
+[[eintrag]]
+muster = ".github/blueprint/paket_releases.py"
+art = "laufzeit"
+wenn = ["paket_releases"]
+
+[[eintrag]]
+muster = ".github/workflows/paket-releases.yml"
+art = "laufzeit"
+wenn = ["paket_releases"]
 
 [[eintrag]]
 muster = ".github/workflows/branch-aufraeumen.yml"

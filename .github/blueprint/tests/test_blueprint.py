@@ -163,6 +163,36 @@ class Einzelteile(unittest.TestCase):
         self.assertIn("Release-Meilenstein «0.6.0 – …» fehlt", v.meilenstein_fehlt("0.6.0", titel))
         self.assertTrue(v.meilenstein_fehlt("0.4", titel), "kein Treffer über Präfix ohne Leerzeichen")
 
+    def test_paket_releases(self):
+        import paket_releases as p
+        paket = {"name": "@eduksx/ui", "repo": "o/ui"}
+        url = "https://github.com/o/ui/releases/download/v0.5.1/eduksx-ui-0.5.1.tgz"
+        self.assertEqual(p.adresse_lesen(paket, {"dependencies": {"@eduksx/ui": url}}), ("dependencies", url, "0.5.1"))
+        self.assertIsNone(p.adresse_lesen(paket, {"dependencies": {"@eduksx/ui": "^1.0.0"}}), "Registry-Version")
+        self.assertIsNone(p.adresse_lesen(paket, {"dependencies": {}}))
+        self.assertEqual(p.neue_adresse(url, "0.5.1", "0.12.0"),
+                         "https://github.com/o/ui/releases/download/v0.12.0/eduksx-ui-0.12.0.tgz")
+        log = ("## [Unveröffentlicht]\n\n- offen `EDX-UI:x`\n\n## [0.12.0] – 2026-12-10\n\n### Geändert\n"
+               "- **Übernahme nötig:** Knopf umbenannt\n  `EDX-UI:button`\n- Tabelle schneller `EDX-UI:tabelle`\n\n"
+               "## [0.6.0] – 2026-12-07\n\n- neu `EDX-UI:dialog`\n\n## [0.5.1] – 2026-12-06\n\n- alt\n")
+        liste = p.eintraege(log, "0.5.1", "0.12.0")
+        self.assertEqual([v for v, _ in liste], ["0.12.0", "0.12.0", "0.6.0"])
+        self.assertEqual(liste[0][1], "**Übernahme nötig:** Knopf umbenannt `EDX-UI:button`")
+        text = p.pr_text("@eduksx/ui", "o/ui", "0.5.1", "0.12.0", liste, "EDX-UI", {"tabelle"}, False)
+        self.assertIn("**0.5.1 → 0.12.0**", text)
+        self.assertIn("## ⚠ Übernahme nötig", text)
+        self.assertIn("- [ ] **Übernahme nötig:** Knopf umbenannt", text)
+        self.assertIn("- **[betrifft dieses Projekt]** Tabelle schneller", text)
+        self.assertNotIn("- offen", text, "Unveröffentlichtes nicht")
+        self.assertIn("Prüfungen starten in diesem PR nicht", text)
+        self.assertNotIn("Prüfungen starten", p.pr_text("@eduksx/ui", "o/ui", "0.5.1", "0.12.0", liste, "", set(), True))
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "src").mkdir()
+            (Path(tmp) / "src" / "a.tsx").write_text("// EDX-UI:button/varianten\n", encoding="utf-8")
+            (Path(tmp) / "node_modules").mkdir()
+            (Path(tmp) / "node_modules" / "b.js").write_text("EDX-UI:dialog", encoding="utf-8")
+            self.assertEqual(p.kennungen_im_code("EDX-UI", Path(tmp)), {"button"})
+
     def test_aktualisieren_pr(self):
         import aktualisieren as a
         self.assertEqual(a.neueste_version(["v0.2.0", "v0.10.0", "v0.9.1", "v1.0.0-beta.1", "andere"]), "0.10.0")
@@ -854,6 +884,25 @@ class Einzelteile(unittest.TestCase):
             r = run(PY, "-c", "import issue_milestone; print(issue_milestone.config_path().name)", cwd=d)
             self.assertEqual(r.stdout.strip(), "blueprint.toml")
 
+    def test_issue_status(self):
+        """#113: geschlossene Issues verlieren ihr Status-Label; offene Kästchen öffnen das Issue wieder."""
+        import issue_status as st
+        lab = lambda *n: [{"name": x} for x in n]
+        fertig = "## Zum Testen abhaken:\n- [x] eins\n- [X] zwei\n"
+        self.assertEqual(st.entscheiden({"labels": lab("_3 Beta-Test", "funktion"), "body": fertig, "state_reason": "completed"}),
+                         ("abraeumen", ["_3 Beta-Test"], 0))
+        self.assertEqual(st.entscheiden({"labels": lab("_2 in Arbeit", "_3 Beta-Test"), "body": fertig})[1],
+                         ["_2 in Arbeit", "_3 Beta-Test"], "ohne state_reason gilt «erledigt»")
+        offen = fertig + "- [ ] drei\n  * [ ] vier\n"
+        self.assertEqual(st.entscheiden({"labels": lab("_3 Beta-Test"), "body": offen, "state_reason": "completed"}),
+                         ("oeffnen", [], 2))
+        self.assertEqual(st.entscheiden({"labels": lab("_3 Beta-Test"), "body": offen, "state_reason": "not_planned"}),
+                         ("abraeumen", ["_3 Beta-Test"], 0), "nicht geplant: nur abräumen")
+        self.assertEqual(st.entscheiden({"labels": lab("fehler"), "body": fertig, "state_reason": "completed"}), ("nichts", [], 0))
+        self.assertEqual(st.offene_kaestchen("```md\n- [ ] Beispiel\n```\n- [x] echt"), 0, "Codeblöcke zählen nicht")
+        self.assertEqual(st.offene_kaestchen("Text mit - [ ] mitten im Satz"), 0)
+        self.assertEqual(st.offene_kaestchen(None), 0)
+
     def test_release_gate(self):
         import release
         self.assertEqual(release.release_gate({"versionierung": {"release_nach": ["pruefungen"]}})[0], "ok")
@@ -1231,7 +1280,7 @@ class Ziel(unittest.TestCase):
         self.start("web")
         self.apply()
         self.assert_schlank()
-        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "milestone-admin.yml", "pruefungen.yml",
+        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "issue-status.yml", "milestone-admin.yml", "pruefungen.yml",
                                             "fremdkomponenten.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml"})
         cfg = config(self.root)
         self.assertEqual(len(cfg.get("umgebungen", [])), 2, "Web mit Server: Umgebungen test/produktion aktiv (#5)")
@@ -1243,7 +1292,7 @@ class Ziel(unittest.TestCase):
         self.start("desktop")
         self.apply()
         self.assert_schlank()
-        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "milestone-admin.yml", "pruefungen.yml",
+        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "issue-status.yml", "milestone-admin.yml", "pruefungen.yml",
                                             "fremdkomponenten.yml", "installer.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml"})
         cfg = config(self.root)
         self.assertEqual(cfg.get("umgebungen", []), [], "Desktop ohne Server: keine Umgebungen (#5)")
@@ -1268,7 +1317,7 @@ class Ziel(unittest.TestCase):
         (self.root / ".github" / "blueprint.toml").write_text(start.set_value(text, "ci", "aktiv", False), encoding="utf-8")
         r = self.apply()
         self.assert_schlank()
-        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "milestone-admin.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml"})
+        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "issue-status.yml", "milestone-admin.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml"})
         self.assertIn("release_nach nennt «pruefungen», diesen Workflow gibt es im Ziel nicht", r.stdout, "#21")
 
     def test_entwicklungsteam(self):
