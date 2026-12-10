@@ -6,6 +6,15 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.9.0] – 2026-12-10
+
+### Neu
+- **Status-Labels beim Schliessen abräumen (#113):** Neuer Workflow `issue-status.yml` (immer dabei). Wird ein Issue
+  als erledigt geschlossen und ist die Testliste vollständig abgehakt, entfernt er `_1 bereit`, `_2 in Arbeit` und
+  `_3 Beta-Test`; «geschlossen» ist der Status «erledigt». Ist noch ein Kästchen `- [ ]` offen (Codeblöcke zählen
+  nicht), öffnet er das Issue wieder und schreibt einen Kommentar. Als «Nicht geplant» oder Duplikat geschlossene
+  Issues verlieren nur das Status-Label. Bereits geschlossene Issues mit Status-Label einmalig von Hand bereinigen
+
 ## [0.8.1] – 2026-12-07
 
 ### Behoben

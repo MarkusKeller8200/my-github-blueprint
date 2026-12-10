@@ -180,6 +180,14 @@ art = "laufzeit"
 wenn = ["sammlungen"]
 
 [[eintrag]]
+muster = ".github/workflows/issue-status.yml"
+art = "laufzeit"          # Status-Labels beim Schliessen abräumen (#113)
+
+[[eintrag]]
+muster = ".github/blueprint/issue_status.py"
+art = "laufzeit"
+
+[[eintrag]]
 muster = ".github/workflows/milestone-admin.yml"
 art = "laufzeit"
 wenn = ["milestone_admin"]

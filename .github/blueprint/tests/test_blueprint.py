@@ -819,6 +819,25 @@ class Einzelteile(unittest.TestCase):
             r = run(PY, "-c", "import issue_milestone; print(issue_milestone.config_path().name)", cwd=d)
             self.assertEqual(r.stdout.strip(), "blueprint.toml")
 
+    def test_issue_status(self):
+        """#113: geschlossene Issues verlieren ihr Status-Label; offene Kästchen öffnen das Issue wieder."""
+        import issue_status as st
+        lab = lambda *n: [{"name": x} for x in n]
+        fertig = "## Zum Testen abhaken:\n- [x] eins\n- [X] zwei\n"
+        self.assertEqual(st.entscheiden({"labels": lab("_3 Beta-Test", "funktion"), "body": fertig, "state_reason": "completed"}),
+                         ("abraeumen", ["_3 Beta-Test"], 0))
+        self.assertEqual(st.entscheiden({"labels": lab("_2 in Arbeit", "_3 Beta-Test"), "body": fertig})[1],
+                         ["_2 in Arbeit", "_3 Beta-Test"], "ohne state_reason gilt «erledigt»")
+        offen = fertig + "- [ ] drei\n  * [ ] vier\n"
+        self.assertEqual(st.entscheiden({"labels": lab("_3 Beta-Test"), "body": offen, "state_reason": "completed"}),
+                         ("oeffnen", [], 2))
+        self.assertEqual(st.entscheiden({"labels": lab("_3 Beta-Test"), "body": offen, "state_reason": "not_planned"}),
+                         ("abraeumen", ["_3 Beta-Test"], 0), "nicht geplant: nur abräumen")
+        self.assertEqual(st.entscheiden({"labels": lab("fehler"), "body": fertig, "state_reason": "completed"}), ("nichts", [], 0))
+        self.assertEqual(st.offene_kaestchen("```md\n- [ ] Beispiel\n```\n- [x] echt"), 0, "Codeblöcke zählen nicht")
+        self.assertEqual(st.offene_kaestchen("Text mit - [ ] mitten im Satz"), 0)
+        self.assertEqual(st.offene_kaestchen(None), 0)
+
     def test_release_gate(self):
         import release
         self.assertEqual(release.release_gate({"versionierung": {"release_nach": ["pruefungen"]}})[0], "ok")
@@ -1196,7 +1215,7 @@ class Ziel(unittest.TestCase):
         self.start("web")
         self.apply()
         self.assert_schlank()
-        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "milestone-admin.yml", "pruefungen.yml",
+        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "issue-status.yml", "milestone-admin.yml", "pruefungen.yml",
                                             "fremdkomponenten.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml"})
         cfg = config(self.root)
         self.assertEqual(len(cfg.get("umgebungen", [])), 2, "Web mit Server: Umgebungen test/produktion aktiv (#5)")
@@ -1208,7 +1227,7 @@ class Ziel(unittest.TestCase):
         self.start("desktop")
         self.apply()
         self.assert_schlank()
-        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "milestone-admin.yml", "pruefungen.yml",
+        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "issue-status.yml", "milestone-admin.yml", "pruefungen.yml",
                                             "fremdkomponenten.yml", "installer.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml"})
         cfg = config(self.root)
         self.assertEqual(cfg.get("umgebungen", []), [], "Desktop ohne Server: keine Umgebungen (#5)")
@@ -1233,7 +1252,7 @@ class Ziel(unittest.TestCase):
         (self.root / ".github" / "blueprint.toml").write_text(start.set_value(text, "ci", "aktiv", False), encoding="utf-8")
         r = self.apply()
         self.assert_schlank()
-        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "milestone-admin.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml"})
+        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "issue-status.yml", "milestone-admin.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml"})
         self.assertIn("release_nach nennt «pruefungen», diesen Workflow gibt es im Ziel nicht", r.stdout, "#21")
 
     def test_entwicklungsteam(self):
