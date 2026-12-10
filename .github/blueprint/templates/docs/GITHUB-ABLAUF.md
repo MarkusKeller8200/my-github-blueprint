@@ -45,7 +45,7 @@ Versionsnummer für einen bewusst freigegebenen Stand steht.
 
 | Stufe      | Version                                       | Wohin                    | Tag / Release        | Anzeige in der Anwendung     |
 | ---------- | --------------------------------------------- | ------------------------ | -------------------- | ---------------------------- |
-| **DEV**    | künftige Version `0.3.0-dev.42+20261210.1548` | nur DEV-Instanzen        | nie                  | «0.3.0-dev.42» mit Commit    |
+| **DEV**    | künftige Version `0.3.0-dev.42+20261210.1548` | nur DEV-Instanzen        | nie                  | «0.3.0-dev.42», DEV-Stempel  |
 | **Beta**   | Vorabversion `0.3.0-beta.1`                   | TEST bzw. Kanal «Beta»   | Tag, als Pre-Release | «0.3.0-beta.1», Beta-Stempel |
 | **Stabil** | `0.3.0`, erst wenn der Meilenstein leer ist   | PROD bzw. Kanal «Stabil» | Tag und Release      | «0.3.0» ohne Stempel         |
 
@@ -101,15 +101,34 @@ die Versionsdatei und den CHANGELOG (`release.py set`, als PR «Version X.Y.Z»)
 Versionsdatei noch die Startversion (z. B. 0.1.0) und gibt es den Tag `v0.1.0` noch nicht, macht
 `release.py set 0.1.0` nur aus «Unveröffentlicht» den Abschnitt `[0.1.0]`; die Versionsdatei bleibt.
 
-### DEV-Version in der Anwendung anzeigen
+### Stufe in der Anwendung anzeigen (Beta-Stempel)
 
-Damit sichtbar ist, welcher Stand läuft:
+Jede Anwendung zeigt, welcher Stand läuft: die Version, dahinter ein Stempel mit der Stufe und der kurze Commit.
+Nur «stabil» kommt ohne Stempel.
 
-- DEV-Build: `python3 .github/blueprint/release.py dev-version` (bzw. `--docker` für Image-Tags) als Umgebungsvariable
-  bzw. Build-Argument übergeben, z. B. `APP_VERSION=0.3.0-dev.42+20261210.1548`, dazu den kurzen Commit.
-  Mit `actions/checkout` und `fetch-depth: 0`, damit die Build-Nummer ausserhalb von Actions stimmt.
-- Die Anwendung zeigt die Stufe hinter der Version: «0.3.0-dev.42 (abc1234)» auf DEV, «0.3.0-beta.1» auf TEST, auf
-  PROD nur «0.3.0» ohne Stempel.
+| Stufe    | Umgebung | Anzeige                                      |
+| -------- | -------- | -------------------------------------------- |
+| `dev`    | DEV      | «0.3.0-dev.42» + Stempel «DEV», Commit       |
+| `beta`   | TEST     | «0.3.0-beta.1» + Stempel «Beta», Commit      |
+| `rc`     | TEST     | «0.3.0-rc.1» + Stempel «RC», Commit          |
+| `stabil` | PROD     | «0.3.0» ohne Stempel (Commit nur im Tooltip) |
+
+- Werte beim Build: `python3 .github/blueprint/release.py build-info --stufe dev|beta|rc|stabil` gibt
+  `APP_VERSION`, `APP_STUFE` und `APP_COMMIT` aus, direkt für `$GITHUB_ENV` bzw. als Build-Argumente:
+
+  ```yaml
+  - run: python3 .github/blueprint/release.py build-info --stufe dev >> "$GITHUB_ENV"
+  - run: docker build --build-arg APP_VERSION --build-arg APP_STUFE --build-arg APP_COMMIT .
+  ```
+
+- `dev` berechnet die künftige Version (`release.py dev-version`), `beta`/`rc` verlangen eine Vorabversion in
+  `{{versionsdatei}}`, `stabil` eine finale. So landet nie ein Stempel auf PROD und nie ein finaler Stand ohne
+  Stempel auf DEV.
+- Fehlt `APP_STUFE` beim Build, zeigt die Anwendung `dev` (sicherer Standard). Bibliotheken mit eigener Variable
+  (z. B. `EDUKSX_STUFE` in `@eduksx/ui`) bekommen den Wert von `APP_STUFE`.
+- Für Image-Tags `release.py dev-version --docker` (`_` statt `+`). Ausserhalb von Actions `actions/checkout` mit
+  `fetch-depth: 0`, damit die Build-Nummer stimmt.
+- Stempel hell und dunkel mit genügend Kontrast (WCAG AA).
 
 ### Rückmeldungen als GitHub-Issue vorbereiten
 

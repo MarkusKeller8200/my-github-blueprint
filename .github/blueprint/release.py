@@ -6,6 +6,9 @@
     python3 .github/blueprint/release.py dev-version [--docker] [--build N]
                                                               DEV-Version: künftige Version mit Build und Zeit,
                                                               z. B. 0.10.0-dev.42+20261210.1548 (nur für DEV)
+    python3 .github/blueprint/release.py build-info --stufe dev|beta|stabil
+                                                              APP_VERSION, APP_STUFE, APP_COMMIT für den Build
+                                                              (Zeilen für $GITHUB_ENV, Beta-Stempel #114)
     python3 .github/blueprint/release.py check                Version, CHANGELOG, Plugin-Versionen prüfen
     python3 .github/blueprint/release.py notes [X.Y.Z]        Abschnitt aus dem CHANGELOG (Text für das Release)
     python3 .github/blueprint/release.py set X.Y.Z [--commit] Version setzen, «Unveröffentlicht» → [X.Y.Z] – Datum
@@ -272,6 +275,23 @@ def kuenftige_version(version: str, text: str, meilensteine: list[dict] | None =
 def dev_version(kuenftig: str, build: int, zeit: datetime.datetime, docker: bool = False) -> str:
     """0.10.0-dev.42+20261210.1548 (SemVer: Build-Info nach «+»); für Docker-Tags «_» statt «+»."""
     return f"{kuenftig}-dev.{build}{'_' if docker else '+'}{zeit:%Y%m%d.%H%M}"
+
+
+STUFEN = ("dev", "beta", "rc", "stabil")
+
+
+def build_info(stufe: str, version: str, commit: str) -> dict[str, str]:
+    """Werte für den Build (#114): APP_VERSION, APP_STUFE (dev | beta | rc | stabil) und APP_COMMIT (7 Zeichen).
+    Die Anwendung zeigt «APP_VERSION (APP_COMMIT)» mit Stempel, bei «stabil» nur die Version ohne Stempel.
+    DEV gehört nur auf DEV, beta/rc nur auf TEST, stabil auf PROD."""
+    if stufe not in STUFEN:
+        raise ValueError(f"Stufe «{stufe}» unbekannt – erlaubt: {', '.join(STUFEN)}")
+    vorab = "-" in version.split("+", 1)[0]
+    if stufe == "stabil" and vorab:
+        raise ValueError(f"{version} ist eine Vorabversion – PROD bzw. «stabil» nur mit einer finalen Version")
+    if stufe in ("beta", "rc") and not vorab:
+        raise ValueError(f"{version} ist final – für «{stufe}» zuerst die Vorabversion setzen (z. B. {version}-{stufe}.1)")
+    return {"APP_VERSION": version, "APP_STUFE": stufe, "APP_COMMIT": (commit or "")[:7]}
 
 
 def jetzt() -> datetime.datetime:
@@ -669,6 +689,16 @@ def main(argv: list[str]) -> int:
             print(read_version(cfg))
         elif cmd == "planned":
             print(planned(read_version(cfg), changelog()))
+        elif cmd == "build-info":
+            stufe = argv[argv.index("--stufe") + 1] if "--stufe" in argv else "dev"
+            version = read_version(cfg)
+            if stufe == "dev":
+                repo = os.environ.get("GH_REPO") or os.environ.get("GITHUB_REPOSITORY", "")
+                ms = meilensteine_lesen(repo) if repo and shutil.which("gh") else None
+                version = dev_version(kuenftige_version(version, changelog(), ms), build_nummer(), jetzt())
+            commit = os.environ.get("GITHUB_SHA") or git("rev-parse", "HEAD") or ""
+            for k, v in build_info(stufe, version, commit).items():
+                print(f"{k}={v}")
         elif cmd == "dev-version":
             repo = os.environ.get("GH_REPO") or os.environ.get("GITHUB_REPOSITORY", "")
             ms = meilensteine_lesen(repo) if repo and shutil.which("gh") else None
