@@ -195,6 +195,41 @@ class Einzelteile(unittest.TestCase):
         ergebnis = {e["regel"]: e for e in k.check_versioning(eigen, Dateien(set()))}
         self.assertEqual(ergebnis["Eigener Release-Workflow installer.yml"]["status"], k.NICHT)
 
+    def test_renovate_interne_pakete(self):
+        import json as j
+        import apply
+        import konformitaet as k
+        import von_hand
+        cfg = {"renovate": {"pakete": ["eduksx/core"], "intervall": "weekly"},
+               "dependabot": {"oekosysteme": ["github-actions", "composer"]}}
+        daten = j.loads(apply.renovate_json(cfg))
+        self.assertEqual(daten["packageRules"][0], {"description": daten["packageRules"][0]["description"],
+                                                    "matchPackageNames": ["*"], "enabled": False}, "#129")
+        self.assertEqual(daten["packageRules"][1]["matchPackageNames"], ["eduksx/core"])
+        self.assertFalse(daten["automerge"])
+        self.assertEqual(daten["labels"], ["abhaengigkeiten"])
+        self.assertIn('"labels": ["abhaengigkeiten"],', apply.renovate_json(cfg), "Listen wie Prettier auf einer Zeile")
+        dep = apply.dependabot_yml(cfg)
+        self.assertEqual(dep.count('dependency-name: "eduksx/core"'), 1, "nur bei composer, nicht bei github-actions")
+        self.assertNotIn("ignore:", apply.dependabot_yml({"dependabot": cfg["dependabot"]}), "ohne [renovate] wie bisher")
+        self.assertEqual(apply.renovate_pakete({}), [])
+
+        class Dateien:
+            def __init__(self, inhalt):
+                self.inhalt = inhalt
+
+            def read(self, name):
+                return self.inhalt.get(name)
+        ok = {e["regel"]: e["status"] for e in k.check_renovate(cfg, Dateien({"renovate.json": apply.renovate_json(cfg),
+                                                                               ".github/dependabot.yml": dep}))}
+        self.assertEqual(set(ok.values()), {k.BESTANDEN})
+        schlecht = {e["regel"]: e["status"] for e in k.check_renovate(cfg, Dateien({".github/dependabot.yml": "x"}))}
+        self.assertEqual(set(schlecht.values()), {k.NICHT})
+        self.assertEqual(k.check_renovate({}, Dateien({})), [], "ohne [renovate] keine Prüfung")
+        ids = {p["id"] for p in von_hand.liste(cfg, "o/r", True, alle=True)}
+        self.assertIn("renovate_app", ids)
+        self.assertNotIn("renovate_app", {p["id"] for p in von_hand.liste({}, "o/r", True, alle=True)})
+
     def test_paket_releases(self):
         import paket_releases as p
         paket = {"name": "@eduksx/ui", "repo": "o/ui"}

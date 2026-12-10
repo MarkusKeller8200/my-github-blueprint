@@ -348,6 +348,15 @@ intervall = "weekly"
 cooldown_tage = 5
 commit_praefix = ""               # Präfix der Commit-Nachrichten, z. B. "CI" oder "deps"; leer = Standard
 
+[renovate]
+# Renovate für interne Pakete aus eigenen Repositorys (#129), z. B. eduksx/core als vcs-Eintrag in composer.json, für
+# die Dependabot keine Update-PRs anlegt. Leer = nichts. Mit Einträgen entsteht renovate.json (nur diese Pakete,
+# Label «abhaengigkeiten», kein Automerge), und dependabot.yml nimmt sie per «ignore» aus (keine doppelten PRs).
+# Voraussetzung: Renovate-GitHub-App für das Repository installieren (von Hand, Kennung renovate_app). Bei Composer
+# braucht der vcs-Eintrag in composer.json den Paketnamen («"name": "eduksx/core"»).
+pakete = []                       # z. B. ["eduksx/core"] oder ["@eduksx/ui"]
+intervall = "weekly"              # "daily", "weekly" oder "monthly"
+
 [copilot]
 aktiv = false                     # Copilot-Lizenz vorhanden? Dann Code Review und Coding Agent einrichten
 code_review = false               # Copilot prüft Pull Requests automatisch (Ruleset-Regel)
