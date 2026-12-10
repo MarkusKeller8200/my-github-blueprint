@@ -6,6 +6,8 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.11.0] – 2026-12-10
+
 ### Neu
 
 - **Eigener Release-Workflow (#124):** `versionierung.release_workflow` nennt den Workflow, der Tag und Release
