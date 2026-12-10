@@ -50,7 +50,7 @@ fragt sie ab, `apply.py` setzt sie um, und der Workflow **Konformität prüfen**
 | **Unterstützung** | `.github/FUNDING.yml` und `docs/UNTERSTUETZEN.md` in jedem Repository, auch privat (Vorgabe GitHub Sponsors und Ko-fi); Knöpfe als eigene SVGs in README und Pages-Seite, ohne Nachladen fremder Server |
 | **Issues und Meilensteine** | Formulare, Status-Labels `triage` → `_3 Beta-Test`, Sammlungen und Release-Meilensteine |
 | **Versionierung** | SemVer in einer Versionsdatei, CHANGELOG «Unveröffentlicht», Release nur nach grünen Prüfungen; Releases immer geführt (jede freigegebene Version und jeder geschlossene Release-Meilenstein hat ein Release, nach 60 Tagen mindestens eines); SBOM (`sbom.spdx.json`) am Release, Herkunftsnachweis der Installer (öffentlich) |
-| **DEV / TEST / PROD** | Web: Frage «Umgebungen» → GitHub-Umgebungen `entwicklung`, `test`, `produktion` (`[betrieb] umgebungen`); Desktop: Kanäle Entwicklung, Beta, Stabil über Versionen |
+| **DEV / TEST / PROD** | Web: Frage «Umgebungen» → GitHub-Umgebungen `entwicklung`, `test`, `produktion` (`[betrieb] umgebungen`); Desktop: Kanäle Entwicklung, Beta, Stabil über Versionen. Release-Regel: DEV-Versionen `X.Y.Z-dev.N` nur auf DEV, Beta `X.Y.Z-beta.N` nur auf TEST, PROD nur finale Versionen, und die erst mit leerem Meilenstein |
 | **Übergabe an KI** | AGENTS.md, CLAUDE.md, docs/UEBERGABE.md, docs/PROJEKTSTAND.md (mit Archiv) – in jedem Projekt |
 
 Prüfen vom Blueprint aus:

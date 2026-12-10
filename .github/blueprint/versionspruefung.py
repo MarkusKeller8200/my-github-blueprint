@@ -5,7 +5,9 @@
 
 Ändert ein Pull Request etwas, das in Projekte kommt oder sie einrichtet (manifest.toml: art «laufzeit» bzw.
 «einrichtung», ohne Selbsttests), muss .github/blueprint/VERSION höher sein als auf der Basis und CHANGELOG.md
-einen Abschnitt «## [X.Y.Z]» für diese Version haben. Nach dem Merge legt release.yml Tag und Release an. Projekte
+einen Abschnitt «## [X.Y.Z]» für diese Version haben. Vorabversion X.Y.Z-beta.N (#120): die Einträge stehen unter
+«Unveröffentlicht», der Abschnitt kommt erst mit der finalen Version. Nach dem Merge legt release.yml Tag und Release
+an (Vorabversion: Pre-Release; final erst, wenn der Meilenstein leer ist). Projekte
 vermerken den übernommenen Stand in ihrer .github/blueprint/VERSION («Version Commit»); die Konformität vergleicht
 ihn mit dem aktuellen Blueprint. Reine Doku des Blueprints (art «blueprint») braucht keine neue Version.
 Nur Standardbibliothek.
@@ -39,27 +41,30 @@ def relevant(pfade: list[str], entries: list[dict] | None = None) -> list[str]:
     return out
 
 
-def _tuple(v: str) -> tuple:
-    m = re.match(r"^(\d+)\.(\d+)\.(\d+)", v)
-    return tuple(int(x) for x in m.groups()) if m else (0, 0, 0)
-
-
 def pruefen(pfade: list[str], alt: str, neu: str, changelog: str, entries: list[dict] | None = None) -> list[str]:
     geaendert = relevant(pfade, entries)
     if not geaendert:
         return []
     fehler = []
-    if not release.SEMVER.match(neu) or _tuple(neu) <= _tuple(alt):
+    vorab = bool(release.SEMVER.match(neu)) and "-" in neu
+    if release.ist_dev(neu):
+        fehler.append(f"{VERSION_DATEI}: {neu} ist eine DEV-Version – die steht nie in der Versionsdatei (#120)")
+        return fehler
+    if not release.SEMVER.match(neu) or not release.SEMVER.match(alt or "0.0.0") or release.key(neu) <= release.key(alt or "0.0.0"):
         fehler.append(f"{VERSION_DATEI}: {neu or '–'} muss höher sein als {alt} (geändert: {', '.join(geaendert[:5])}"
                       + (f" … +{len(geaendert) - 5}" if len(geaendert) > 5 else "") + ") – Patch für Korrekturen, "
                       "Minor für neue Regeln oder Funktionen")
-    if not re.search(rf"(?m)^## \[{re.escape(neu)}\]", changelog):
+    if vorab:
+        if not release.unreleased_text(changelog):
+            fehler.append("CHANGELOG.md: unter «Unveröffentlicht» fehlen die Einträge dieser Vorabversion")
+    elif not re.search(rf"(?m)^## \[{re.escape(neu)}\]", changelog):
         fehler.append(f"CHANGELOG.md: Abschnitt «## [{neu}] – Datum» fehlt (Einträge aus «Unveröffentlicht» dorthin verschieben)")
     return fehler
 
 
 def meilenstein_fehlt(neu: str, titel: list[str]) -> str:
     """Eigenes Meilensteinkonzept (Release-Meilensteine «X.Y.Z – …»): Fehler, wenn es für die neue Version keinen gibt."""
+    neu = release.basis(neu) or neu
     if any(t == neu or t.startswith(f"{neu} ") for t in titel):
         return ""
     return (f"Release-Meilenstein «{neu} – …» fehlt: anlegen und die Issues dieser Version zuordnen "

@@ -189,6 +189,8 @@ def bauen(ziel: Path, root: Path = ROOT, uebersicht: dict | None = None) -> dict
     quelle = root / ".github" / "blueprint-site"
     version = (root / ".github" / "blueprint" / "VERSION").read_text(encoding="utf-8").split()[0]
     liste = versionen((root / "CHANGELOG.md").read_text(encoding="utf-8"))
+    if "-" in version and liste:      # Vorabversion (#120): die Seite zeigt den letzten finalen Stand
+        version = liste[0][0]
     datum = next((datum_de(d) for v, d, _ in liste if v == version), "")
     werte = {"{{version}}": version, "{{datum}}": datum}
     if ziel.exists():
