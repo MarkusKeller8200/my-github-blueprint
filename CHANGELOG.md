@@ -6,6 +6,15 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Eigener Release-Workflow (#124):** `versionierung.release_workflow` nennt den Workflow, der Tag und Release
+  anlegt. Standard ist `"release.yml"` des Blueprints. Mit einem eigenen Workflow (z. B. `"installer.yml"` eines
+  Desktop-Projekts, der das Release selbst erstellt) kommt `release.yml` nicht ins Projekt (vorhanden = Ballast), und
+  `release.py github-release` tut nichts mehr, damit kein zweites Release versucht wird (bisher rot, sobald der
+  eigene Workflow schneller war). Für die Release-Regel ruft der eigene Workflow neu `release.py regel-pruefen X.Y.Z`
+  (Exit 1 mit Gründen) vor und `release.py meilenstein-abschliessen X.Y.Z` nach dem Release auf. Konformität,
+  Release-Gate, AGENTS.md und GITHUB-ABLAUF.md nennen den eigenen Workflow
+
 ## [0.10.0] – 2026-12-10
 
 ### Neu

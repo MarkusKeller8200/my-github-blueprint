@@ -167,6 +167,12 @@ vorabversionen_aufraeumen = false
 # Issues mehr hat und keines auf «_3 Beta-Test» steht; danach schliesst release.yml den Meilenstein und legt den
 # nächsten an. Vorabversionen brauchen nur den Meilenstein, DEV-Versionen (X.Y.Z-dev.N) bekommen nie ein Release.
 meilenstein_pflicht = true
+# Workflow, der Tag und Release anlegt (#124): "release.yml" = Workflow des Blueprints. Legt das Projekt Releases mit
+# einem eigenen Workflow an (z. B. "installer.yml", der Installer baut und das Release selbst erstellt), hier dessen
+# Datei nennen: release.yml kommt dann nicht ins Projekt (vorhanden = Ballast), und der eigene Workflow ruft für die
+# Release-Regel «release.py regel-pruefen X.Y.Z» vor und «release.py meilenstein-abschliessen X.Y.Z» nach dem Release
+# auf (siehe docs/GITHUB-ABLAUF.md). release_befehl oben auf den eigenen Befehl setzen.
+release_workflow = "release.yml"
 
 [release_dateien]
 # Dateien am Release, vor allem Installer von Desktop-Anwendungen. Ein Workflow aus versionierung.release_nach lädt

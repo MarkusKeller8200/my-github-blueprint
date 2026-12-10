@@ -84,6 +84,19 @@ eines Issues ist keine Release-Freigabe.
    kein höherer offen ist); dessen Titel bei Bedarf um das Thema ergänzen. Ausschalten:
    `versionierung.meilenstein_pflicht = false`.
 
+**Eigener Release-Workflow** (#124): Legt das Projekt Tag und Release selbst an, etwa ein Desktop-Projekt, dessen
+Installer-Workflow das Release erstellt, steht dessen Datei in `versionierung.release_workflow` (z. B.
+`"installer.yml"`). Dann kommt `release.yml` nicht ins Projekt. Die Release-Regel übernimmt der eigene Workflow mit
+zwei Aufrufen (Umgebung `GH_TOKEN: ${{ github.token }}`, `GH_REPO: ${{ github.repository }}`, Rechte `issues: write`):
+
+```bash
+python3 .github/blueprint/release.py regel-pruefen X.Y.Z            # vor dem Release; Exit 1 = kein Release
+python3 .github/blueprint/release.py meilenstein-abschliessen X.Y.Z  # nach dem finalen Release
+```
+
+Ohne diese Aufrufe gilt die Release-Regel im Projekt nicht; der Workflow «Konformität prüfen» prüft nur, ob es den
+genannten Workflow gibt.
+
 **Release-Dateien** (`[release_dateien]`, vor allem Installer von Desktop-Anwendungen): Ein Workflow aus
 `release_nach` baut die Dateien und lädt sie mit `actions/upload-artifact` hoch, z. B. als `installer-windows` und
 `installer-macos`. Der Workflow **release** holt die Artefakte mit passendem Namen (`artefakte = ["installer-*"]`) aus

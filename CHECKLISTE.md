@@ -236,7 +236,10 @@ Grundsatz: Es wird nichts überschrieben oder gelöscht, ohne dass du es bestät
    - Bisher wurde die Version bei jeder Änderung erhöht? Ab jetzt nur noch beim freigegebenen Release.
 7. [ ] **Konflikte mit Workflows.** Gibt es schon einen Release- oder Tag-Mechanismus, zum Beispiel einen
    Installer-Build? Wird er ersetzt oder angepasst? Ein bestehender Installer-Workflow kann bleiben: er lädt die
-   Dateien als Artefakte hoch, `release.yml` hängt sie an (`release_dateien.artefakte`). Gibt es schon eine CI oder
+   Dateien als Artefakte hoch, `release.yml` hängt sie an (`release_dateien.artefakte`). Legt er Tag und Release
+   selbst an, seine Datei in `versionierung.release_workflow` eintragen: dann kommt `release.yml` nicht ins Projekt,
+   und der eigene Workflow ruft für die Release-Regel `release.py regel-pruefen` und `meilenstein-abschliessen` auf
+   (#124). Gibt es schon eine CI oder
    einen eigenen CodeQL-Workflow? Dann `[ci] aktiv = false` lassen bzw. «CodeQL erweitert» überspringt sich selbst.
 8. [ ] **Rechte.** Darf der `GITHUB_TOKEN` schreiben (Settings → Actions)? Haben die eingesetzten Werkzeuge,
    etwa KI-Agenten, Zugriff auf das Repository?

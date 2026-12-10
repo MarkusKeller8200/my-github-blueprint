@@ -388,6 +388,7 @@ def context(cfg: dict, repo: str, root: Path | None = None) -> dict[str, str]:
         "release_befehl": v.get("release_befehl", "python3 .github/blueprint/release.py set X.Y.Z --commit"),
         "release_befehl_beispiel": v.get("release_befehl", "python3 .github/blueprint/release.py set X.Y.Z --commit").replace("X.Y.Z", "0.2.0"),
         "release_check_befehl": v.get("release_check_befehl", "python3 .github/blueprint/release.py check"),
+        "release_workflow": f"`{v.get('release_workflow') or 'release.yml'}`",
         "name": p.get("name", "Projekt"),
         "kurz": p.get("kurz", "Projekt"),
         "beschreibung": cfg.get("repository", {}).get("beschreibung", "").strip() or "(Beschreibung folgt)",

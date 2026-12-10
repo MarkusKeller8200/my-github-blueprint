@@ -328,8 +328,13 @@ def check_versioning(cfg: dict, files) -> list[dict]:
                    f"{name}: {version}" if ok else f"{name} fehlt oder ohne gültige Version (MAJOR.MINOR.PATCH)")]
     state, message = release.release_gate(cfg)
     out.append(_result(g, "Release-Gate", NICHT if state == "warnung" else BESTANDEN, message))
-    out.append(_result(g, "Workflow release.yml", BESTANDEN if files.read(".github/workflows/release.yml") else NICHT,
-                       "" if files.read(".github/workflows/release.yml") else "apply.py anwenden"))
+    eigen = release.eigener_release(cfg)                 # eigener Release-Workflow (#124)
+    datei = f".github/workflows/{eigen or 'release.yml'}"
+    da = files.read(datei) is not None
+    out.append(_result(g, "Workflow release.yml" if not eigen else f"Eigener Release-Workflow {eigen}",
+                       BESTANDEN if da else NICHT,
+                       ("" if not eigen else "versionierung.release_workflow") if da else
+                       ("apply.py anwenden" if not eigen else f"{datei} fehlt – versionierung.release_workflow prüfen")))
     return out
 
 

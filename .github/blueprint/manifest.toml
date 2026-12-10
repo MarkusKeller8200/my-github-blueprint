@@ -13,7 +13,7 @@
 #   (README.md, .gitignore … darf ein Projekt selbst haben)
 #
 # Bedingungen (manifest.py → BEDINGUNGEN): sammlungen, milestone_admin, ci, codeql, fremdkomponenten, aufraeumen,
-# vorabversionen, release_dateien, installer, konformitaet, einstellungen, aktualisieren, paket_releases, web (art web bzw. beides)
+# vorabversionen, release_dateien, release_workflow, installer, konformitaet, einstellungen, aktualisieren, paket_releases, web (art web bzw. beides)
 
 # --- nur Blueprint -------------------------------------------------------------------------------------------
 [[eintrag]]
@@ -150,6 +150,7 @@ erzeugt = true          # nicht kopiert: apply.py hält darin Version und Commit
 [[eintrag]]
 muster = ".github/workflows/release.yml"
 art = "laufzeit"
+wenn = ["release_workflow"]   # nicht bei eigenem Release-Workflow (versionierung.release_workflow, #124)
 
 [[eintrag]]
 muster = ".github/blueprint/release.py"
