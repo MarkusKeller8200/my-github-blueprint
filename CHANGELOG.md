@@ -6,6 +6,24 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+### Neu
+- **Release-Regel (#120):** Eine finale Version `X.Y.Z` entsteht nur, wenn ihr Release-Meilenstein «X.Y.Z – …»
+  existiert, alle Issues darin geschlossen sind und keines mehr auf `_3 Beta-Test` steht. Sonst legt `release.yml`
+  kein Tag an und nennt den Grund; der nächste Push holt es nach. Nach dem finalen Release schliesst der Workflow den
+  Meilenstein und legt den nächsten an («X.Y+1.0», falls noch kein höherer offen ist). Braucht `issues: write` in
+  `release.yml`; ausschalten mit `versionierung.meilenstein_pflicht = false`
+- **Drei Stufen:** DEV-Versionen `X.Y.Z-dev.N+JJJJMMTT.HHMM` (neu `release.py dev-version`, künftige Version aus dem
+  offenen Meilenstein, `--docker` für Image-Tags) gehen nur auf DEV und bekommen nie Tag oder Release. Vorabversionen
+  `X.Y.Z-beta.N` (Pre-Release) gehen nur auf TEST bzw. in den Kanal «Beta». PROD bekommt nur finale Versionen. Doku
+  in GITHUB-ABLAUF.md, AGENTS.md und den Umgebungs-/Kanaltexten nachgeführt
+- **Beta-Kanal für Blueprint-Updates:** `[aktualisieren] kanal = "beta"` bringt einem Testprojekt auch Vorabversionen
+  des Blueprints als Update-PR; alle anderen bekommen weiterhin nur finale Versionen. Projekte-Übersicht und
+  Webseite vergleichen bzw. zeigen bei einer Vorabversion den letzten finalen Stand
+
+### Geändert
+- **Blueprint-Version:** Vorabversionen `X.Y.Z-beta.N` sind erlaubt (Einträge unter «Unveröffentlicht», Abschnitt
+  erst mit der finalen Version), DEV-Versionen nie
+
 ## [0.9.0] – 2026-12-10
 
 ### Neu

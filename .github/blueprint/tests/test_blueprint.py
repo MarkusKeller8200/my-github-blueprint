@@ -388,6 +388,8 @@ class Einzelteile(unittest.TestCase):
             ziel = Path(d) / "_site"
             info = site_bauen.bauen(ziel)
             version = (BP / "VERSION").read_text(encoding="utf-8").split()[0]
+            if "-" in version:       # Vorabversion (#120): die Seite zeigt den letzten finalen Stand
+                version = site_bauen.versionen((SOURCE / "CHANGELOG.md").read_text(encoding="utf-8"))[0][0]
             self.assertEqual(info["version"], version)
             index = (ziel / "index.html").read_text(encoding="utf-8")
             seite = (ziel / "versionen.html").read_text(encoding="utf-8")
@@ -766,8 +768,57 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(vp.pruefen([".github/blueprint/start.py"], "0.9.0", "0.10.0", "## [0.10.0]\n"), [], "numerisch vergleichen")
 
     def test_blueprint_version_im_changelog(self):
+        import release
         version = (BP / "VERSION").read_text(encoding="utf-8").split()[0]
-        self.assertIn(f"## [{version}]", (SOURCE / "CHANGELOG.md").read_text(encoding="utf-8"))
+        log = (SOURCE / "CHANGELOG.md").read_text(encoding="utf-8")
+        if "-" in version:          # Vorabversion (#120): Einträge unter «Unveröffentlicht»
+            self.assertTrue(release.unreleased_text(log))
+        else:
+            self.assertIn(f"## [{version}]", log)
+
+    def test_release_regel(self):
+        """#120: final nur mit leerem Meilenstein, nächster Meilenstein, DEV-Versionen, Beta-Kanal."""
+        import datetime
+        import release as r
+        import versionspruefung as vp
+        import aktualisieren as a
+        ms = [{"number": 1, "title": "0.9.0 – Pakete", "state": "open", "open_issues": 1},
+              {"number": 2, "title": "0.10.0 – Release-Regeln", "state": "open", "open_issues": 0},
+              {"number": 3, "title": "Fehler", "state": "open", "open_issues": 4}]
+        self.assertEqual(r.meilenstein_zu("0.10.0", ms)["number"], 2)
+        self.assertEqual(r.meilenstein_zu("0.10.0-beta.2", ms)["number"], 2)
+        self.assertIsNone(r.meilenstein_zu("0.1.0", ms))
+        self.assertEqual(r.meilenstein_regel("0.10.0", ms[1], []), [])
+        self.assertTrue(r.meilenstein_regel("0.9.0", ms[0], []), "offenes Issue blockiert")
+        self.assertIn("#7", r.meilenstein_regel("0.10.0", ms[1], [7])[0], "noch auf Beta-Test")
+        self.assertIn("fehlt", r.meilenstein_regel("0.11.0", None, [])[0])
+        self.assertEqual(r.meilenstein_regel("0.9.0-beta.1", ms[0], [5]), [], "Vorabversion: Meilenstein genügt")
+        self.assertEqual(r.naechster_meilenstein("0.10.0", ms), "0.11.0")
+        self.assertEqual(r.naechster_meilenstein("0.9.0", ms), "", "0.10.0 ist schon offen")
+        self.assertEqual(r.kuenftige_version("0.9.0", "", ms), "0.10.0", "kleinster offener Meilenstein")
+        self.assertEqual(r.kuenftige_version("0.10.0-beta.1", "", ms), "0.10.0")
+        self.assertEqual(r.kuenftige_version("0.10.0", "## [Unveröffentlicht]\n\n### Behoben\n- x\n", []), "0.10.1")
+        zeit = datetime.datetime(2026, 12, 10, 15, 48)
+        self.assertEqual(r.dev_version("0.10.0", 42, zeit), "0.10.0-dev.42+20261210.1548")
+        self.assertEqual(r.dev_version("0.10.0", 42, zeit, docker=True), "0.10.0-dev.42_20261210.1548")
+        self.assertTrue(r.SEMVER.match("0.10.0-dev.42+20261210.1548".split("+")[0]))
+        self.assertTrue(r.ist_dev("0.10.0-dev.42+20261210.1548"))
+        self.assertFalse(r.ist_dev("0.10.0-beta.1"))
+        self.assertFalse(r.ist_dev("0.10.0"))
+        # Blueprint-Version: Vorabversion ohne CHANGELOG-Abschnitt, DEV-Version nie
+        log = "## [Unveröffentlicht]\n\n### Neu\n- x\n\n## [0.9.0] – 2026-12-10\n"
+        self.assertEqual(vp.pruefen([".github/blueprint/apply.py"], "0.9.0", "0.10.0-beta.1", log), [])
+        self.assertEqual(vp.pruefen([".github/blueprint/apply.py"], "0.10.0-beta.1", "0.10.0-beta.2", log), [])
+        self.assertTrue(vp.pruefen([".github/blueprint/apply.py"], "0.10.0-beta.2", "0.10.0-beta.1", log))
+        self.assertTrue(vp.pruefen([".github/blueprint/apply.py"], "0.9.0", "0.10.0-dev.1", log))
+        self.assertEqual(vp.meilenstein_fehlt("0.10.0-beta.1", ["0.10.0 – Release-Regeln"]), "")
+        # Update-PR: stabil nur finale Versionen, Kanal beta auch Vorabversionen
+        tags = ["v0.9.0", "v0.10.0-beta.1", "v0.10.0-beta.2", "v0.10.0-dev.3"]
+        self.assertEqual(a.neueste_version(tags), "0.9.0")
+        self.assertEqual(a.neueste_version(tags, beta=True), "0.10.0-beta.2")
+        self.assertEqual(a.neueste_version(tags + ["v0.10.0"], beta=True), "0.10.0", "final vor Beta")
+        notes = a.release_notes(log, "0.9.0", "0.10.0-beta.1")
+        self.assertIn("### 0.10.0-beta.1 (Vorabversion)", notes)
 
     def test_vorlagen_bereinigen(self):
         """#65: Autor, Firma usw. aus docx entfernen; --pruefen meldet sie, Kommentare nur als Hinweis."""

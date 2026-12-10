@@ -84,6 +84,8 @@ startversion = "0.1.0"
 release_titel = "{kurz} {version}"
 # Workflows (Namen), die für den Release-Commit grün sein müssen, z. B. ["deploy"]; leer = sofort
 release_nach = ["blueprint-selbsttest"]
+# Release-Regel (#120): final erst mit leerem Release-Meilenstein, danach nächsten Meilenstein anlegen
+meilenstein_pflicht = true
 # Manifeste mit eigener «version», die bei Änderung erhöht werden muss (Glob), leer = keine Prüfung
 plugin_manifeste = []
 # Rückwirkende Tags: Datei mit Zeilen «Version Commit», leer = keine

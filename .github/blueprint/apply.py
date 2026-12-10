@@ -617,9 +617,9 @@ def apply_team(cfg: dict, root: Path, ctx: dict[str, str], rep: Report) -> None:
 
 
 ENV_TEXT = {
-    "entwicklung": ("DEV", "alle Branches", "eigene Entwicklung, Versuche; Daten frei erfunden"),
-    "test": ("TEST", "nur `main`", "Beta-Test der Issues mit `_3 Beta-Test`; nur Testdaten"),
-    "produktion": ("PROD", "nur `main` und Tags `v*`, nach Freigabe", "freigegebene Releases; echte Daten"),
+    "entwicklung": ("DEV", "alle Branches, DEV-Version `X.Y.Z-dev.N`", "eigene Entwicklung, Versuche; Daten frei erfunden"),
+    "test": ("TEST", "`main` bzw. Vorabversion `vX.Y.Z-beta.N`", "Beta-Test der Issues mit `_3 Beta-Test`; nur Testdaten"),
+    "produktion": ("PROD", "nur finale Tags `vX.Y.Z`, nach Freigabe", "freigegebene Releases; echte Daten; nie Beta oder DEV"),
 }
 
 
@@ -646,9 +646,9 @@ def environments_section(cfg: dict, a: str, envs: list[str]) -> str:
     if a in ("desktop", "beides"):
         kan = cfg.get("betrieb", {}).get("kanaele", ["entwicklung", "beta", "stabil"])
         out += (["", ""] if a == "beides" else []) + ["**Kanäle der Desktop-Anwendung:**", ""]
-        text = {"entwicklung": "Developer Release – Artefakte der Workflows aus `main`, ohne Versionserhöhung",
-                "beta": "Vorabversion `X.Y.Z-beta.N`, als Pre-Release veröffentlicht, für den Beta-Test",
-                "stabil": "finale Version `X.Y.Z` nach Freigabe; Vorabversionen werden danach aufgeräumt"}
+        text = {"entwicklung": "DEV-Version `X.Y.Z-dev.N` – Artefakte der Workflows aus `main`, ohne Tag und Release",
+                "beta": "Vorabversion `X.Y.Z-beta.N`, als Pre-Release veröffentlicht, nur für Beta-Tester (TEST)",
+                "stabil": "finale Version `X.Y.Z`, erst wenn der Meilenstein leer ist; Vorabversionen werden danach aufgeräumt"}
         out += [f"- **{k}:** {text.get(k, 'eigener Kanal')}" for k in kan]
     return "\n".join(x for x in out) + "\n"
 
