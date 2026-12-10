@@ -163,6 +163,36 @@ class Einzelteile(unittest.TestCase):
         self.assertIn("Release-Meilenstein «0.6.0 – …» fehlt", v.meilenstein_fehlt("0.6.0", titel))
         self.assertTrue(v.meilenstein_fehlt("0.4", titel), "kein Treffer über Präfix ohne Leerzeichen")
 
+    def test_paket_releases(self):
+        import paket_releases as p
+        paket = {"name": "@eduksx/ui", "repo": "o/ui"}
+        url = "https://github.com/o/ui/releases/download/v0.5.1/eduksx-ui-0.5.1.tgz"
+        self.assertEqual(p.adresse_lesen(paket, {"dependencies": {"@eduksx/ui": url}}), ("dependencies", url, "0.5.1"))
+        self.assertIsNone(p.adresse_lesen(paket, {"dependencies": {"@eduksx/ui": "^1.0.0"}}), "Registry-Version")
+        self.assertIsNone(p.adresse_lesen(paket, {"dependencies": {}}))
+        self.assertEqual(p.neue_adresse(url, "0.5.1", "0.12.0"),
+                         "https://github.com/o/ui/releases/download/v0.12.0/eduksx-ui-0.12.0.tgz")
+        log = ("## [Unveröffentlicht]\n\n- offen `EDX-UI:x`\n\n## [0.12.0] – 2026-12-10\n\n### Geändert\n"
+               "- **Übernahme nötig:** Knopf umbenannt\n  `EDX-UI:button`\n- Tabelle schneller `EDX-UI:tabelle`\n\n"
+               "## [0.6.0] – 2026-12-07\n\n- neu `EDX-UI:dialog`\n\n## [0.5.1] – 2026-12-06\n\n- alt\n")
+        liste = p.eintraege(log, "0.5.1", "0.12.0")
+        self.assertEqual([v for v, _ in liste], ["0.12.0", "0.12.0", "0.6.0"])
+        self.assertEqual(liste[0][1], "**Übernahme nötig:** Knopf umbenannt `EDX-UI:button`")
+        text = p.pr_text("@eduksx/ui", "o/ui", "0.5.1", "0.12.0", liste, "EDX-UI", {"tabelle"}, False)
+        self.assertIn("**0.5.1 → 0.12.0**", text)
+        self.assertIn("## ⚠ Übernahme nötig", text)
+        self.assertIn("- [ ] **Übernahme nötig:** Knopf umbenannt", text)
+        self.assertIn("- **[betrifft dieses Projekt]** Tabelle schneller", text)
+        self.assertNotIn("- offen", text, "Unveröffentlichtes nicht")
+        self.assertIn("Prüfungen starten in diesem PR nicht", text)
+        self.assertNotIn("Prüfungen starten", p.pr_text("@eduksx/ui", "o/ui", "0.5.1", "0.12.0", liste, "", set(), True))
+        with tempfile.TemporaryDirectory() as tmp:
+            (Path(tmp) / "src").mkdir()
+            (Path(tmp) / "src" / "a.tsx").write_text("// EDX-UI:button/varianten\n", encoding="utf-8")
+            (Path(tmp) / "node_modules").mkdir()
+            (Path(tmp) / "node_modules" / "b.js").write_text("EDX-UI:dialog", encoding="utf-8")
+            self.assertEqual(p.kennungen_im_code("EDX-UI", Path(tmp)), {"button"})
+
     def test_aktualisieren_pr(self):
         import aktualisieren as a
         self.assertEqual(a.neueste_version(["v0.2.0", "v0.10.0", "v0.9.1", "v1.0.0-beta.1", "andere"]), "0.10.0")

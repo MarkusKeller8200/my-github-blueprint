@@ -37,6 +37,7 @@ Teil B nur für neue Repositorys, Teil C nur für bestehende.
 - [ ] **Desktop:** Kanäle Entwicklung, Beta, Stabil (`[betrieb] kanaele`) – über Developer Releases, Vorabversionen und finale Versionen.
 - [ ] Workflow «Konformität prüfen» monatlich (`[konformitaet] workflow`, Label `blueprint`)?
 - [ ] Workflow «Blueprint aktualisieren» wöchentlich (montags): schlägt neue Blueprint-Stände als Pull Request mit Release-Notes vor; im Projekt angepasste Dateien meldet er als Konflikt, statt sie zu überschreiben. Braucht das Secret `BLUEPRINT_ADMIN_TOKEN` mit Schreibrechten (siehe unten). (`[aktualisieren] workflow`)
+- [ ] Pakete aus GitHub-Releases (tgz-Adresse in `package.json`, z. B. `@eduksx/ui`)? Workflow «Pakete aus Releases» prüft täglich das neueste Release und schlägt neuere Versionen als Pull Request vor, mit den CHANGELOG-Einträgen und «Übernahme nötig» oben – Dependabot erkennt solche Adressen nicht. (`[paket_releases] pakete`)
 
 ### Issues
 - [ ] Welche Bereiche soll die Auswahl in den Formularen anbieten? (`issues.bereiche`)
