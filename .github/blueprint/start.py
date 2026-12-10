@@ -162,6 +162,51 @@ def _topic_clicks(a: dict) -> list[str]:
     return _uniq([", ".join(t[:6]), ", ".join(t[:4]), ", ".join(t[:3])]) if len(t) >= 3 else []
 
 
+KEINE = "nein"
+
+
+def workflows_im_ziel(root: Path | None = None) -> list[dict]:
+    """Vorhandene Workflows im Ziel (#130) → [{datei, name, jobs}]; «jobs» sind die Namen der Status-Checks (Job-«name»,
+    sonst die Kennung; Namen mit ${{ … }} fehlen). Workflows aus dem Blueprint (Kommentar «GitHub-Blueprint» im Kopf)
+    werden übergangen. Nur Regex, kein YAML."""
+    ordner = (root or ROOT) / ".github" / "workflows"
+    if (root or ROOT) == SOURCE or not ordner.is_dir():
+        return []
+    out = []
+    for f in sorted(list(ordner.glob("*.yml")) + list(ordner.glob("*.yaml"))):
+        text = f.read_text(encoding="utf-8", errors="replace")
+        if "GitHub-Blueprint" in "\n".join(text.splitlines()[:12]):
+            continue
+        m = re.search(r"(?m)^name:\s*[\"']?(.+?)[\"']?\s*$", text)
+        jobs, teil = [], re.split(r"(?m)^jobs:\s*$", text, maxsplit=1)
+        if len(teil) == 2:
+            for block in re.split(r"(?m)^  (?=[A-Za-z0-9_-]+:\s*$)", teil[1])[1:]:
+                kennung = block.split(":", 1)[0].strip()
+                n = re.search(r"(?m)^    name:\s*[\"']?(.+?)[\"']?\s*$", block)
+                name = n.group(1) if n else kennung
+                if "${{" not in name:
+                    jobs.append(name)
+        out.append({"datei": f.name, "name": m.group(1) if m else f.stem, "jobs": jobs})
+    return out
+
+
+def _wf_vorschlaege(*muster: str) -> list[str]:
+    """Workflow-Dateien im Ziel nach Muster geordnet (erstes Muster zuerst), dann die übrigen."""
+    wf = workflows_im_ziel()
+    passt = [w["datei"] for m in muster for w in wf if re.search(m, w["datei"] + " " + w["name"], re.I)]
+    return _uniq(passt + [w["datei"] for w in wf])
+
+
+def _release_befehle(a: dict) -> list[str]:
+    """Vorschläge für den eigenen Befehl zum Setzen der Version (#130): vorhandene release-Skripte im Ziel."""
+    funde = []
+    for muster in ("packaging/release.py", "tools/release.*", "scripts/release.*", "release.py", "bin/release*"):
+        funde += [p.relative_to(ROOT).as_posix() for p in ROOT.glob(muster) if p.is_file()] if ROOT != SOURCE else []
+    befehle = [("python " if f.endswith(".py") else "php " if f.endswith(".php") else "node " if f.endswith(".js") else "")
+               + f + " X.Y.Z" for f in funde]
+    return _uniq(befehle + ["python3 .github/blueprint/release.py set X.Y.Z --commit"])
+
+
 def _envs_default(a: dict) -> str:
     return "entwicklung, test, produktion" if DELIVERY[0] in (a.get("auslieferung") or []) else "keine"
 
@@ -314,6 +359,25 @@ FRAGEN = [
          vorgabe=lambda a: CHECK_CMD.get(_first_tech(a), "make check"),
          klick=lambda a: _uniq([CHECK_CMD.get(t, "") for t in a.get("technik") or []] + ["make check"])[:4],
          hilfe="läuft vor jedem Commit und im Workflow «pruefungen»"),
+    dict(id="eigene_ci", ab=["repo"], chip="Eigene CI", teil="D · Ablauf",
+         frage="Gibt es schon einen Workflow, der alle Prüfungen ausführt (eigene CI)?", typ="text", vorgabe=KEINE,
+         wenn=lambda a: a.get("repo") == "bestehend", wenn_text="nur bei bestehendem Repository",
+         klick=lambda a: _uniq(_wf_vorschlaege(r"^(tests?|ci|checks?|pruefungen)\.ya?ml\b", r"\b(tests?|ci|checks?)\b", r"build")[:3] + [KEINE]),
+         info={KEINE: "der Blueprint richtet den Workflow «pruefungen» ein"},
+         hilfe="Datei unter .github/workflows/, z. B. tests.yml; dann bleibt «pruefungen» aus, und Release-Gate und "
+               "Pflichtprüfungen nutzen diesen Workflow (#130)"),
+    dict(id="eigener_release", ab=["repo"], chip="Eigenes Release", teil="D · Ablauf",
+         frage="Legt ein eigener Workflow Tag und Release an?", typ="text", vorgabe=KEINE,
+         wenn=lambda a: a.get("repo") == "bestehend", wenn_text="nur bei bestehendem Repository",
+         klick=lambda a: _uniq(_wf_vorschlaege(r"^(release|installer|publish)\.ya?ml\b", r"release|install|publish|deploy")[:3] + [KEINE]),
+         info={KEINE: "Tag und Release legt release.yml des Blueprints an"},
+         hilfe="z. B. ein Installer-Workflow, der das Release selbst erstellt; dann kommt release.yml nicht ins Projekt "
+               "(versionierung.release_workflow, #124)"),
+    dict(id="release_befehl", ab=["eigener_release"], chip="Versionsbefehl", teil="D · Ablauf",
+         frage="Mit welchem Befehl wird eine neue Version gesetzt?", typ="text",
+         wenn=lambda a: a.get("repo") == "bestehend" and (a.get("eigener_release") or KEINE) != KEINE,
+         wenn_text="nur mit eigenem Release-Workflow", vorgabe=lambda a: _release_befehle(a)[0], klick=_release_befehle,
+         hilfe="steht in AGENTS.md und GITHUB-ABLAUF.md; «X.Y.Z» steht für die neue Version"),
     dict(id="versionsdatei", ab=["technik"], chip="Versionsort", teil="D · Ablauf", frage="In welcher Datei steht die Versionsnummer?", typ="wahl",
          optionen=["VERSION", "version.py", "package.json", "composer.json", "pyproject.toml"],
          vorgabe=lambda a: _version_files(a)[0], klick=_version_files),
@@ -544,10 +608,27 @@ def settings_from(a: dict) -> list[tuple[str, str, object]]:
         out += [("release_dateien", "artefakte", ["installer-*"]), ("release_dateien", "pruefsummen", True),
                 ("versionierung", "vorabversionen_aufraeumen", True)]           # Beta-Installer nach der finalen Version weg
         release_after.append("installer")                                        # Workflow aus templates/workflows/installer.yml
+    # Bestehendes Repository mit eigener CI bzw. eigenem Release-Workflow (#130): keine doppelten Workflows
+    pflicht = ["pruefungen"] if a.get("pruefbefehl") else []
+    ci = str(a.get("eigene_ci") or KEINE).strip()
+    if a.get("repo") == "bestehend" and ci != KEINE:
+        wf = next((w for w in workflows_im_ziel() if w["datei"] == ci or w["name"] == ci), None)
+        name = wf["name"] if wf else ci.removesuffix(".yml").removesuffix(".yaml")
+        out = [x for x in out if x[:2] != ("ci", "aktiv")] + [("ci", "aktiv", False)]
+        release_after = [name] + [x for x in release_after if x != "pruefungen"]
+        pflicht = wf["jobs"] if wf else []          # Matrix-Jobs ohne festen Namen: von Hand in pflicht_pruefungen
+    eigen = str(a.get("eigener_release") or KEINE).strip()
+    if a.get("repo") == "bestehend" and eigen != KEINE:
+        out = [x for x in out if x[:2] not in (("release_dateien", "artefakte"), ("versionierung", "vorabversionen_aufraeumen"))]
+        out += [("versionierung", "release_workflow", eigen), ("release_dateien", "artefakte", []),
+                ("versionierung", "vorabversionen_aufraeumen", False)]       # das erledigt der eigene Workflow
+        release_after = [x for x in release_after if x != "installer"]
+        if a.get("release_befehl"):
+            out.append(("versionierung", "release_befehl", a["release_befehl"]))
     out.append(("versionierung", "release_nach", release_after))
     # Pflichtprüfung vor dem Merge: im Team bzw. öffentlich (Admins bleiben über das Ruleset ausgenommen)
     shared = a.get("team") == "team" or a.get("sichtbarkeit") == "öffentlich"
-    out.append(("repository", "pflicht_pruefungen", ["pruefungen"] if shared and a.get("pruefbefehl") else []))
+    out.append(("repository", "pflicht_pruefungen", pflicht if shared else []))
     # Projektseite in jedem Repository (#57); ab Schutzbedarf «vertraulich» freiwillig, weil die Seite öffentlich ist (#94)
     out += [("pages", "aktiv", a.get("schutzbedarf") not in ("vertraulich", "geheim")), ("pages", "ordner", "site")]
     # Vorlagen und Pflege

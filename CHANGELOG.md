@@ -19,6 +19,12 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   `rangeStrategy: bump`, ohne Dependency Dashboard), und `.github/dependabot.yml` nimmt sie per `ignore` aus. Eine
   unverändert erzeugte `dependabot.yml` wird dabei auch beim Aktualisieren nachgeführt. Die Konformität prüft beides,
   «Von Hand» nennt die Installation der Renovate-App (Kennung `renovate_app`). Ohne `[renovate]` ändert sich nichts
+- **Start-Checkliste für bestehende Repositorys (#130):** Drei neue Fragen (nur bei «bestehend»): eigene CI, eigener
+  Release-Workflow und Befehl zum Setzen der Version. `start.py` schlägt die vorhandenen Workflows unter
+  `.github/workflows/` vor (Workflows aus dem Blueprint ausgenommen) und findet Release-Skripte wie
+  `packaging/release.py`. Mit eigener CI bleibt `pruefungen` aus (`[ci] aktiv = false`), `release_nach` und
+  `pflicht_pruefungen` nennen diesen Workflow bzw. seine Jobs; mit eigenem Release-Workflow setzt sie
+  `release_workflow`, `release_befehl` und lässt `release_dateien` leer. Neue Repositorys: wie bisher
 
 ## [0.10.0] – 2026-12-10
 

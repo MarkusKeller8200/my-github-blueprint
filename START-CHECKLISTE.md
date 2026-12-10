@@ -75,10 +75,16 @@ Die ausführliche [CHECKLISTE.md](CHECKLISTE.md) bleibt für Feineinstellungen.
 
 30. **Mit welchem Befehl laufen alle Prüfungen?** – Vorschläge je nach bisherigen Antworten (oder eigene Antwort)
    <br>läuft vor jedem Commit und im Workflow «pruefungen»
-31. **In welcher Datei steht die Versionsnummer?** – VERSION · version.py · package.json · composer.json · pyproject.toml
-32. **Mit welcher Version startet das Projekt?** – Vorschläge: 0.1.0 · 1.0.0 (oder eigene Antwort)
-33. **Mit welchen KI-Agenten wird gearbeitet?** – Claude · GitHub Copilot · keine (mehrere möglich)
-34. **Wie heisst der erste Meilenstein?** – Vorschläge je nach bisherigen Antworten (oder eigene Antwort)
-35. **Übergabe und Projektstand auch als Kopie im Claude-Projekt führen?** – ja · nein _(nur mit Claude)_
-36. **Welche ersten Funktionen gehören in diesen Meilenstein?** – Freitext
+31. **Gibt es schon einen Workflow, der alle Prüfungen ausführt (eigene CI)?** – Vorschläge je nach bisherigen Antworten (oder eigene Antwort) _(nur bei bestehendem Repository)_
+   <br>Datei unter .github/workflows/, z. B. tests.yml; dann bleibt «pruefungen» aus, und Release-Gate und Pflichtprüfungen nutzen diesen Workflow (#130)
+32. **Legt ein eigener Workflow Tag und Release an?** – Vorschläge je nach bisherigen Antworten (oder eigene Antwort) _(nur bei bestehendem Repository)_
+   <br>z. B. ein Installer-Workflow, der das Release selbst erstellt; dann kommt release.yml nicht ins Projekt (versionierung.release_workflow, #124)
+33. **Mit welchem Befehl wird eine neue Version gesetzt?** – Vorschläge je nach bisherigen Antworten (oder eigene Antwort) _(nur mit eigenem Release-Workflow)_
+   <br>steht in AGENTS.md und GITHUB-ABLAUF.md; «X.Y.Z» steht für die neue Version
+34. **In welcher Datei steht die Versionsnummer?** – VERSION · version.py · package.json · composer.json · pyproject.toml
+35. **Mit welcher Version startet das Projekt?** – Vorschläge: 0.1.0 · 1.0.0 (oder eigene Antwort)
+36. **Mit welchen KI-Agenten wird gearbeitet?** – Claude · GitHub Copilot · keine (mehrere möglich)
+37. **Wie heisst der erste Meilenstein?** – Vorschläge je nach bisherigen Antworten (oder eigene Antwort)
+38. **Übergabe und Projektstand auch als Kopie im Claude-Projekt führen?** – ja · nein _(nur mit Claude)_
+39. **Welche ersten Funktionen gehören in diesen Meilenstein?** – Freitext
    <br>werden nach Bestätigung als Issues (mit Testliste) angelegt
