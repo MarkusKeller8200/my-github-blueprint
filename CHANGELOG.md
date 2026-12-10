@@ -19,6 +19,10 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 - **Beta-Kanal für Blueprint-Updates:** `[aktualisieren] kanal = "beta"` bringt einem Testprojekt auch Vorabversionen
   des Blueprints als Update-PR; alle anderen bekommen weiterhin nur finale Versionen. Projekte-Übersicht und
   Webseite vergleichen bzw. zeigen bei einer Vorabversion den letzten finalen Stand
+- **Beta-Stempel (#114):** `release.py build-info --stufe dev|beta|rc|stabil` liefert `APP_VERSION`, `APP_STUFE` und
+  `APP_COMMIT` für den Build (direkt für `$GITHUB_ENV`). `stabil` verlangt eine finale Version, `beta`/`rc` eine
+  Vorabversion. GITHUB-ABLAUF.md beschreibt die Anzeige: Stempel hinter der Version auf DEV und TEST, auf PROD keiner;
+  ohne `APP_STUFE` gilt `dev`
 
 ### Geändert
 - **Blueprint-Version:** Vorabversionen `X.Y.Z-beta.N` sind erlaubt (Einträge unter «Unveröffentlicht», Abschnitt

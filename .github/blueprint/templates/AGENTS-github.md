@@ -22,7 +22,8 @@ Aus dem GitHub-Blueprint, Details in `docs/GITHUB-ABLAUF.md`.
   keines mehr auf `_3 Beta-Test` steht (sonst legt `release.yml` kein Release an); zum Testen vorher eine Vorabversion
   `X.Y.Z-beta.N` (nur TEST). Im Chat ankündigen, was hineinkommt, und nach Bestätigung das Release erstellen; den
   Meilenstein schliesst danach `release.yml` und legt den nächsten an. DEV-Versionen (`release.py dev-version`) nur
-  auf DEV, nie in `{{versionsdatei}}`.
+  auf DEV, nie in `{{versionsdatei}}`. Die Anwendung zeigt die Stufe als Stempel hinter der Version
+  (`release.py build-info --stufe …`, siehe docs/GITHUB-ABLAUF.md); nur «stabil» ohne Stempel.
   «Release erstellen» heisst: `{{release_befehl}}` auf einem Branch, PR «Version X.Y.Z», nach dem Merge legt
   `release.yml` Tag und Release an – auch beim ersten Release mit der Startversion. Agenten legen Tags und Releases
   **nie selbst** an (kein `gh release`, kein API-Aufruf; in Cloud-Sitzungen ohnehin gesperrt). Vor dem Release muss die CI

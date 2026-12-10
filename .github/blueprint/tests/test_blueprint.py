@@ -820,6 +820,20 @@ class Einzelteile(unittest.TestCase):
         notes = a.release_notes(log, "0.9.0", "0.10.0-beta.1")
         self.assertIn("### 0.10.0-beta.1 (Vorabversion)", notes)
 
+    def test_build_info_stempel(self):
+        """#114: Stufe passt zur Version, nie ein Stempel auf PROD."""
+        import release as r
+        self.assertEqual(r.build_info("dev", "0.10.0-dev.3+20261210.1548", "abcdef123"),
+                         {"APP_VERSION": "0.10.0-dev.3+20261210.1548", "APP_STUFE": "dev", "APP_COMMIT": "abcdef1"})
+        self.assertEqual(r.build_info("beta", "0.10.0-beta.2", "abc")["APP_STUFE"], "beta")
+        self.assertEqual(r.build_info("stabil", "0.10.0", "abcdef123")["APP_VERSION"], "0.10.0")
+        with self.assertRaises(ValueError):
+            r.build_info("stabil", "0.10.0-beta.1", "x")
+        with self.assertRaises(ValueError):
+            r.build_info("beta", "0.10.0", "x")
+        with self.assertRaises(ValueError):
+            r.build_info("alpha", "0.10.0-alpha.1", "x")
+
     def test_vorlagen_bereinigen(self):
         """#65: Autor, Firma usw. aus docx entfernen; --pruefen meldet sie, Kommentare nur als Hinweis."""
         import zipfile
