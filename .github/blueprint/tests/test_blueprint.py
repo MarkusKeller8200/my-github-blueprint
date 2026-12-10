@@ -230,6 +230,49 @@ class Einzelteile(unittest.TestCase):
         self.assertIn("renovate_app", ids)
         self.assertNotIn("renovate_app", {p["id"] for p in von_hand.liste({}, "o/r", True, alle=True)})
 
+    def test_start_bestehende_ci_und_release(self):
+        import start
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            wf = root / ".github" / "workflows"
+            wf.mkdir(parents=True)
+            (wf / "tests.yml").write_text("name: Tests\non: push\njobs:\n  unit:\n    name: Unit\n    runs-on: x\n"
+                                          "  matrix:\n    name: OS ${{ matrix.os }}\n    runs-on: x\n", encoding="utf-8")
+            (wf / "installer.yml").write_text("name: Installer\njobs:\n  bau:\n    runs-on: x\n", encoding="utf-8")
+            (wf / "pruefungen.yml").write_text("name: pruefungen\n\n# GitHub-Blueprint: …\njobs:\n  a:\n    runs-on: x\n",
+                                               encoding="utf-8")
+            (root / "tools").mkdir()
+            (root / "tools" / "release.php").write_text("<?php", encoding="utf-8")
+            alt = start.ROOT
+            start.set_target(root)
+            try:
+                wfs = {w["datei"]: w for w in start.workflows_im_ziel()}
+                self.assertEqual(set(wfs), {"tests.yml", "installer.yml"}, "#130: Blueprint-Workflows übergangen")
+                self.assertEqual(wfs["tests.yml"]["jobs"], ["Unit"], "Matrix-Namen fehlen")
+                frage = {q["id"]: q for q in start.FRAGEN}
+                a = {"repo": "bestehend"}
+                self.assertEqual(start.clicks(frage["eigene_ci"], a)[0], "tests.yml")
+                self.assertEqual(start.clicks(frage["eigener_release"], a)[0], "installer.yml")
+                self.assertFalse(start.active(frage["release_befehl"], a))
+                a["eigener_release"] = "installer.yml"
+                self.assertEqual(start.clicks(frage["release_befehl"], a)[0], "php tools/release.php X.Y.Z")
+                self.assertFalse(start.active(frage["eigene_ci"], {"repo": "neu"}), "neues Repository: wie bisher")
+                a.update(eigene_ci="tests.yml", release_befehl="php tools/release.php X.Y.Z", name="P", art="desktop",
+                         pruefbefehl="make check", sichtbarkeit="öffentlich", auslieferung=[start.DELIVERY[2]])
+                werte = {(s, k): v for s, k, v in start.settings_from(a)}
+                self.assertFalse(werte[("ci", "aktiv")])
+                self.assertEqual(werte[("versionierung", "release_nach")], ["Tests"])
+                self.assertEqual(werte[("repository", "pflicht_pruefungen")], ["Unit"])
+                self.assertEqual(werte[("versionierung", "release_workflow")], "installer.yml")
+                self.assertEqual(werte[("versionierung", "release_befehl")], "php tools/release.php X.Y.Z")
+                self.assertEqual(werte[("release_dateien", "artefakte")], [])
+                neu = {(s, k): v for s, k, v in start.settings_from(dict(a, repo="neu"))}
+                self.assertTrue(neu[("ci", "aktiv")])
+                self.assertEqual(neu[("versionierung", "release_nach")], ["pruefungen", "installer"])
+                self.assertNotIn(("versionierung", "release_workflow"), neu)
+            finally:
+                start.set_target(alt)
+
     def test_paket_releases(self):
         import paket_releases as p
         paket = {"name": "@eduksx/ui", "repo": "o/ui"}
