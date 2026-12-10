@@ -317,6 +317,41 @@ class Einzelteile(unittest.TestCase):
         self.assertNotIn("${{ github.event.client_payload", wf.split("run:", 1)[1].split("env:", 1)[0],
                          "Meldung nur über env, nie direkt im Skript")
 
+    def test_uebersicht_lesefehler_nicht_als_nicht_eingerichtet(self):
+        """#115: API-Limit oder fehlender Zugriff darf kein Projekt als «nicht eingerichtet» erscheinen lassen."""
+        import konformitaet as k
+        from unittest import mock
+        repos = [{"full_name": "o/fertig", "private": False}, {"full_name": "o/roh", "private": False},
+                 {"full_name": "o/gesperrt", "private": True}]
+
+        def gh(path, *a):
+            if path == "rate_limit":
+                return {"resources": {"core": {"limit": 5000, "remaining": 100, "reset": 0}}}
+            if path.startswith("repos/o/gesperrt/"):
+                raise RuntimeError("gh: API rate limit exceeded (HTTP 403)")
+            if path.startswith("repos/o/roh/") or "blueprint-repo.toml" in path or "blueprint.toml" in path:
+                raise RuntimeError("gh: Not Found (HTTP 404)")
+            return {"type": "file", "content": "MC44LjEK"}         # VERSION «0.8.1»
+
+        with mock.patch.object(k, "all_repo_infos", return_value=repos), mock.patch.object(k, "gh", side_effect=gh), \
+                mock.patch.object(k, "run_checks", return_value=[]), mock.patch.object(k, "letzte_meldung", return_value=None):
+            with self.assertRaisesRegex(RuntimeError, "o/gesperrt.*nicht lesbar"):
+                k.uebersicht("o", "0.8.1")
+            with mock.patch.object(k, "all_repo_infos", return_value=repos[:2]):
+                rows = k.uebersicht("o", "0.8.1")
+        self.assertEqual([(r["repo"], r["eingerichtet"], r["stand"]) for r in rows],
+                         [("o/fertig", True, "0.8.1"), ("o/roh", False, "")])
+
+        def leer(path, *a):
+            if path == "rate_limit":
+                return {"resources": {"core": {"limit": 5000, "remaining": 0, "reset": 0}}}
+            raise RuntimeError("gh: Not Found (HTTP 404)")
+        with mock.patch.object(k, "all_repo_infos", return_value=repos[1:2]), mock.patch.object(k, "gh", side_effect=leer):
+            with self.assertRaisesRegex(RuntimeError, "API-Limit erschöpft"):
+                k.uebersicht("o", "0.8.1")
+        wf = (SOURCE / ".github" / "workflows" / "projekte-uebersicht.yml").read_text(encoding="utf-8")
+        self.assertIn('if [ -s "$RUNNER_TEMP/uebersicht.md" ]', wf, "ohne Ergebnis Issue und Seite nicht anfassen")
+
     def test_site_bauen_version_und_release_notes(self):
         import site_bauen
         with tempfile.TemporaryDirectory() as d:
