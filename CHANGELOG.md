@@ -47,6 +47,23 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   Release-Workflow in der CHECKLISTE, alle Workflows in GITHUB-ABLAUF Abschnitt 6, `--ziel` in den KI-Anweisungen,
   Stufe `rc` in der Hilfe von `release.py`. Label `abhaengigkeiten` beschreibt auch Renovate und Pakete aus Releases
 
+### Behoben
+
+- **Anpassungen bei unbekanntem Stand schützen (#138):** Kennt `apply.py --aktualisieren` den früheren Blueprint-Stand
+  des Projekts nicht (VERSION ohne Commit, Commit nicht mehr im Blueprint), ersetzt es eine abweichende Laufzeitdatei
+  nur noch, wenn sie einem früheren Stand des Blueprints entspricht (Git-Historie, Zeilenenden egal). Sonst meldet es
+  einen Konflikt wie bei #54. `--ueberschreiben` ersetzt weiterhin
+- **Beta-Testprojekte in der Übersicht (#138):** Während einer Beta-Phase gilt in der Projekte-Übersicht, auf der
+  Seite «Projekte» und bei `apply.py --pruefen` neben dem letzten finalen Stand auch die aktuelle Vorabversion als
+  aktuell. Ein Testprojekt mit `[aktualisieren] kanal = "beta"` erscheint dort nicht mehr als veraltet
+- **Update-PR nachholen (#138):** Gibt es den Branch `blueprint/X.Y.Z` schon, aber keinen Pull Request dazu (Push
+  gelang, PR nicht), legt «Blueprint aktualisieren» den PR beim nächsten Lauf an. Mit PR, auch geschlossenem, bleibt
+  es beim Hinweis
+- **`triage` beim Schliessen entfernen (#138):** `issue_status.py` räumt beim Schliessen auch `triage` ab, etwa bei
+  einer Meldung, die in der Triage als «Nicht geplant» oder Duplikat geschlossen wird. Die Liste der Status-Labels
+  entspricht der von `apply.py`
+- **Vorlage `blueprint.toml`:** Der Kommentar zu `[pages]` nennt die Ausnahme bei Schutzbedarf vertraulich/geheim (#94)
+
 ## [0.10.0] – 2026-12-10
 
 ### Neu

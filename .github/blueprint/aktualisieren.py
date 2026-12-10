@@ -130,16 +130,22 @@ def main() -> int:
         summary(f"### Blueprint aktualisieren\n\n✓ Stand {alt or '–'} ist aktuell.")
         return 0
     branch = f"blueprint/{neu}"
+    nachholen = False
     if git("ls-remote", "--heads", "origin", branch, check=False).stdout.strip():
-        print(f"::notice title=Blueprint aktualisieren::Branch {branch} gibt es schon – Pull Request dazu prüfen.")
-        return 0
+        prs = vorhandene_prs(repo, branch)
+        if prs is None or prs:
+            print(f"::notice title=Blueprint aktualisieren::Branch {branch} gibt es schon"
+                  + (f" mit Pull Request {prs[0]}" if prs else "") + " – Pull Request dazu prüfen (geschlossen: Branch "
+                  "löschen, damit der nächste Lauf neu vorschlägt).")
+            return 0
+        nachholen = True        # Push gelang, der PR nicht (#138): PR zum vorhandenen Branch nachholen
     with tempfile.TemporaryDirectory() as tmp:
         bp = Path(tmp) / "blueprint"
         git("clone", "--quiet", "--filter=blob:none", "--no-checkout", f"https://github.com/{source}.git", str(bp),
             cwd=Path(tmp), env=env)
         git("checkout", "--quiet", f"v{neu}", cwd=bp, env=env)
         cmd = [sys.executable, str(bp / ".github" / "blueprint" / "apply.py"), "--ziel", str(ROOT), "--aktualisieren",
-               "--nur-dateien"] + (["--repo", repo] if repo else []) + (["--probelauf"] if dry else [])
+               "--nur-dateien"] + (["--repo", repo] if repo else []) + (["--probelauf"] if dry or nachholen else [])
         r = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", env=env)
         ausgabe = (r.stdout + r.stderr).strip()
         notes = release_notes((bp / "CHANGELOG.md").read_text(encoding="utf-8"), alt, neu)
@@ -148,6 +154,8 @@ def main() -> int:
         print(f"::error title=Blueprint aktualisieren::apply.py ist abgebrochen – Ausgabe oben, lokal beheben.")
         summary(f"### Blueprint aktualisieren {alt} → {neu}\n\n✗ apply.py abgebrochen\n\n```\n{ausgabe}\n```")
         return 1
+    if nachholen:               # Probelauf gegen den Standard-Branch zeigt, was der vorhandene Branch enthält
+        ausgabe = re.sub(r"(?m)^\(Probelauf\) ", "", ausgabe)
     text = pr_text(alt, neu, source, notes, ausgabe, workflows)
     if dry:
         summary(f"### Blueprint aktualisieren {alt} → {neu} (Probelauf)\n\n{text}")
@@ -158,6 +166,9 @@ def main() -> int:
         summary(f"### Blueprint aktualisieren {alt} → {neu}\n\nℹ Ohne Secret `BLUEPRINT_ADMIN_TOKEN` kein Pull "
                 f"Request.\n\n{text}")
         return 0
+    if nachholen:
+        print(f"Branch {branch} gibt es schon, aber keinen Pull Request – wird nachgeholt.")
+        return pr_anlegen(repo, branch, neu, alt, text)
     if not git("status", "--porcelain").stdout.strip():
         print("Keine Änderungen.")
         return 0
@@ -171,6 +182,22 @@ def main() -> int:
         print("::error title=Blueprint aktualisieren::Push abgelehnt – braucht das Token «Contents: Read and write» "
               "(und «Workflows», falls Workflow-Dateien geändert sind)?")
         return 1
+    return pr_anlegen(repo, branch, neu, alt, text)
+
+
+def vorhandene_prs(repo: str, branch: str) -> list[str] | None:
+    """URLs der Pull Requests (offen oder geschlossen) zum Branch; None, wenn die Abfrage scheitert."""
+    owner = repo.split("/", 1)[0]
+    r = gh(f"repos/{repo}/pulls?state=all&head={owner}:{branch}")
+    if r.returncode != 0:
+        return None
+    try:
+        return [p.get("html_url", "") for p in json.loads(r.stdout or "[]")]
+    except json.JSONDecodeError:
+        return None
+
+
+def pr_anlegen(repo: str, branch: str, neu: str, alt: str, text: str) -> int:
     basis = json.loads(gh(f"repos/{repo}").stdout or "{}").get("default_branch", "main")
     p = gh(f"repos/{repo}/pulls", "-X", "POST", "-f", f"title=Blueprint {neu} übernehmen", "-f", f"head={branch}",
            "-f", f"base={basis}", "-f", f"body={text}")

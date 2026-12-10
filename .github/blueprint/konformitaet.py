@@ -557,7 +557,7 @@ def check_blueprint(cfg: dict | None, files, public: bool, blueprint_version: st
         out.append(_result(g, "Blueprint-Stand", NA if stand else NICHT,
                            f"Stand {' '.join(stand)} (Vergleich nur vom Blueprint aus)" if stand else ".github/blueprint/VERSION fehlt"))
     else:
-        same = bool(stand) and stand[0] == blueprint_version
+        same = bool(stand) and aktuell(stand[0], blueprint_version)
         out.append(_result(g, "Blueprint-Stand", BESTANDEN if same else NICHT,
                            f"{stand[0] if stand else '–'} (aktuell {blueprint_version})" + ("" if same else " – apply.py --aktualisieren")))
     pflicht = list(cfg.get("repository", {}).get("pflicht_pruefungen", []))
@@ -799,12 +799,12 @@ def uebersicht_daten(rows: list[dict], bp_version: str, private: str = "zeigen",
     zeigen = lambda r: private == "zeigen" or not r["privat"]
     versteckt = [r for r in projekte if not zeigen(r)]
     return {
-        "blueprint": bp_version, "geprueft": geprueft,
+        "blueprint": bp_version, "vorab": vorabversion() if bp_version else "", "geprueft": geprueft,
         "projekte": [{"repo": r["repo"], "privat": r["privat"], "stand": r["stand"], "bestanden": r["zahlen"][BESTANDEN],
                       "nicht": r["zahlen"][NICHT], "offen": r["offen"], "gemeldet": r.get("gemeldet")}
                      for r in projekte if zeigen(r)],
         "privat": {"anzahl": len(versteckt), "offen": sum(1 for r in versteckt if r["zahlen"][NICHT]),
-                   "alt": sum(1 for r in versteckt if bp_version and r["stand"] != bp_version)},
+                   "alt": sum(1 for r in versteckt if bp_version and not aktuell(r["stand"], bp_version))},
         "ohne": {"namen": [r["repo"] for r in ohne if zeigen(r)], "privat": sum(1 for r in ohne if not zeigen(r))},
     }
 
@@ -832,18 +832,18 @@ def uebersicht_markdown(rows: list[dict], bp_version: str, private: str = "zeige
 
     tab = "\n".join(
         f"| {r['repo']}{' 🔒' if r['privat'] else ''} | {r['stand'] or '–'}"
-        f"{'' if not bp_version or r['stand'] == bp_version else ' ⚠'} | {r['zahlen'][BESTANDEN]} | {r['zahlen'][NICHT]} | "
+        f"{'' if not bp_version or aktuell(r['stand'], bp_version) else ' ⚠'} | {r['zahlen'][BESTANDEN]} | {r['zahlen'][NICHT]} | "
         f"{kurz(r['offen']) or '–'} | {meldung(r)} |" for r in sichtbar)
     teile = [UEBERSICHT_MARK, "## Projekte: Blueprint-Stand und Konformität", "",
              f"Aktueller Blueprint: **{bp_version or '?'}** · {len(rows)} Projekte, davon "
              f"{sum(1 for r in rows if r['zahlen'][NICHT])} mit offenen Pflichtregeln und "
-             f"{sum(1 for r in rows if bp_version and r['stand'] != bp_version)} nicht auf dem aktuellen Stand.", ""]
+             f"{sum(1 for r in rows if bp_version and not aktuell(r['stand'], bp_version))} nicht auf dem aktuellen Stand.", ""]
     if sichtbar:
         teile += ["| Repository | Stand | bestanden | nicht bestanden | offene Regeln | letzte Meldung |",
                   "|---|---|---|---|---|---|", tab, ""]
     if versteckt:
         offen = sum(1 for r in versteckt if r["zahlen"][NICHT])
-        alt = sum(1 for r in versteckt if bp_version and r["stand"] != bp_version)
+        alt = sum(1 for r in versteckt if bp_version and not aktuell(r["stand"], bp_version))
         teile += [f"Dazu {len(versteckt)} private Repositorys ({offen} mit offenen Pflichtregeln, {alt} nicht aktuell) – "
                   "Namen und Befunde hier nicht öffentlich. Vollständig lokal: "
                   "`python3 .github/blueprint/konformitaet.py --alle OWNER`.", ""]
@@ -922,6 +922,20 @@ def publish_uebersicht(repo: str, body: str, label: str) -> None:
             print("Alle Projekte in Ordnung – kein Issue nötig.")
     except RuntimeError as e:
         print(f"::warning title=Übersicht::Issue nicht geschrieben ({e})")
+
+
+def vorabversion() -> str:
+    """Aktuelle Vorabversion X.Y.Z-beta.N, wenn dieses Skript im Blueprint liegt und dort eine gilt (sonst leer)."""
+    if (ROOT / ".github" / "blueprint-repo.toml").exists():
+        version = ((HERE / "VERSION").read_text(encoding="utf-8").split() or [""])[0]
+        return version if "-" in version else ""
+    return ""
+
+
+def aktuell(stand: str, bp_version: str) -> bool:
+    """Gilt der Blueprint-Stand eines Projekts als aktuell? Der letzte finale Stand oder – für Testprojekte mit
+    [aktualisieren] kanal = "beta" – die aktuelle Vorabversion (#138, REV-005)."""
+    return bool(stand) and stand in {bp_version, vorabversion()} - {""}
 
 
 def own_blueprint_version() -> str:

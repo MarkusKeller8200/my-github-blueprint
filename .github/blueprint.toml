@@ -329,8 +329,9 @@ fork_freigabe = "all_external_contributors"  # öffentlich: Workflows aus Forks 
 oidc_claims = []                  # leer = Standard-Subject; z. B. ["repo", "context"] für Cloud-Anmeldung ohne Schlüssel
 
 [pages]
-# Pflicht in jedem Repository, auch privat (#57): Workflow pages.yml veröffentlicht den Ordner; fehlt dort index.html,
-# legt apply.py eine einfache Projektseite an. Achtung: auch die Seite eines privaten Repositorys ist öffentlich.
+# Pflicht in jedem Repository, auch privat (#57); ab Schutzbedarf vertraulich/geheim freiwillig (#94), weil die Seite
+# öffentlich ist. Workflow pages.yml veröffentlicht den Ordner; fehlt dort index.html, legt apply.py eine einfache
+# Projektseite an. Achtung: auch die Seite eines privaten Repositorys ist öffentlich.
 aktiv = true                      # GitHub Pages über Workflow pages.yml
 ordner = "site"                   # nicht «docs»: dort liegen Übergabe, Projektstand und Datenschutz (würden öffentlich)
 
