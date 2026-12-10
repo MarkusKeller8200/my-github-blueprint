@@ -6,6 +6,8 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.10.0] – 2026-12-10
+
 ### Neu
 - **Release-Regel (#120):** Eine finale Version `X.Y.Z` entsteht nur, wenn ihr Release-Meilenstein «X.Y.Z – …»
   existiert, alle Issues darin geschlossen sind und keines mehr auf `_3 Beta-Test` steht. Sonst legt `release.yml`
