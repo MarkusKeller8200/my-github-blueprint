@@ -74,17 +74,19 @@ def release_notes(changelog: str, alt: str, neu: str) -> str:
 
 def pr_text(alt: str, neu: str, source: str, notes: str, ausgabe: str, workflows: bool) -> str:
     zeilen = ausgabe.splitlines()
-    konflikte = [z[2:] for z in zeilen if z.startswith("⚠ Konflikt:")]
-    hinweise = [z[2:] for z in zeilen if z.startswith("⚠ ") and not z.startswith("⚠ Konflikt:")]
+    konflikte = [z[2:] for z in zeilen if z.startswith(("⚠ Konflikt:", "⚠ Offen:"))]
+    hinweise = [z[2:] for z in zeilen if z.startswith("⚠ ") and not z.startswith(("⚠ Konflikt:", "⚠ Offen:"))]
     schritte = [z for z in zeilen if z and not z.startswith(("⚠", "✗", "Zusammenfassung", "Danach", "Dann", "Probelauf"))
                 and not z.startswith(" ")]
     teile = [f"Neuer Stand des [GitHub-Blueprints](https://github.com/{source}): **{alt or '–'} → {neu}** "
              f"([Release-Notes](https://github.com/{source}/releases/tag/v{neu})).", ""]
     if konflikte:
-        teile += ["## ⚠ Konflikte (im Projekt angepasst, nicht ersetzt)", "",
+        teile += ["## ⚠ Konflikte und offene Dateien (nicht übernommen)", "",
                   *[f"- [ ] {k}" for k in konflikte], "",
                   "Von Hand mit dem neuen Stand zusammenführen (im Blueprint: `apply.py --ziel . --aktualisieren "
-                  "--unterschiede`) oder bewusst ersetzen (`--ueberschreiben`).", ""]
+                  "--unterschiede`) und in `[aktualisieren] eigene_dateien` eintragen, oder bewusst ersetzen "
+                  "(`--ueberschreiben`). Bis dahin stehen sie in `.github/blueprint/DATEIEN` als «offen», und die "
+                  "Konformität meldet das Projekt als teilweise aktualisiert.", ""]
     teile += ["## Änderungen", "", *([f"- {s}" for s in schritte] or ["- (keine Dateien)"]), ""]
     if hinweise:
         teile += ["<details><summary>Hinweise von apply.py</summary>", "", *[f"- {h}" for h in hinweise], "", "</details>", ""]

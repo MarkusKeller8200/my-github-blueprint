@@ -32,6 +32,14 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 - **Markdown wie Prettier (#134):** `start.py --markdown` schreibt die Start-Checkliste prettier-konform (Stern
   maskiert, Einzug ab Frage 10). Die Markdown-Dateien im Wurzelordner sind formatiert, und der Selbsttest prüft sie
   mit `prettier --check`
+- **Prüfsummen der Blueprint-Dateien (#139):** `apply.py` schreibt im Projekt `.github/blueprint/DATEIEN` mit
+  Prüfsumme (SHA-256, Zeilenenden LF) und Status je Blueprint-Datei: `ok`, `offen` (Konflikt oder Workflow ohne Recht
+  nicht übernommen) oder `eigen`. `--aktualisieren` erkennt angepasste Dateien damit ohne Git-Historie des Blueprints;
+  ohne Eintrag gilt wie bisher der Commit in VERSION bzw. jeder frühere Stand (#138). Neue Regel der Konformität
+  «Blueprint-Dateien vollständig übernommen»: mit offenen Dateien gilt das Projekt als teilweise aktualisiert, auch
+  wenn VERSION schon den neuen Stand nennt (Review REV-001, REV-003). Neu `[aktualisieren] eigene_dateien` für
+  bewusst selbst gepflegte Dateien: Updates ersetzen sie nicht und zählen sie nicht als offen. Der Update-PR führt
+  Konflikte und offene Dateien gemeinsam auf
 
 ### Geändert
 

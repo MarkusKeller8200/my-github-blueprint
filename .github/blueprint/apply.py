@@ -993,49 +993,123 @@ def frueherer_blueprint_inhalt(rel: str, inhalt: bytes) -> bool:
     return k.returncode == 0 and k.stdout.strip() == blob
 
 
+DATEIEN = ".github/blueprint/DATEIEN"
+DATEIEN_KOPF = ("# Blueprint-Dateien in diesem Projekt (apply.py, #139) – nicht von Hand ändern; eigene Anpassungen in\n"
+                "# [aktualisieren] eigene_dateien eintragen. Je Zeile: SHA-256 des Blueprint-Stands, auf dem die Datei beruht\n"
+                "# (Zeilenenden LF, «-» = unbekannt), Status, Pfad. ok = aktueller Stand · offen = neuer Stand nicht übernommen\n"
+                "# (Konflikt, Workflow ohne Recht) · eigen = bewusst selbst gepflegt\n")
+
+
+def pruefsumme(daten: bytes) -> str:
+    """SHA-256 mit LF-Zeilenenden (Windows-Checkouts mit CRLF ergeben dieselbe Prüfsumme)."""
+    return hashlib.sha256(daten.replace(b"\r\n", b"\n")).hexdigest()
+
+
+def dateien_lesen(text: str | None) -> dict[str, tuple[str, str]]:
+    """Inhalt von .github/blueprint/DATEIEN → {Pfad: (Prüfsumme, Status)}."""
+    out = {}
+    for zeile in (text or "").splitlines():
+        teile = zeile.split(None, 2)
+        if len(teile) == 3 and not zeile.startswith("#") and re.fullmatch(r"[0-9a-f]{64}|-", teile[0]):
+            out[teile[2].strip()] = (teile[0], teile[1])
+    return out
+
+
+def dateien_text(eintraege: dict[str, tuple[str, str]]) -> str:
+    return DATEIEN_KOPF + "".join(f"{s}  {st}  {rel}\n" for rel, (s, st) in sorted(eintraege.items()))
+
+
 def sync_runtime(cfg: dict, root: Path, rep: Report, update: bool, gone: set[str], force: bool = False) -> list[str]:
     """Laufzeitdateien der eingeschalteten Funktionen aus dem Blueprint ins Ziel kopieren (manifest.toml).
-    Abweichende Dateien nur mit --aktualisieren (bzw. --ueberschreiben) ersetzen. Wurde eine Datei im Projekt angepasst
-    (weicht vom früheren Blueprint-Stand ab), ersetzt --aktualisieren sie nicht, sondern meldet einen Konflikt (#54).
-    Ist der frühere Stand unbekannt, gilt jede Datei als angepasst, die keinem früheren Blueprint-Stand entspricht (#138).
-    → Liste der Konflikte."""
+    Abweichende Dateien nur mit --aktualisieren (bzw. --ueberschreiben) ersetzen. Wurde eine Datei im Projekt angepasst,
+    ersetzt --aktualisieren sie nicht, sondern meldet einen Konflikt (#54). «Angepasst» heisst: weicht von der
+    Prüfsumme in .github/blueprint/DATEIEN ab (#139); ohne Eintrag dort vom früheren Blueprint-Stand (Commit in VERSION)
+    bzw., ist der unbekannt, von jedem früheren Blueprint-Stand (#138). Dateien in [aktualisieren] eigene_dateien bleiben
+    unberührt. Was nicht übernommen wird, steht in DATEIEN als «offen» (rep.dateien). → Liste der Konflikte."""
     konflikte: list[str] = []
     stand = frueherer_stand(root) if update and not force else ""
+    bisher = dateien_lesen((root / DATEIEN).read_text(encoding="utf-8") if (root / DATEIEN).exists() else "")
+    eigene = set(cfg.get("aktualisieren", {}).get("eigene_dateien", []) or [])
+    eintraege: dict[str, tuple[str, str]] = {}
+    rep.dateien = eintraege
     for rel in manifest.runtime_files(cfg):
         src, dst = SOURCE / rel, root / rel
-        if rel.startswith(".github/workflows/") and not workflows_schreibbar():
-            if not dst.exists():
-                rep.warn(f"{rel} kann in Actions nicht angelegt werden (GITHUB_TOKEN darf keine Workflows schreiben) – lokal ausführen")
+        summe = pruefsumme(src.read_bytes())
+        vorhanden = dst.exists() and rel not in gone
+        if vorhanden and dst.read_bytes() == src.read_bytes():
+            eintraege[rel] = (summe, "ok")
             continue
-        if dst.exists() and rel not in gone:
-            if dst.read_bytes() == src.read_bytes():
-                continue
+        if vorhanden and rel in eigene and not force:
+            eintraege[rel] = (basis(rel, dst.read_bytes(), bisher, stand), "eigen")
+            if update:
+                rep.warn(f"{rel} ist eine eigene Datei ([aktualisieren] eigene_dateien) – nicht ersetzt "
+                         f"({_diffstat(dst, src)} gegenüber dem neuen Stand)")
+            continue
+        if rel.startswith(".github/workflows/") and not workflows_schreibbar():
+            eintraege[rel] = (basis(rel, dst.read_bytes(), bisher, stand) if vorhanden else "-", "offen")
+            rep.warn(f"Offen: {rel} " + ("nicht angelegt" if not vorhanden else "nicht aktualisiert")
+                     + " (das Token darf keine Workflows schreiben) – lokal ausführen bzw. Secret BLUEPRINT_ADMIN_TOKEN")
+            continue
+        if vorhanden:
             if not update:
+                eintraege[rel] = (basis(rel, dst.read_bytes(), bisher, stand), "offen")
                 rep.warn(f"{rel} weicht vom Blueprint ab ({_diffstat(dst, src)}) – nicht ersetzt (--aktualisieren)")
                 continue
-            alt = blueprint_datei(stand, rel)
-            if alt is not None and not _gleich(dst.read_bytes(), alt):
+            if not force and not unveraendert(rel, dst.read_bytes(), bisher, stand):
                 konflikte.append(rel)
-                rep.warn(f"Konflikt: {rel} wurde im Projekt angepasst (weicht vom Blueprint-Stand {stand} ab) – nicht "
-                         f"ersetzt ({_diffstat(dst, src)} gegenüber dem neuen Stand); von Hand zusammenführen oder mit "
-                         "--ueberschreiben ersetzen")
-                continue
-            if alt is None and not force and not frueherer_blueprint_inhalt(rel, dst.read_bytes()):
-                # früherer Stand unbekannt (VERSION ohne Commit, Commit nicht mehr im Blueprint): nur ersetzen, was
-                # einem früheren Blueprint-Stand entspricht – sonst als Konflikt melden statt überschreiben (#138)
-                konflikte.append(rel)
-                rep.warn(f"Konflikt: {rel} wurde im Projekt angepasst (entspricht keinem früheren Blueprint-Stand; Stand "
-                         f"im Projekt {'unbekannt' if not stand else stand + ' nicht im Blueprint'}) – nicht ersetzt "
-                         f"({_diffstat(dst, src)} gegenüber dem neuen Stand); von Hand zusammenführen oder mit "
-                         "--ueberschreiben ersetzen")
+                eintraege[rel] = (basis(rel, dst.read_bytes(), bisher, stand), "offen")
+                grund = (f"weicht vom Blueprint-Stand {stand} ab" if stand and blueprint_datei(stand, rel) is not None
+                         else "entspricht keinem früheren Blueprint-Stand")
+                if bisher.get(rel, ("-",))[0] != "-":
+                    grund = "weicht vom Blueprint-Stand in .github/blueprint/DATEIEN ab"
+                rep.warn(f"Konflikt: {rel} wurde im Projekt angepasst ({grund}) – nicht ersetzt ({_diffstat(dst, src)} "
+                         "gegenüber dem neuen Stand); von Hand zusammenführen und in [aktualisieren] eigene_dateien "
+                         "eintragen oder mit --ueberschreiben ersetzen")
                 continue
             rep.do(f"Datei {rel} aktualisiert ({_diffstat(dst, src)})")
         else:
             rep.do(f"Datei {rel} kopiert")
+        eintraege[rel] = (summe, "ok")
         if not rep.dry:
             dst.parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(src, dst)
     return konflikte
+
+
+def unveraendert(rel: str, inhalt: bytes, bisher: dict[str, tuple[str, str]], stand: str) -> bool:
+    """Wurde die Datei im Projekt nicht angepasst (darf ersetzt werden)? Zuerst über DATEIEN (#139), sonst über den
+    früheren Blueprint-Stand (#54) bzw. jeden früheren Stand (#138)."""
+    summe = bisher.get(rel, ("-",))[0]
+    if summe != "-":
+        return pruefsumme(inhalt) == summe
+    alt = blueprint_datei(stand, rel)
+    if alt is not None:
+        return _gleich(inhalt, alt)
+    return frueherer_blueprint_inhalt(rel, inhalt)
+
+
+def basis(rel: str, inhalt: bytes, bisher: dict[str, tuple[str, str]], stand: str) -> str:
+    """Prüfsumme des Blueprint-Stands, auf dem eine nicht ersetzte Datei beruht («-», wenn unbekannt)."""
+    summe = bisher.get(rel, ("-",))[0]
+    if summe != "-":
+        return summe
+    return pruefsumme(inhalt) if unveraendert(rel, inhalt, {}, stand) else "-"
+
+
+def write_dateien(root: Path, rep: Report) -> None:
+    """Prüfsummen und Status der Blueprint-Dateien festhalten (.github/blueprint/DATEIEN, #139)."""
+    eintraege = getattr(rep, "dateien", None)
+    if eintraege is None:
+        return
+    dst = root / DATEIEN
+    text = dateien_text(eintraege)
+    if dst.exists() and dst.read_text(encoding="utf-8") == text:
+        return
+    offen = sorted(rel for rel, (_, st) in eintraege.items() if st == "offen")
+    rep.do(f"Prüfsummen in {DATEIEN} ({len(eintraege)} Dateien" + (f", {len(offen)} offen" if offen else "") + ")")
+    if not rep.dry:
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_text(text, encoding="utf-8")
 
 
 def ensure_config(root: Path, rep: Report) -> Path:
@@ -1508,6 +1582,7 @@ def main() -> int:
             apply_files(cfg, root, context(cfg, repo or "OWNER/REPO", root), rep, args.ueberschreiben, gone, args.unterschiede,
                         args.aktualisieren)
             write_blueprint_version(root, rep)
+            write_dateien(root, rep)
             check_gates(cfg, root, rep, gone)
         manual: list[str] = []
         if not args.nur_dateien:

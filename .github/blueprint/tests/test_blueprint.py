@@ -1424,7 +1424,7 @@ class Ziel(unittest.TestCase):
                 continue                                    # eigene Datei des Projekts mit gleichem Namen
             if hits and hits[0]["art"] != "laufzeit":
                 self.fail(f"{n} gehört nicht ins Ziel ({hits[0]['art']})")
-            if n.startswith(".github/blueprint/") and n != ".github/blueprint/VERSION":
+            if n.startswith(".github/blueprint/") and n not in (".github/blueprint/VERSION", ".github/blueprint/DATEIEN"):
                 self.assertIn(n, wanted, f"{n} ist Ballast")
         # Workflows rufen nur vorhandene Skripte auf, Skripte importieren nur vorhandene Module
         for wf in (self.root / ".github" / "workflows").glob("*.yml"):
@@ -1816,6 +1816,7 @@ class Ziel(unittest.TestCase):
         self.assertIn("# alt", release_py.read_text(encoding="utf-8"))
         vfile = self.root / ".github" / "blueprint" / "VERSION"
         vfile.write_text("0.0.1 0000000\n", encoding="utf-8")                # früherer Stand unbekannt (#138, REV-002)
+        (self.root / ".github" / "blueprint" / "DATEIEN").unlink()          # wie ein Projekt vor #139
         r = self.apply("--aktualisieren")
         self.assertIn("Konflikt: .github/blueprint/release.py wurde im Projekt angepasst (entspricht keinem früheren", r.stdout,
                       "unbekannter Stand: Anpassung nicht überschreiben")
@@ -1833,6 +1834,56 @@ class Ziel(unittest.TestCase):
         self.assertEqual(release_py.read_bytes(), (BP / "release.py").read_bytes())
         version = (self.root / ".github" / "blueprint" / "VERSION").read_text(encoding="utf-8").split()[0]
         self.assertEqual(version, (BP / "VERSION").read_text(encoding="utf-8").split()[0])
+
+    def test_dateien_pruefsummen(self):
+        """#139 (REV-001, REV-003): DATEIEN hält Prüfsumme und Status fest; Offenes bleibt in der Konformität sichtbar."""
+        import apply as a
+        import konformitaet as k
+        self.start("web")
+        self.apply()
+        dfile = self.root / ".github" / "blueprint" / "DATEIEN"
+        lesen = lambda: a.dateien_lesen(dfile.read_text(encoding="utf-8"))
+        rel = ".github/blueprint/release.py"
+        self.assertEqual(lesen()[rel], (a.pruefsumme((BP / "release.py").read_bytes()), "ok"))
+        self.assertTrue(all(st == "ok" for _, st in lesen().values()))
+        regel = lambda: next(r for r in k.check_blueprint(config(self.root), k.LocalFiles(self.root), False, "")
+                             if r["regel"] == "Blueprint-Dateien vollständig übernommen")
+        self.assertEqual(regel()["status"], k.BESTANDEN)
+        release_py = self.root / rel
+        release_py.write_text(release_py.read_text(encoding="utf-8") + "\n# eigen\n", encoding="utf-8")
+        r = self.apply("--aktualisieren")
+        self.assertIn(f"Konflikt: {rel} wurde im Projekt angepasst (weicht vom Blueprint-Stand in .github/blueprint/DATEIEN",
+                      r.stdout, "Konflikt über die Prüfsumme, ohne Git-Historie")
+        self.assertEqual(lesen()[rel][1], "offen")
+        self.assertEqual(regel()["status"], k.NICHT, "teilweise aktualisiert ist nicht «aktuell» (REV-001)")
+        self.assertIn("1 offen: .github/blueprint/release.py", regel()["hinweis"])
+        r = self.apply("--aktualisieren")
+        self.assertIn("Konflikt:", r.stdout, "bleibt offen, bis entschieden")
+        cfg_path = self.root / ".github" / "blueprint.toml"
+        cfg_path.write_text(cfg_path.read_text(encoding="utf-8").replace(
+            "eigene_dateien = []", f'eigene_dateien = ["{rel}"]'), encoding="utf-8")
+        r = self.apply("--aktualisieren")
+        self.assertNotIn("Konflikt:", r.stdout)
+        self.assertIn("ist eine eigene Datei", r.stdout)
+        self.assertIn("# eigen", release_py.read_text(encoding="utf-8"))
+        self.assertEqual(lesen()[rel][1], "eigen")
+        self.assertEqual(regel()["status"], k.BESTANDEN, "bewusste Abweichung zählt nicht als offen")
+        # Workflow ohne Recht (Actions mit GITHUB_TOKEN): nicht angelegt → offen (REV-003)
+        wf = ".github/workflows/konformitaet.yml"
+        (self.root / wf).unlink()
+        env = dict(os.environ, PYTHONUTF8="1", GITHUB_ACTIONS="true")
+        env.pop("BLUEPRINT_WORKFLOWS_SCHREIBEN", None)
+        r = subprocess.run([PY, str(BP / "apply.py"), "--ziel", str(self.root), "--repo", "test/projekt", "--nur-dateien",
+                            "--aktualisieren"], capture_output=True, text=True, env=env, stdin=subprocess.DEVNULL)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn(f"Offen: {wf} nicht angelegt", r.stdout)
+        self.assertEqual(lesen()[wf], ("-", "offen"))
+        self.apply("--aktualisieren")                                     # lokal: Workflow kommt, Status wieder ok
+        self.assertEqual(lesen()[wf][1], "ok")
+        # Windows-Checkout (CRLF) gilt nicht als Anpassung
+        pruef = self.root / ".github" / "blueprint" / "konformitaet.py"
+        pruef.write_bytes(pruef.read_bytes().replace(b"\n", b"\r\n"))
+        self.assertNotIn("Konflikt: .github/blueprint/konformitaet.py", self.apply("--aktualisieren").stdout)
 
 
 class Vorlagenkopie(unittest.TestCase):
