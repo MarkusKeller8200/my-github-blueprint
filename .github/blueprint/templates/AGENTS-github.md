@@ -17,15 +17,15 @@ Aus dem GitHub-Blueprint, Details in `docs/GITHUB-ABLAUF.md`.
   Verbesserungen aus dem Test nur als Issue anlegen; umgesetzt wird erst nach Freigabe.
 - **Release-Freigabe:** `{{versionsdatei}}`, Tags und Releases nur nach ausdrücklicher Rückfrage und Bestätigung
   durch {{verantwortlich}} ändern (`{{release_befehl}}`). Eine Issue-Freigabe
-  ist keine Release-Freigabe. Tag und GitHub-Release legt der Workflow `release.yml` an.
+  ist keine Release-Freigabe. Tag und GitHub-Release legt der Workflow {{release_workflow}} an.
 - **Release abschliessen:** Eine finale Version erst, wenn alle Issues im Release-Meilenstein geschlossen sind und
-  keines mehr auf `_3 Beta-Test` steht (sonst legt `release.yml` kein Release an); zum Testen vorher eine Vorabversion
+  keines mehr auf `_3 Beta-Test` steht (sonst legt {{release_workflow}} kein Release an); zum Testen vorher eine Vorabversion
   `X.Y.Z-beta.N` (nur TEST). Im Chat ankündigen, was hineinkommt, und nach Bestätigung das Release erstellen; den
-  Meilenstein schliesst danach `release.yml` und legt den nächsten an. DEV-Versionen (`release.py dev-version`) nur
+  Meilenstein schliesst danach {{release_workflow}} und legt den nächsten an. DEV-Versionen (`release.py dev-version`) nur
   auf DEV, nie in `{{versionsdatei}}`. Die Anwendung zeigt die Stufe als Stempel hinter der Version
   (`release.py build-info --stufe …`, siehe docs/GITHUB-ABLAUF.md); nur «stabil» ohne Stempel.
   «Release erstellen» heisst: `{{release_befehl}}` auf einem Branch, PR «Version X.Y.Z», nach dem Merge legt
-  `release.yml` Tag und Release an – auch beim ersten Release mit der Startversion. Agenten legen Tags und Releases
+  {{release_workflow}} Tag und Release an – auch beim ersten Release mit der Startversion. Agenten legen Tags und Releases
   **nie selbst** an (kein `gh release`, kein API-Aufruf; in Cloud-Sitzungen ohnehin gesperrt). Vor dem Release muss die CI
   auf `main` grün sein; nach einzelnen Pushes muss nicht auf die CI gewartet werden – den letzten Lauf zu Beginn der
   nächsten Arbeit prüfen.

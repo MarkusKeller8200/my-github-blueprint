@@ -163,6 +163,38 @@ class Einzelteile(unittest.TestCase):
         self.assertIn("Release-Meilenstein «0.6.0 – …» fehlt", v.meilenstein_fehlt("0.6.0", titel))
         self.assertTrue(v.meilenstein_fehlt("0.4", titel), "kein Treffer über Präfix ohne Leerzeichen")
 
+    def test_eigener_release_workflow(self):
+        import io
+        import contextlib
+        import konformitaet as k
+        import release as r
+        eigen = {"versionierung": {"release_workflow": "installer.yml", "release_nach": []}}
+        self.assertEqual(r.eigener_release(eigen), "installer.yml", "#124")
+        self.assertEqual(r.eigener_release({"versionierung": {}}), "")
+        self.assertEqual(r.eigener_release({"versionierung": {"release_workflow": "release.yml"}}), "")
+        self.assertEqual(r.release_gate(eigen)[0], "ok", "eigener Workflow prüft selbst")
+        entries = manifest.load()
+        rel = manifest.entry_for(".github/workflows/release.yml", entries)[0]
+        self.assertTrue(manifest.wanted(rel, {"versionierung": {}}))
+        self.assertFalse(manifest.wanted(rel, eigen), "release.yml kommt bei eigenem Workflow nicht ins Projekt")
+        self.assertTrue(manifest.wanted(manifest.entry_for(".github/blueprint/release.py", entries)[0], eigen),
+                        "release.py bleibt (regel-pruefen, check, notes)")
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            r.github_release(eigen, "abc", False)
+        self.assertIn("eigene Workflow «installer.yml»", out.getvalue(), "kein zweites Release")
+
+        class Dateien:
+            def __init__(self, namen):
+                self.namen = namen
+
+            def read(self, name):
+                return "x" if name in self.namen else None
+        ergebnis = {e["regel"]: e for e in k.check_versioning(eigen, Dateien({".github/workflows/installer.yml"}))}
+        self.assertEqual(ergebnis["Eigener Release-Workflow installer.yml"]["status"], k.BESTANDEN)
+        ergebnis = {e["regel"]: e for e in k.check_versioning(eigen, Dateien(set()))}
+        self.assertEqual(ergebnis["Eigener Release-Workflow installer.yml"]["status"], k.NICHT)
+
     def test_paket_releases(self):
         import paket_releases as p
         paket = {"name": "@eduksx/ui", "repo": "o/ui"}

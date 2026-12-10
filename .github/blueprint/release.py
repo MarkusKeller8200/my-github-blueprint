@@ -10,6 +10,12 @@
                                                               APP_VERSION, APP_STUFE, APP_COMMIT für den Build
                                                               (Zeilen für $GITHUB_ENV, Beta-Stempel #114)
     python3 .github/blueprint/release.py check                Version, CHANGELOG, Plugin-Versionen prüfen
+    python3 .github/blueprint/release.py regel-pruefen [X.Y.Z]
+                                                              Release-Regel für einen eigenen Release-Workflow
+                                                              (Exit 1 mit Gründen, wenn kein Release entstehen darf)
+    python3 .github/blueprint/release.py meilenstein-abschliessen [X.Y.Z]
+                                                              nach dem eigenen finalen Release: Meilenstein schliessen,
+                                                              nächsten anlegen
     python3 .github/blueprint/release.py notes [X.Y.Z]        Abschnitt aus dem CHANGELOG (Text für das Release)
     python3 .github/blueprint/release.py set X.Y.Z [--commit] Version setzen, «Unveröffentlicht» → [X.Y.Z] – Datum
                                                               (erstes Release: X.Y.Z = Startversion ohne Tag geht)
@@ -30,6 +36,10 @@ Release-Regel (#120): Eine finale Version X.Y.Z entsteht nur, wenn der Release-M
 keine offenen Issues mehr hat und keines mehr auf «_3 Beta-Test» steht. Danach schliesst «github-release» den
 Meilenstein und legt den nächsten an. Vorabversionen X.Y.Z-beta.N (TEST bzw. Kanal Beta) brauchen nur den Meilenstein.
 DEV-Versionen (X.Y.Z-dev.N) bekommen nie Tag oder Release. Ausschalten: versionierung.meilenstein_pflicht = false.
+
+Eigener Release-Workflow (#124): Mit versionierung.release_workflow = "installer.yml" (o. ä.) legt das Projekt Tag und
+Release selbst an; «github-release» tut dann nichts. Der eigene Workflow ruft «regel-pruefen» vor und
+«meilenstein-abschliessen» nach dem Release auf (GH_TOKEN mit issues: read bzw. write, GH_REPO).
 """
 from __future__ import annotations
 
@@ -551,10 +561,19 @@ def title(cfg: dict, version: str) -> str:
         kurz=cfg.get("projekt", {}).get("kurz", "Version"), name=cfg.get("projekt", {}).get("name", ""), version=version)
 
 
+def eigener_release(cfg: dict) -> str:
+    """Name des eigenen Release-Workflows (versionierung.release_workflow, #124); leer = release.yml des Blueprints."""
+    name = str(cfg.get("versionierung", {}).get("release_workflow", "release.yml") or "release.yml").strip()
+    return "" if name in ("release.yml", ".github/workflows/release.yml") else name
+
+
 def release_gate(cfg: dict) -> tuple[str, str]:
     """Welche Prüfungen gehen einem Release voraus? → ("ok" | "ausnahme" | "warnung", Text).
-    Leeres versionierung.release_nach ist nur mit Begründung in versionierung.ohne_pruefung eine gewollte Ausnahme."""
+    Leeres versionierung.release_nach ist nur mit Begründung in versionierung.ohne_pruefung eine gewollte Ausnahme.
+    Mit eigenem Release-Workflow (#124) ist dieser dafür zuständig."""
     v = cfg.get("versionierung", {})
+    if eigener_release(cfg):
+        return "ok", f"Release über den eigenen Workflow «{eigener_release(cfg)}» (prüft selbst vor dem Release)"
     after = [x for x in v.get("release_nach", []) if x]
     reason = str(v.get("ohne_pruefung", "") or "").strip()
     if after:
@@ -600,6 +619,10 @@ def start_after_release(cfg: dict, tag: str) -> list[str]:
 
 
 def github_release(cfg: dict, sha: str, backfill: bool) -> None:
+    if eigener_release(cfg):
+        print(f"::notice title=Kein Release::Tag und Release legt der eigene Workflow «{eigener_release(cfg)}» an "
+              "(versionierung.release_workflow) – release.yml wird nicht gebraucht und kann weg.")
+        return
     repo = os.environ["GH_REPO"]
     text = changelog()
     if backfill:
@@ -716,6 +739,30 @@ def main(argv: list[str]) -> int:
             print(f"✓ Version {read_version(cfg)} – CHANGELOG und Manifeste passen.")
         elif cmd == "set" and len(argv) > 1:
             set_version(cfg, argv[1], "--commit" in argv)
+        elif cmd in ("regel-pruefen", "meilenstein-abschliessen"):
+            version = argv[1] if len(argv) > 1 and not argv[1].startswith("-") else read_version(cfg)
+            if not SEMVER.match(version or ""):
+                raise ValueError(f"«{version}» ist keine gültige Version (z. B. 0.2.0).")
+            repo = os.environ.get("GH_REPO") or os.environ.get("GITHUB_REPOSITORY", "")
+            if not repo:
+                raise ValueError("GH_REPO bzw. GITHUB_REPOSITORY fehlt (owner/name).")
+            if cmd == "regel-pruefen":
+                if ist_dev(version):
+                    print(f"::error title=Kein Release::{version} ist eine DEV-Version – nie Tag oder Release.")
+                    return 1
+                gruende, _, _ = meilenstein_pruefen(cfg, repo, version)
+                for g in gruende:
+                    print(f"::error title=Kein Release (Release-Regel)::{g}")
+                if gruende:
+                    return 1
+                print(f"✓ Release-Regel für {version} erfüllt")
+            elif "-" in version.split("+", 1)[0]:
+                print(f"{version} ist eine Vorabversion – Meilenstein bleibt offen.")
+            else:
+                ms = meilensteine_lesen(repo)
+                if ms is None:
+                    raise RuntimeError("Meilensteine nicht lesbar (braucht «issues: write»).")
+                meilenstein_abschliessen(repo, version, meilenstein_zu(version, ms), ms)
         elif cmd == "github-release":
             sha = argv[argv.index("--sha") + 1] if "--sha" in argv else (git("rev-parse", "HEAD") or "")
             github_release(cfg, sha, "--nachtragen" in argv)

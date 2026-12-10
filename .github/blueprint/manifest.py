@@ -44,6 +44,12 @@ def _codeql(cfg: dict) -> bool:
     return bool(_auto(scanning, _public(cfg), True, False))
 
 
+def eigener_release(cfg: dict) -> str:
+    """Name des eigenen Release-Workflows (versionierung.release_workflow, #124); leer = release.yml des Blueprints."""
+    name = str(cfg.get("versionierung", {}).get("release_workflow", "release.yml") or "release.yml").strip()
+    return "" if name in ("release.yml", ".github/workflows/release.yml") else name
+
+
 def _release_files(cfg: dict) -> bool:
     return bool([p for p in cfg.get("release_dateien", {}).get("artefakte", []) if p])
 
@@ -58,6 +64,7 @@ BEDINGUNGEN = {
     "aufraeumen": lambda c: int(c.get("aufraeumen", {}).get("actions_verlauf_tage", 0) or 0) > 0,
     "vorabversionen": lambda c: bool(c.get("versionierung", {}).get("vorabversionen_aufraeumen", False)),
     "release_dateien": _release_files,
+    "release_workflow": lambda c: not eigener_release(c),
     "installer": lambda c: _release_files(c) and "installer" in c.get("versionierung", {}).get("release_nach", []),
     "konformitaet": lambda c: bool(c.get("konformitaet", {}).get("workflow", True)),
     "einstellungen": lambda c: bool(c.get("einstellungen", {}).get("workflow", True)),
