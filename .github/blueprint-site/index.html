@@ -45,6 +45,7 @@
   <section>
     <h2>Neu seit Version 0.3 <span class="muted">(neueste zuerst)</span></h2>
     <div class="grid">
+      <div class="card neu"><h3>Bestehende Repositorys mit eigener CI und eigenem Release</h3><p>Ab 0.11.0 (zurzeit als Beta): Die Start-Checkliste fragt bei bestehenden Repositorys nach eigener CI und eigenem Release-Workflow. Dann kommen <code>pruefungen.yml</code> bzw. <code>release.yml</code> nicht ins Projekt (<code>versionierung.release_workflow</code>), und der eigene Workflow ruft für die Release-Regel <code>release.py regel-pruefen</code> und <code>meilenstein-abschliessen</code> auf. Interne Pakete aus eigenen Repositorys hält Renovate aktuell (<code>[renovate] pakete</code>).</p></div>
       <div class="card neu"><h3>Release-Regel: DEV, Beta, Stabil</h3><p>Seit 0.10.0: Eine finale Version entsteht erst, wenn ihr Meilenstein «X.Y.Z – …» keine offenen Issues mehr hat und keines auf <code>_3 Beta-Test</code> steht; danach schliesst der Workflow ihn und legt den nächsten an. DEV-Versionen <code>X.Y.Z-dev.N</code> gehen nur auf DEV und bekommen nie ein Release, Vorabversionen <code>X.Y.Z-beta.N</code> nur auf TEST, PROD bekommt nur finale Versionen. <code>release.py build-info</code> liefert der Anwendung Version, Stufe und Commit für den Stempel hinter der Version.</p></div>
       <div class="card neu"><h3>KI-Anweisungen zum Kopieren</h3><p>Die Seite <a href="ki-anweisungen.html">KI-Anweisungen</a> enthält Texte, mit denen ein KI-Agent ein Projekt einrichtet oder auf den aktuellen Blueprint nachzieht. Sie nennen keine feste Version: Der Agent liest den Stand selbst aus dem Blueprint.</p></div>
       <div class="card neu"><h3>Status-Labels räumen sich ab</h3><p>Seit 0.9.0: Wird ein Issue mit vollständig abgehakter Testliste geschlossen, verschwinden <code>_1 bereit</code>, <code>_2 in Arbeit</code> und <code>_3 Beta-Test</code>. Ist noch ein Kästchen offen, öffnet der Workflow das Issue wieder und schreibt einen Kommentar.</p></div>
@@ -60,7 +61,7 @@
   <section>
     <h2>Was drin ist</h2>
     <div class="grid">
-      <div class="card"><h3>Start-Checkliste</h3><p>36 Grundfragen vor dem Einrichten und vor dem Grundgerüst – im Terminal oder mit Claude. Die Antworten füllen die Konfiguration und den Steckbrief <code>docs/PROJEKTSTART.md</code>.</p></div>
+      <div class="card"><h3>Start-Checkliste</h3><p>Bis 39 Grundfragen (je nach Antworten weniger) vor dem Einrichten und vor dem Grundgerüst – im Terminal oder mit Claude. Die Antworten füllen die Konfiguration und den Steckbrief <code>docs/PROJEKTSTART.md</code>.</p></div>
       <div class="card"><h3>Desktop und Web</h3><p>Ein Schalter <code>projekt.art</code>: Browser oder Betriebssystem im Fehlerformular, passende Zielsysteme für die Tests, Installer am Release, Versionstabelle in SECURITY.md.</p></div>
       <div class="card"><h3>Issue-Formulare</h3><p>Fehler, Verbesserung, Funktion, optional Plugin, GUI und Übersetzung – mit Bereich, Plattform, Datenschutz-Hinweis und automatischem Label.</p></div>
       <div class="card"><h3>Labels und Meilensteine</h3><p>Deutsche Art- und Status-Labels, Sammlungen mit automatischer Zuordnung, Release-Meilensteine mit dem Namen der Version, Meilensteine per Kommentar verwalten.</p></div>
@@ -69,7 +70,7 @@
       <div class="card"><h3>Repository-Einstellungen</h3><p>Pull Requests, Rulesets, Actions-Richtlinien, Umgebungen, Advanced Security, Secrets, Deploy-Keys – privat und öffentlich unterschiedlich.</p></div>
       <div class="card"><h3>KI-Agenten</h3><p>Regeln und Leitplanken für Claude und Copilot in <code>AGENTS.md</code>, Übergabe zwischen Chats mit <code>CLAUDE.md</code>, Übergabe und Projektstand, Konzepte mit Verbindlichkeitsstufen. Auf Wunsch ein Entwicklungsteam als Claude-Subagents (Product Owner, Architektur, Entwicklung, Test, Review, Doku).</p></div>
       <div class="card"><h3>Pflichtregeln und Konformität</h3><p>Was jedes Projekt haben muss (About, Lizenz, Pages, Sponsor-Seite, Branch-Schutz, Releases, Dokumente) wird beim Einrichten erzwungen und monatlich geprüft – mit Issue, wenn etwas fehlt. Einstellungen, die nur von Hand gehen, stehen in einer Liste und werden als erledigt vermerkt.</p></div>
-      <div class="card"><h3>Ohne Abhängigkeiten</h3><p>Python-Standardbibliothek und <code>gh</code>-CLI. Kein persönlicher Token in Workflows, geheime Werte nie in Dateien.</p></div>
+      <div class="card"><h3>Ohne Abhängigkeiten</h3><p>Python-Standardbibliothek und <code>gh</code>-CLI. Tokens nur als fein abgestufte Secrets für einzelne Workflows (ohne Secret nur ein Hinweis), geheime Werte nie in Dateien.</p></div>
     </div>
   </section>
 

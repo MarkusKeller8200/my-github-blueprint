@@ -6,8 +6,9 @@ diesem Stand, führt dessen «apply.py --ziel . --aktualisieren --nur-dateien» 
 Änderungen, den Release-Notes seit dem eigenen Stand und den Konflikten (im Projekt angepasste Dateien werden nicht
 überschrieben, sondern gemeldet). Repository-Einstellungen bleiben bei «Einstellungen anwenden» bzw. apply.py.
 Token in GH_TOKEN: BLUEPRINT_ADMIN_TOKEN mit «Contents», «Pull requests» und «Workflows» (Read and write) – dann
-kommen auch Workflow-Dateien mit und die Prüfungen laufen im PR. Mit dem GITHUB_TOKEN allein bleiben Workflow-Dateien
-aussen vor (im PR aufgeführt). PROBELAUF=1 zeigt nur an. Nur Python-Standardbibliothek.
+kommen auch Workflow-Dateien mit und die Prüfungen laufen im PR. Ohne dieses Secret entsteht kein PR: Der Lauf nennt
+den neuen Stand nur als Hinweis und bleibt grün, denn mit dem GITHUB_TOKEN bräuchte es «Allow GitHub Actions to create
+and approve pull requests», und das schaltet der Blueprint bewusst aus (advanced.py). PROBELAUF=1 zeigt nur an. Nur Python-Standardbibliothek.
 
 Kanal (#120): Standard sind nur finale Versionen vX.Y.Z. Mit [aktualisieren] kanal = "beta" bekommt ein Testprojekt
 auch Vorabversionen vX.Y.Z-beta.N des Blueprints (Beta nur auf TEST, nie in alle Projekte).
@@ -151,6 +152,12 @@ def main() -> int:
     if dry:
         summary(f"### Blueprint aktualisieren {alt} → {neu} (Probelauf)\n\n{text}")
         return 0
+    if not workflows:
+        print(f"::notice title=Blueprint aktualisieren::Blueprint {neu} ist verfügbar – kein Pull Request ohne Secret "
+              "BLUEPRINT_ADMIN_TOKEN (siehe ANLEITUNG-EINSTELLUNGEN.md im Blueprint).")
+        summary(f"### Blueprint aktualisieren {alt} → {neu}\n\nℹ Ohne Secret `BLUEPRINT_ADMIN_TOKEN` kein Pull "
+                f"Request.\n\n{text}")
+        return 0
     if not git("status", "--porcelain").stdout.strip():
         print("Keine Änderungen.")
         return 0
@@ -169,8 +176,7 @@ def main() -> int:
            "-f", f"base={basis}", "-f", f"body={text}")
     if p.returncode != 0:
         print(f"::error title=Blueprint aktualisieren::Pull Request nicht angelegt ({p.stderr.strip()[:300]}). "
-              "Mit dem GITHUB_TOKEN braucht es «Allow GitHub Actions to create and approve pull requests» "
-              "(Settings → Actions → General); sonst Secret BLUEPRINT_ADMIN_TOKEN mit «Pull requests: Read and write».")
+              "Braucht BLUEPRINT_ADMIN_TOKEN «Pull requests: Read and write».")
         return 1
     url = json.loads(p.stdout).get("html_url", "")
     print(f"✓ Pull Request {url}")

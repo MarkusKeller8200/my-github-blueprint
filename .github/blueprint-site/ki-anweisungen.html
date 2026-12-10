@@ -35,11 +35,11 @@
 3. Vom Blueprint aus Probelauf:
    python3 .github/blueprint/apply.py --ziel ../DIESES-REPO --aktualisieren --probelauf
    Zeig mir die Liste: neue und geänderte Dateien, Konflikte, neue Einstellungen in .github/blueprint.toml.
-4. Fehlen Antworten aus der Start-Checkliste, die es beim Einrichten noch nicht gab, frag mich mit Antworten zum Anklicken. Erfinde keine Werte.
+4. Fehlen Antworten aus der Start-Checkliste, die es beim Einrichten noch nicht gab (z. B. eigene CI oder eigener Release-Workflow), frag mich mit Antworten zum Anklicken. Erfinde keine Werte.
 5. Nach meiner Bestätigung ohne --probelauf anwenden. Im Projekt angepasste Dateien nicht überschreiben: Konflikte mit den Unterschieden zeigen und mich entscheiden lassen.
 6. Alles auf einem eigenen Branch mit einem Issue und einem Pull Request «Blueprint X.Y.Z übernehmen» (Refs auf das Issue). Die Tests des Projekts und alle Prüfungen müssen grün sein.
-7. Repository-Einstellungen (Branch-Schutz, Pflicht-Prüfungen, unveränderliche Tags, Pages) nicht selbst ändern: Liste mir, was der Workflow «Einstellungen anwenden» bzw. apply.py setzt und was von Hand bleibt (python3 .github/blueprint/von_hand.py).
-8. Zum Schluss die Konformität prüfen (python3 .github/blueprint/konformitaet.py) und offene Regeln melden.</pre></div>
+7. Repository-Einstellungen (Branch-Schutz, Pflicht-Prüfungen, unveränderliche Tags, Pages) nicht selbst ändern: Liste mir, was der Workflow «Einstellungen anwenden» bzw. apply.py setzt und was von Hand bleibt (vom Blueprint aus: python3 .github/blueprint/von_hand.py --ziel ../DIESES-REPO).
+8. Zum Schluss die Konformität prüfen (vom Blueprint aus: python3 .github/blueprint/konformitaet.py --ziel ../DIESES-REPO) und offene Regeln melden.</pre></div>
   </section>
 
   <section>
@@ -54,7 +54,7 @@
    Zeig mir, was entsteht. Bestehende Dateien werden nie überschrieben, Abweichungen meldest du mir.
 4. Erst nach meiner Bestätigung ohne --probelauf anwenden, auf einem eigenen Branch mit Issue und Pull Request.
 5. Das Grundgerüst des Projekts erst anlegen, wenn ich den Steckbrief docs/PROJEKTSTART.md bestätigt habe.
-6. Repository-Einstellungen nicht selbst ändern: Liste mir, was «Einstellungen anwenden» setzt und was von Hand bleibt (von_hand.py). Zum Schluss die Konformität prüfen und offene Regeln melden.</pre></div>
+6. Repository-Einstellungen nicht selbst ändern: Liste mir, was «Einstellungen anwenden» setzt und was von Hand bleibt (python3 .github/blueprint/von_hand.py --ziel ../DIESES-REPO). Zum Schluss die Konformität prüfen (python3 .github/blueprint/konformitaet.py --ziel ../DIESES-REPO) und offene Regeln melden.</pre></div>
   </section>
 </main>
 <footer>

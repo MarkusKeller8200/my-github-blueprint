@@ -24,8 +24,10 @@ den Workflow.
    - **Administration:** Read and write
    - **Issues:** Read and write
    - **Pages:** Read (nur für `webseite = "auto"`; falls nicht angeboten, weglassen)
-   - Für «Blueprint aktualisieren» (Update-PRs) zusätzlich **Contents**, **Pull requests** und **Workflows**: Read and
-     write – ohne diese schlägt der Workflow neue Stände ohne Workflow-Dateien vor (mit dem `GITHUB_TOKEN`)
+   - Für «Blueprint aktualisieren» (Update-PRs) und «Pakete aus Releases» zusätzlich **Contents**, **Pull requests**
+     und **Workflows**: Read and write. Ohne Secret legen beide keinen PR an, sondern nennen den neuen Stand nur als
+     Hinweis: Der Blueprint verbietet dem `GITHUB_TOKEN` bewusst, Pull Requests anzulegen und zu genehmigen.
+   - «CodeQL erweitert» liest mit demselben Secret die Einstellung «Standard-Setup» (Administration: Read genügt).
    - «Metadata: Read» setzt GitHub automatisch; alles andere bleibt «No access».
 4. **Generate token** → Token **sofort kopieren** (wird nur einmal angezeigt). Nirgends sonst ablegen.
 
@@ -84,6 +86,7 @@ API. Empfehlung:
 | Sponsorships                                                               | erledigen (öffentlich)                                                                                                                                                                                                                                                      | Settings → Features                          |
 | Preserve (Archive Program)                                                 | nach Bedarf (öffentlich)                                                                                                                                                                                                                                                    | Settings → Archives                          |
 | Interaction limits                                                         | nur vorübergehend bei Spam                                                                                                                                                                                                                                                  | Settings → Interaction limits                |
+| Renovate-App (nur mit `[renovate] pakete`, Kennung `renovate_app`)         | **erledigen:** App für dieses Repository freigeben, sonst wertet niemand `renovate.json` aus                                                                                                                                                                                | https://github.com/apps/renovate → Configure |
 
 ### Mit Claude im eingebauten Browser (mit Zustimmung)
 
