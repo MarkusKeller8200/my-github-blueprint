@@ -273,6 +273,20 @@ class Einzelteile(unittest.TestCase):
             finally:
                 start.set_target(alt)
 
+    def test_uebersicht_vergleich_und_start_markdown(self):
+        import konformitaet as k
+        import start
+        d = {"blueprint": "0.11.0", "geprueft": "2026-12-10 20:00 UTC", "projekte": [{"repo": "o/a", "nicht": 0}]}
+        alt = "Text\n" + k.daten_kommentar(d)
+        self.assertFalse(k.uebersicht_geaendert(alt, k.daten_kommentar(dict(d, geprueft="2026-12-10 21:00 UTC"))), "#133")
+        self.assertTrue(k.uebersicht_geaendert(alt, k.daten_kommentar(dict(d, projekte=[{"repo": "o/a", "nicht": 1}]))))
+        self.assertTrue(k.uebersicht_geaendert("", alt), "ohne alte Daten: neu bauen")
+        md = start.markdown()
+        self.assertIn("\\*", md, "#134: Stern wie Prettier maskiert")
+        self.assertRegex(md, r"(?m)^10\. .*\n {4}<br>|^1[0-9]\. [^\n]*$", "ab 10 vier Leerzeichen Einzug")
+        self.assertEqual((SOURCE / "START-CHECKLISTE.md").read_text(encoding="utf-8"), md,
+                         "START-CHECKLISTE.md mit start.py --markdown neu erzeugen")
+
     def test_paket_releases(self):
         import paket_releases as p
         paket = {"name": "@eduksx/ui", "repo": "o/ui"}

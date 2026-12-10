@@ -88,11 +88,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: prettier --check (Workflows, Vorlagen, Laufzeit-Dokumente)
+      - name: prettier --check (Workflows, Vorlagen, Laufzeit-Dokumente, Markdown im Wurzelordner #134)
         run: >-
           npx --yes prettier@3.10.2 --check
           .github/workflows .github/blueprint/templates/workflows .github/blueprint/MILESTONE-ADMIN.md
-          .github/dependabot.yml ".github/blueprint/templates/**/*.md"
+          .github/dependabot.yml ".github/blueprint/templates/**/*.md" "*.md"
       - name: Erzeugte Dateien eines Beispielprojekts (Markdown, JSON) bestehen prettier --check (#91)
         env:
           BLUEPRINT_PRETTIER: prettier@3.10.2

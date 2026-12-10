@@ -8,6 +8,7 @@
     … --alle OWNER --private anzahl                               private Repositorys nur zählen (öffentliche Ausgabe)
     … --alle OWNER --datei uebersicht.md                          Übersicht zusätzlich in eine Datei
     python3 .github/blueprint/konformitaet.py --uebersicht-issue uebersicht.md   als Issue im Blueprint (Workflow, #53)
+    python3 .github/blueprint/konformitaet.py --uebersicht-vergleich ALT NEU     Daten geändert? (Workflow, #133)
     … --issue --melden                                            (Workflow) Ergebnis an den Blueprint melden (#109)
     … --markdown                                                  Bericht als Markdown
     … --issue                                                     (Workflow) Issue anlegen/aktualisieren bzw. schliessen
@@ -851,6 +852,24 @@ def uebersicht_markdown(rows: list[dict], bp_version: str, private: str = "zeige
     return "\n".join(teile) + "\n"
 
 
+def uebersicht_aus(body: str) -> dict | None:
+    """Daten der Übersicht aus einem Issue-Text bzw. einer Datei; None, wenn keine lesbar sind."""
+    m = re.search(re.escape(DATEN_MARK) + r"(.*?) -->", body or "", re.S)
+    try:
+        return json.loads(m.group(1)) if m else None
+    except json.JSONDecodeError:
+        return None
+
+
+def uebersicht_geaendert(alt: str, neu: str) -> bool:
+    """Haben sich die Daten der Übersicht geändert, abgesehen von der Prüfzeit (#133)? Ohne lesbare Daten: ja."""
+    a, b = uebersicht_aus(alt), uebersicht_aus(neu)
+    if a is None or b is None:
+        return True
+    ohne = lambda d: {k: v for k, v in d.items() if k != "geprueft"}
+    return ohne(a) != ohne(b)
+
+
 def hat_befunde(body: str) -> bool:
     """Besteht mindestens ein Projekt (auch privat gezählt) Pflichtregeln nicht? Aus den Daten im Text (#105)."""
     m = re.search(re.escape(DATEN_MARK) + r"(.*?) -->", body, re.S)
@@ -930,10 +949,17 @@ def main(argv: list[str]) -> int:
     ap.add_argument("--uebersicht-issue", default="", metavar="DATEI",
                     help="Übersicht aus DATEI als Issue «Projekte: Übersicht» in diesem Repository (Workflow)")
     ap.add_argument("--datei", default="", help="mit --alle: Übersicht (Markdown) zusätzlich in diese Datei schreiben")
+    ap.add_argument("--uebersicht-vergleich", nargs=2, metavar=("ALT", "NEU"),
+                    help="(Workflow) «geaendert=ja|nein»: unterscheiden sich die Daten zweier Übersichten (#133)?")
     ap.add_argument("--melden", action="store_true",
                     help="(Workflow) Ergebnis an den Blueprint melden, Token aus BLUEPRINT_MELDE_TOKEN (#109)")
     args = ap.parse_args(argv)
     bp_version = own_blueprint_version()
+
+    if args.uebersicht_vergleich:
+        alt, neu = (Path(x).read_text(encoding="utf-8") if Path(x).exists() else "" for x in args.uebersicht_vergleich)
+        print(f"geaendert={'ja' if uebersicht_geaendert(alt, neu) else 'nein'}")
+        return 0
 
     if args.uebersicht_issue:
         repo = args.repo or detect_repo(ROOT)
