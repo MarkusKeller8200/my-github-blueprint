@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="de-CH">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KI-Anweisungen – my-github-blueprint</title>
+<meta name="description" content="Anweisungen zum Kopieren, mit denen ein KI-Agent ein Projekt mit dem my-github-blueprint einrichtet oder nachzieht.">
+<meta property="og:title" content="my-github-blueprint – KI-Anweisungen">
+<meta property="og:image" content="https://markuskeller8200.github.io/my-github-blueprint/social-preview.png">
+<link rel="stylesheet" href="style.css">
+<style>
+  .anweisung { position: relative; }
+  .anweisung button { position: absolute; top: 10px; right: 10px; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); color: var(--fg); cursor: pointer; font: inherit; font-size: 14px; }
+  .anweisung pre { white-space: pre-wrap; padding-right: 110px; }
+</style>
+</head>
+<body>
+<nav class="top"><div class="wrap"><a href="./">my-github-blueprint</a><a href="projekte.html">Projekte</a><a href="versionen.html">Versionen</a><a href="ki-anweisungen.html">KI-Anweisungen</a><a href="https://github.com/MarkusKeller8200/my-github-blueprint/releases">Releases auf GitHub</a></div></nav>
+<main class="wrap">
+  <section>
+    <h1>KI-Anweisungen</h1>
+    <p>Diese Texte im Projekt-Repository einem KI-Agenten (z. B. Claude Code) geben. Sie nennen keine feste Version:
+      Der Agent liest den aktuellen Stand selbst aus dem Blueprint. Die Anweisungen ändern sich darum nur, wenn sich
+      der Ablauf ändert. Aktuell ist Version {{version}}.</p>
+  </section>
+
+  <section>
+    <h2>Projekt auf den aktuellen Blueprint nachziehen</h2>
+    <p>Für ein Projekt, das schon mit dem Blueprint eingerichtet ist, aber einen älteren Stand hat – besonders, wenn
+      der Workflow «Blueprint aktualisieren» dort noch fehlt und darum kein Update-PR kommt.</p>
+    <div class="anweisung"><button type="button">Kopieren</button><pre>Ziehe dieses Repository auf den aktuellen Stand von my-github-blueprint nach.
+
+1. Klone MarkusKeller8200/my-github-blueprint (Branch main) neben dieses Repository. Der aktuelle Stand steht dort in .github/blueprint/VERSION, der Stand dieses Projekts in .github/blueprint/VERSION hier.
+2. Lies im Blueprint README.md, CHECKLISTE.md und im CHANGELOG.md alle Abschnitte zwischen dem Stand dieses Projekts und dem aktuellen Stand.
+3. Vom Blueprint aus Probelauf:
+   python3 .github/blueprint/apply.py --ziel ../DIESES-REPO --aktualisieren --probelauf
+   Zeig mir die Liste: neue und geänderte Dateien, Konflikte, neue Einstellungen in .github/blueprint.toml.
+4. Fehlen Antworten aus der Start-Checkliste, die es beim Einrichten noch nicht gab, frag mich mit Antworten zum Anklicken. Erfinde keine Werte.
+5. Nach meiner Bestätigung ohne --probelauf anwenden. Im Projekt angepasste Dateien nicht überschreiben: Konflikte mit den Unterschieden zeigen und mich entscheiden lassen.
+6. Alles auf einem eigenen Branch mit einem Issue und einem Pull Request «Blueprint X.Y.Z übernehmen» (Refs auf das Issue). Die Tests des Projekts und alle Prüfungen müssen grün sein.
+7. Repository-Einstellungen (Branch-Schutz, Pflicht-Prüfungen, unveränderliche Tags, Pages) nicht selbst ändern: Liste mir, was der Workflow «Einstellungen anwenden» bzw. apply.py setzt und was von Hand bleibt (python3 .github/blueprint/von_hand.py).
+8. Zum Schluss die Konformität prüfen (python3 .github/blueprint/konformitaet.py) und offene Regeln melden.</pre></div>
+  </section>
+
+  <section>
+    <h2>Neues oder noch nicht eingerichtetes Repository</h2>
+    <p>Für ein leeres Repository oder ein bestehendes ohne Blueprint. <code>DIESES-REPO</code> ist jeweils der Ordnername des Projekts neben dem Blueprint.</p>
+    <div class="anweisung"><button type="button">Kopieren</button><pre>Wende my-github-blueprint auf dieses Repository an.
+
+1. Klone MarkusKeller8200/my-github-blueprint (Branch main) neben dieses Repository und lies dort README.md, START-CHECKLISTE.md und CHECKLISTE.md (Teil C für bestehende Repositorys).
+2. Stell mir die Fragen der Start-Checkliste in Runden mit Antworten zum Anklicken (python3 .github/blueprint/start.py --runde). Erfinde keine Antworten.
+3. Vom Blueprint aus Probelauf:
+   python3 .github/blueprint/apply.py --ziel ../DIESES-REPO --probelauf
+   Zeig mir, was entsteht. Bestehende Dateien werden nie überschrieben, Abweichungen meldest du mir.
+4. Erst nach meiner Bestätigung ohne --probelauf anwenden, auf einem eigenen Branch mit Issue und Pull Request.
+5. Das Grundgerüst des Projekts erst anlegen, wenn ich den Steckbrief docs/PROJEKTSTART.md bestätigt habe.
+6. Repository-Einstellungen nicht selbst ändern: Liste mir, was «Einstellungen anwenden» setzt und was von Hand bleibt (von_hand.py). Zum Schluss die Konformität prüfen und offene Regeln melden.</pre></div>
+  </section>
+</main>
+<footer>
+  <div class="wrap"><a href="./">Startseite</a> · <a href="https://github.com/MarkusKeller8200/my-github-blueprint">github.com/MarkusKeller8200/my-github-blueprint</a> · <a href="https://github.com/MarkusKeller8200/my-github-blueprint/blob/main/LICENSE">MIT-Lizenz</a></div>
+</footer>
+<script>
+  document.querySelectorAll(".anweisung button").forEach(function (b) {
+    b.addEventListener("click", function () {
+      navigator.clipboard.writeText(b.nextElementSibling.textContent).then(function () {
+        b.textContent = "Kopiert ✓";
+        setTimeout(function () { b.textContent = "Kopieren"; }, 2000);
+      });
+    });
+  });
+</script>
+</body>
+</html>
