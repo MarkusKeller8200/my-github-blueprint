@@ -6,6 +6,14 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+### Behoben
+
+- **Schema-Prüfung kennt `meilensteine.zuordnung` (#148):** Die Vorlage nennt den Schlüssel, den
+  `issue_milestone.py` liest, jetzt auskommentiert. Projekte mit eigener Zuordnung (z. B. ein Meilenstein je
+  Teilprojekt) bekommen dafür keine Warnung von `apply.py` und keine offene Regel in der Konformität mehr.
+  `setup-node` in `pruefungen.yml` und in der Vorlage `installer.yml` auf v7.2.0, wie Dependabot es in den Projekten
+  setzt
+
 ## [0.11.0] – 2026-12-10
 
 ### Neu
