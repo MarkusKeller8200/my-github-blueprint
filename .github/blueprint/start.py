@@ -777,7 +777,7 @@ abgestimmt (Status je Punkt: BESCHLOSSEN, EMPFOHLEN, OFFEN, ZU PRÜFEN):
 | Ordner | Quellcode, `tests/`, `docs/` | OFFEN |
 | Prüfungen | `{a.get('pruefbefehl') or 'make check'}` (Workflow «pruefungen») | OFFEN |
 | Version | `{a.get('versionsdatei') or 'VERSION'}` mit {a.get('startversion') or '0.1.0'} | OFFEN |
-| Auslieferung | {show(a.get('auslieferung'))}{' – Workflow «installer» lädt Artefakte «installer-*» hoch' if DELIVERY[2] in (a.get('auslieferung') or []) else ''} | OFFEN |
+| Auslieferung | {show(a.get('auslieferung'))}{' – Workflow «installer» lädt Artefakte `installer-*` hoch' if DELIVERY[2] in (a.get('auslieferung') or []) else ''} | OFFEN |
 
 ## Erster Meilenstein: {a.get('meilenstein') or '–'}
 

@@ -14,6 +14,14 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   `setup-node` in `pruefungen.yml` und in der Vorlage `installer.yml` auf v7.2.0, wie Dependabot es in den Projekten
   setzt
 - Version 0.11.1-beta.1 (Vorabversion; Meilenstein 0.11.1)
+- **Umgebung «entwicklung» ohne Prüfer (#145):** `advanced.py` schickt `prevent_self_review` nur noch mit, wenn die
+  Umgebung Prüfer hat. GitHub lehnte neue Umgebungen ohne Prüfer bisher ab
+- **Vorlagen bestehen `prettier --check` auch mit älteren Versionen (#146):** Stern in `KONZEPT-*.md`
+  (`docs/UEBERGABE.md`) und `installer-*` (`docs/PROJEKTSTART.md`) im Code, Leerzeile nach `Refs #` in der PR-Vorlage.
+  Der Selbsttest prüft die erzeugten Dateien zusätzlich mit Prettier 3.8.1
+- **Konformität: interne Pakete ohne Paket-Ökosystem (#147):** Hat `dependabot.yml` nur `github-actions` (Paketdatei
+  fehlt noch), gilt die Regel «Dependabot nimmt interne Pakete aus» als nicht anwendbar statt als nicht bestanden
+- Version 0.11.1-beta.2 (Vorabversion; Meilenstein 0.11.1)
 
 ## [0.11.0] – 2026-12-10
 

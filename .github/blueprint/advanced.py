@@ -142,6 +142,15 @@ def planned_environments(cfg: dict) -> list[dict]:
     return out + [e for n, e in detail.items() if n not in names]
 
 
+def environment_body(env: dict, owner_id: int | None) -> dict:
+    """Anfrage für PUT environments/NAME. «prevent_self_review» nur mit Prüfern: GitHub lehnt es sonst ab (#145)."""
+    body: dict = {"wait_timer": int(env.get("wartezeit", 0))}
+    if env.get("pruefer") and owner_id:
+        body["reviewers"] = [{"type": "User", "id": owner_id}]
+        body["prevent_self_review"] = False
+    return body
+
+
 def environments(cfg: dict, repo: str, rep, owner_id: int | None) -> None:
     for env in planned_environments(cfg):
         name = env["name"]
@@ -150,9 +159,7 @@ def environments(cfg: dict, repo: str, rep, owner_id: int | None) -> None:
             existing = {e["name"] for e in (_gh(f"repos/{repo}/environments") or {}).get("environments", [])}
             if name in existing:
                 return
-            body: dict = {"wait_timer": int(env.get("wartezeit", 0)), "prevent_self_review": False}
-            if env.get("pruefer") and owner_id:
-                body["reviewers"] = [{"type": "User", "id": owner_id}]
+            body = environment_body(env, owner_id)
             refs = [("branch", b) for b in env.get("nur_branches", [])] + [("tag", t) for t in env.get("nur_tags", [])]
             if refs:
                 body["deployment_branch_policy"] = {"protected_branches": False, "custom_branch_policies": True}
