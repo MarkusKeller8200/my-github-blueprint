@@ -284,8 +284,16 @@ class Einzelteile(unittest.TestCase):
         ok = {e["regel"]: e["status"] for e in k.check_renovate(cfg, Dateien({"renovate.json": apply.renovate_json(cfg),
                                                                                ".github/dependabot.yml": dep}))}
         self.assertEqual(set(ok.values()), {k.BESTANDEN})
-        schlecht = {e["regel"]: e["status"] for e in k.check_renovate(cfg, Dateien({".github/dependabot.yml": "x"}))}
-        self.assertEqual(set(schlecht.values()), {k.NICHT})
+        ohne_ignore = apply.dependabot_yml({"dependabot": cfg["dependabot"]})
+        schlecht = {e["regel"]: e["status"] for e in k.check_renovate(cfg, Dateien({".github/dependabot.yml": ohne_ignore}))}
+        self.assertEqual(set(schlecht.values()), {k.NICHT}, "composer ohne «ignore» → doppelte PRs")
+        # #147: ohne composer/npm in dependabot.yml (Paketdatei fehlt noch) gibt es keine doppelten PRs
+        nur_actions = apply.dependabot_yml({**cfg, "dependabot": {"oekosysteme": ["github-actions"]}})
+        self.assertNotIn("composer", nur_actions)
+        regel = {e["regel"]: e for e in k.check_renovate(cfg, Dateien({"renovate.json": apply.renovate_json(cfg),
+                                                                       ".github/dependabot.yml": nur_actions}))}
+        self.assertEqual(regel["Dependabot nimmt interne Pakete aus"]["status"], k.BESTANDEN)
+        self.assertIn("nicht anwendbar", regel["Dependabot nimmt interne Pakete aus"]["hinweis"])
         self.assertEqual(k.check_renovate({}, Dateien({})), [], "ohne [renovate] keine Prüfung")
         ids = {p["id"] for p in von_hand.liste(cfg, "o/r", True, alle=True)}
         self.assertIn("renovate_app", ids)
@@ -1777,6 +1785,13 @@ class Ziel(unittest.TestCase):
         envs = {e["name"]: e for e in advanced.planned_environments(cfg)}
         self.assertEqual(list(envs), ["entwicklung", "test", "produktion"])
         self.assertTrue(envs["produktion"]["pruefer"])
+        # #145: «prevent_self_review» nur mit Prüfern, sonst lehnt GitHub die Umgebung ab
+        self.assertNotIn("prevent_self_review", advanced.environment_body(envs["entwicklung"], 42))
+        self.assertNotIn("reviewers", advanced.environment_body(envs["entwicklung"], 42))
+        prod = advanced.environment_body(envs["produktion"], 42)
+        self.assertEqual(prod["reviewers"], [{"type": "User", "id": 42}])
+        self.assertIs(prod["prevent_self_review"], False)
+        self.assertNotIn("prevent_self_review", advanced.environment_body(envs["produktion"], None), "ohne Besitzer-ID")
         # Konformität (nur Dateien): alles Lokale erfüllt
         r = self.apply("--pruefen", check=False)
         self.assertNotIn("❌ README", r.stdout)

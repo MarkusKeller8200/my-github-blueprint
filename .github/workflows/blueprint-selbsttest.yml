@@ -97,3 +97,7 @@ jobs:
         env:
           BLUEPRINT_PRETTIER: prettier@3.10.2
         run: python3 -m unittest discover -s .github/blueprint/tests -k prettier_konform -v
+      - name: Dasselbe mit einer älteren Prettier-Version, wie sie in Projekten noch steht (#146)
+        env:
+          BLUEPRINT_PRETTIER: prettier@3.8.1
+        run: python3 -m unittest discover -s .github/blueprint/tests -k prettier_konform -v
