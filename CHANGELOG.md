@@ -6,6 +6,8 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.11.1] – 2026-12-11
+
 ### Behoben
 
 - **Schema-Prüfung kennt `meilensteine.zuordnung` (#148):** Die Vorlage nennt den Schlüssel, den
