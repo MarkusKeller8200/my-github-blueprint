@@ -419,6 +419,16 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(len(befunde), 4, "sha_pinning = true statt \"auto\" ist erlaubt")
         self.assertEqual(k.schema_befunde(cfg, ""), [], "ohne Vorlage (im Projekt) nichts prüfen")
 
+    def test_konfiguration_schema_meilensteine_zuordnung(self):
+        """#148: [meilensteine] zuordnung liest issue_milestone.py – die Schema-Prüfung kennt den Schlüssel."""
+        import konformitaet as k
+        vorlage = (SOURCE / ".github" / "blueprint.toml").read_text(encoding="utf-8")
+        cfg = tomllib.loads(vorlage)
+        cfg["meilensteine"]["zuordnung"] = {"prototyp:flow": "EduKSX-Flow", "fehler": "Fehler"}
+        self.assertEqual(k.schema_befunde(cfg, vorlage), [])
+        self.assertNotIn("zuordnung", tomllib.loads(vorlage)["meilensteine"],
+                         "nur auskommentiert: apply.py ergänzt ihn nicht in Projekten")
+
     def test_aktualisieren_nur_releases(self):
         """#143 (REV-007): angeboten wird nur, was als Release veröffentlicht ist (keine Entwürfe, keine Tags allein)."""
         from unittest import mock

@@ -134,6 +134,9 @@ zusatzlabels = []
 [meilensteine]
 # Sammlungen Fehler / Verbesserungen / Funktionen anlegen und neue Issues danach zuordnen
 sammlungen = true
+# Zuordnung Label → Meilenstein für neue Issues (issue_milestone.py); ohne Eintrag gilt die Vorgabe unten. Projekte
+# können eigene Labels ergänzen, z. B. je Teilprojekt einen Meilenstein; das erste passende Label gewinnt.
+# zuordnung = { fehler = "Fehler", verbesserung = "Verbesserungen", funktion = "Funktionen" }
 # erster Release-Meilenstein, leer = keiner
 erster_release = ""
 
