@@ -1694,28 +1694,59 @@ class Ziel(unittest.TestCase):
         self.assert_schlank()
         agents = self.root / ".claude" / "agents"
         self.assertEqual({p.stem for p in agents.glob("*.md")},
-                         {"product-owner", "architect", "database-designer", "ui-designer", "developer", "tester", "reviewer", "privacy-reviewer", "doc-writer"})
+                         {"architect", "database-designer", "tester", "reviewer", "privacy-reviewer"})
         for f in agents.glob("*.md"):
             head = f.read_text(encoding="utf-8").split("---")[1]
             self.assertIn(f"name: {f.stem}\n", head)
             self.assertIn("Test Web", head, "Beschreibung mit Projektnamen")
             self.assertNotIn("{{", f.read_text(encoding="utf-8"))
-        own = agents / "developer.md"
+        self.assertIn("skills:\n  - idg-zh-datenschutz\n", (agents / "privacy-reviewer.md").read_text(encoding="utf-8"))
+        skills = self.root / ".claude" / "skills"
+        self.assertEqual({p.parent.name for p in skills.glob("*/SKILL.md")},
+                         {"user-story", "idg-zh-datenschutz", "db-standards", "ui-richtlinien", "doku-nachfuehren"})
+        for f in skills.glob("*/SKILL.md"):
+            text = f.read_text(encoding="utf-8")
+            head = text.split("---")[1]
+            self.assertIn(f"name: {f.parent.name}\n", head, "Name wie der Ordner (Agent Skills)")
+            self.assertIn("description: ", head)
+            self.assertNotIn("{{", text)
+        own = agents / "reviewer.md"
         own.write_text("eigene Fassung\n", encoding="utf-8")
         self.apply()
         self.assertEqual(own.read_text(encoding="utf-8"), "eigene Fassung\n", "bestehende Datei bleibt unverändert")
         claude = (self.root / "CLAUDE.md").read_text(encoding="utf-8")
         self.assertIn("## Entwicklungsteam", claude)
+        self.assertIn("Umsetzung im Hauptchat", claude)
+        self.assertNotIn("`developer`", claude)
         self.assertNotIn("Agent Team (experimentell)", claude)
-        self.assertIn("`ui-designer`", claude)
-        # Rollen weglassen: keine neue Datei, Abschnitt nennt die Rolle nicht mehr
+        self.assertIn("`ui-richtlinien`", claude)
+        # weglassen (auch mit früherem Rollennamen): keine neue Datei, Abschnitt nennt den Skill nicht mehr
         path = self.root / ".github" / "blueprint.toml"
         path.write_text(start.set_value(path.read_text(encoding="utf-8"), "agenten", "ohne_rollen", ["ui-designer"]), encoding="utf-8")
-        (agents / "ui-designer.md").unlink()
+        shutil.rmtree(skills / "ui-richtlinien")
         self.apply()
-        self.assertFalse((agents / "ui-designer.md").exists())
-        self.assertNotIn("ui-designer", (self.root / "CLAUDE.md").read_text(encoding="utf-8"))
+        self.assertFalse((skills / "ui-richtlinien").exists())
+        self.assertNotIn("ui-richtlinien", (self.root / "CLAUDE.md").read_text(encoding="utf-8"))
         self.assertFalse((self.root / ".claude" / "settings.json").exists(), "ohne agent_team kein settings.json")
+
+    def test_entfallene_rollen_aufraeumen(self):
+        """Subagents aus Versionen bis 0.11 (developer, product-owner …) meldet --aufraeumen; eigene bleiben."""
+        self.start("web")
+        path = self.root / ".github" / "blueprint.toml"
+        path.write_text(start.set_value(path.read_text(encoding="utf-8"), "agenten", "team", True), encoding="utf-8")
+        self.apply()
+        agents = self.root / ".claude" / "agents"
+        alt = agents / "developer.md"
+        alt.write_text("---\nname: developer\n---\n\nDu bist Entwickler:in im Entwicklungsteam von Test Web.\n", encoding="utf-8")
+        eigen = agents / "doc-writer.md"
+        eigen.write_text("---\nname: doc-writer\n---\n\nMeine eigene Rolle.\n", encoding="utf-8")
+        r = self.apply()
+        self.assertIn(".claude/agents/developer.md – Rolle entfällt", r.stdout)
+        self.assertNotIn("doc-writer.md", r.stdout, "eigene Fassung ist kein Ballast")
+        self.assertTrue(alt.exists(), "ohne --aufraeumen wird nichts entfernt")
+        self.apply("--aufraeumen", "--ja")
+        self.assertFalse(alt.exists())
+        self.assertTrue(eigen.exists())
 
     def test_agent_team(self):
         self.start("web")

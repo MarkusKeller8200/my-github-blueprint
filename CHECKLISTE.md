@@ -82,7 +82,7 @@ Teil B nur für neue Repositorys, Teil C nur für bestehende.
 
 - [ ] Übergabe zwischen Chats mit CLAUDE.md, docs/UEBERGABE.md, docs/PROJEKTSTAND.md? Kopien im Claude-Projekt? (`agenten.uebergabe`, `projekt_kopie`)
 - [ ] Konzeptvorlage mit Verbindlichkeitsstufen? Eigene Leitplanken für AGENTS.md? (`agenten.konzepte`, `regeln`)
-- [ ] Entwicklungsteam als Claude-Code-Subagents (product-owner, architect, database-designer, ui-designer, developer, tester, reviewer, privacy-reviewer, doc-writer)? (`agenten.team`, einzelne Rollen weglassen mit `agenten.ohne_rollen`)
+- [ ] Entwicklungsteam für Claude Code: Subagents (architect, database-designer, tester, reviewer, privacy-reviewer) und Skills (user-story, idg-zh-datenschutz, db-standards, ui-richtlinien, doku-nachfuehren)? (`agenten.team`, einzelne weglassen mit `agenten.ohne_rollen`)
 - [ ] Rollen zusätzlich als Agent Team parallel arbeiten lassen (experimentell, mehr Tokens)? (`agenten.agent_team`)
 
 ### Datenschutz

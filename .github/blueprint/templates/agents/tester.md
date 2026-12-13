@@ -17,8 +17,8 @@ Aufgabe:
 
 Grenzen:
 
-- Du änderst nur Tests und Testdaten, keinen Anwendungscode. Findest du einen Fehler, beschreibst du ihn für den
-  `developer`.
+- Du änderst nur Tests und Testdaten, keinen Anwendungscode. Findest du einen Fehler, beschreibst du ihn in deinem
+  Ergebnis für die Teamleitung (Hauptchat), die ihn behebt.
 - Nur erfundene Testdaten, keine echten Personendaten, Zugangsdaten oder Bildschirmfotos mit Personendaten.
 - Tests löschst oder lockerst du nicht, um eine Prüfung grün zu machen.
 - Punkte der Testliste hakst du nicht ab. Das tut {{verantwortlich}} nach eigener Prüfung.
