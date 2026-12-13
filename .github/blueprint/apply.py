@@ -98,10 +98,15 @@ COLLECTIONS = {
     "Funktionen": "Sammlung: neue Funktionen ohne festen Release-Termin (Zuordnung automatisch über das Label)",
 }
 
-# Entwicklungsteam als Claude-Code-Subagents ([agenten] team, #28): templates/agents/<rolle>.md → .claude/agents/
-TEAM_ROLLEN = ("product-owner", "architect", "database-designer", "ui-designer", "developer", "tester", "reviewer",
-               "privacy-reviewer", "doc-writer")
-TEAM_OHNE_DOKU = ("database-designer", "ui-designer")      # entfallen in reinen Doku-Repositorys (projekt.nur_doku)
+# Entwicklungsteam ([agenten] team, #28): Subagents für eigenen Kontext, eingeschränkte Rechte und unabhängige
+# Prüfung (templates/agents/<rolle>.md → .claude/agents/), Wissen und Abläufe als Skills nach dem offenen Standard
+# Agent Skills (templates/skills/<name>/SKILL.md → .claude/skills/). Den Code schreibt der Hauptchat.
+TEAM_ROLLEN = ("architect", "database-designer", "tester", "reviewer", "privacy-reviewer")
+TEAM_SKILLS = ("user-story", "idg-zh-datenschutz", "db-standards", "ui-richtlinien", "doku-nachfuehren")
+TEAM_OHNE_DOKU = ("database-designer", "db-standards", "ui-richtlinien")   # entfallen bei projekt.nur_doku
+# Frühere Rollen (bis 0.11): in agenten.ohne_rollen weiter verstanden; alte Dateien meldet --aufraeumen als Ballast
+ENTFALLENE_ROLLEN = {"product-owner": "user-story", "developer": "", "doc-writer": "doku-nachfuehren",
+                     "ui-designer": "ui-richtlinien"}
 
 # Vorlage → Ziel (relativ zum Repository); Bedingung über zusatzvorlagen
 FILES = [
@@ -126,6 +131,7 @@ FILES = [
     ("docs/DATENSCHUTZ.md", "docs/DATENSCHUTZ.md", "datenschutz"),
     ("tests/test_dokumente.py", "tests/test_dokumente.py", "doku"),
     *((f"agents/{r}.md", f".claude/agents/{r}.md", f"rolle:{r}") for r in TEAM_ROLLEN),
+    *((f"skills/{s}/SKILL.md", f".claude/skills/{s}/SKILL.md", f"skill:{s}") for s in TEAM_SKILLS),
     ("copilot-instructions.md", ".github/copilot-instructions.md", None),
     ("devcontainer/devcontainer.json", ".devcontainer/devcontainer.json", "codespaces"),
     ("workflows/pages.yml", ".github/workflows/pages.yml", "pages"),
@@ -305,12 +311,44 @@ def has_license(cfg: dict, root: Path) -> bool:
         any((root / n).exists() for n in ("LICENSE", "LICENSE.md", "LICENSE.txt", "COPYING"))
 
 
-def team_rollen(cfg: dict) -> list[str]:
-    """Aktive Rollen des Entwicklungsteams: alle ausser agenten.ohne_rollen und, bei nur_doku, Datenbank und Oberfläche."""
-    ohne = set(cfg.get("agenten", {}).get("ohne_rollen", []))
+def team_ohne(cfg: dict) -> set[str]:
+    """Weggelassene Rollen bzw. Skills: agenten.ohne_rollen (frühere Rollennamen übersetzt) und, bei nur_doku,
+    Datenbank und Oberfläche."""
+    ohne = set()
+    for r in cfg.get("agenten", {}).get("ohne_rollen", []):
+        ohne.add(ENTFALLENE_ROLLEN.get(r, r))
     if cfg.get("projekt", {}).get("nur_doku", False):
         ohne.update(TEAM_OHNE_DOKU)
+    return ohne
+
+
+def team_rollen(cfg: dict) -> list[str]:
+    """Aktive Subagents des Entwicklungsteams."""
+    ohne = team_ohne(cfg)
     return [r for r in TEAM_ROLLEN if r not in ohne]
+
+
+def team_skills(cfg: dict) -> list[str]:
+    """Aktive Skills des Entwicklungsteams."""
+    ohne = team_ohne(cfg)
+    return [s for s in TEAM_SKILLS if s not in ohne]
+
+
+def entfallene_agenten(root: Path) -> list[tuple[str, str]]:
+    """Subagents aus Blueprint-Versionen bis 0.11, deren Rolle entfallen ist → [(Pfad, Grund)].
+    Nur Dateien, die aus der Vorlage stammen (Name und Kennsatz «im Entwicklungsteam von»); eigene bleiben."""
+    out = []
+    for rolle, ersatz in ENTFALLENE_ROLLEN.items():
+        rel = f".claude/agents/{rolle}.md"
+        path = root / rel
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8")
+        if f"name: {rolle}\n" not in text or "im Entwicklungsteam von" not in text:
+            continue
+        out.append((rel, f"Rolle entfällt – jetzt Skill «{ersatz}»" if ersatz else
+                    "Rolle entfällt – den Code schreibt der Hauptchat"))
+    return out
 
 
 def features(cfg: dict) -> set[str]:
@@ -330,6 +368,7 @@ def features(cfg: dict) -> set[str]:
     if ag.get("team", False):
         on.add("team")
         on.update(f"rolle:{r}" for r in team_rollen(cfg))
+        on.update(f"skill:{s}" for s in team_skills(cfg))
         if ag.get("agent_team", False):
             on.add("agent_team")
     if manifest.BEDINGUNGEN["installer"](cfg):
@@ -567,53 +606,61 @@ AGENT_TEAM_VAR = "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS"
 def team_section(cfg: dict, feat: set[str]) -> str:
     """Abschnitt «Entwicklungsteam» in CLAUDE.md (agenten.team), mit Agent-Team-Regeln bei agenten.agent_team."""
     wer = cfg.get("projekt", {}).get("verantwortlich", "Projektverantwortliche:r")
-    rollen = team_rollen(cfg)
-    on = lambda r: r in rollen
+    rollen, skills = team_rollen(cfg), team_skills(cfg)
+    on = lambda r: r in rollen or r in skills
     code = lambda rs: [f"`{r}`" for r in rs if on(r)]
-    liste = code(TEAM_ROLLEN)
+    def aufzaehlung(rs: list[str]) -> str:
+        return ", ".join(rs[:-1]) + f" und {rs[-1]}" if len(rs) > 1 else "".join(rs)
     def kette(*rs: str) -> str:
         return " + ".join(code(rs))
-    planen = kette("architect", "database-designer", "ui-designer")
-    pruefen = kette("reviewer", "privacy-reviewer", "ui-designer", "database-designer")
+    planen = kette("architect", "database-designer")
+    pruefen = kette("reviewer", "privacy-reviewer")
     schritte = [s for s in (
-        "`product-owner` (Story, Akzeptanzkriterien)" if on("product-owner") else "",
-        (f"{planen} (Plan" + ("; Datenbank bzw. Oberfläche nur, wenn betroffen)" if planen != "`architect`" else ")"))
-        if planen else "",
+        "Story nach Skill `user-story`" if on("user-story") else "",
+        f"bei grösseren Vorhaben {planen} (Plan; Datenbank nur, wenn betroffen)" if planen else "",
         "`privacy-reviewer` (prüft den Plan, wenn Personendaten betroffen sind)" if on("privacy-reviewer") else "",
         f"Freigabe durch {wer}",
-        "`developer` (Umsetzung)" if on("developer") else "",
+        "Umsetzung im Hauptchat",
         "`tester` (Tests, Akzeptanzkriterien)" if on("tester") else "",
         f"{pruefen} (Prüfung vor jedem Abschluss)" if pruefen else "",
-        "`doc-writer` (Doku, Übergabe)" if on("doc-writer") else "") if s]
-    out = [TEAM_START, "## Entwicklungsteam", "",
-           "Die Rollen liegen als Subagents in `.claude/agents/`: " + ", ".join(liste[:-1]) + f" und {liste[-1]}. "
-           "Der Hauptchat ist die Teamleitung: Er verteilt die Arbeit, legt Issues an, holt pro Issue nur die nötigen "
-           f"Rollen dazu und fasst zusammen. Freigaben erteilt nur {wer}.", "",
-           "Ablauf je Issue: " + " → ".join(schritte) + "."]
+        "Doku nach Skill `doku-nachfuehren`" if on("doku-nachfuehren") else "") if s]
+    out = [TEAM_START, "", "## Entwicklungsteam", ""]
+    if rollen:
+        out += ["- **Subagents** in `.claude/agents/` (eigener Kontext, eingeschränkte Rechte, unabhängiger Blick): "
+                + aufzaehlung(code(TEAM_ROLLEN)) + "."]
+    if skills:
+        out += ["- **Skills** in `.claude/skills/` (Wissen und Abläufe, nur bei Bedarf geladen): "
+                + aufzaehlung(code(TEAM_SKILLS)) + "."]
+    out += ["", "Der Hauptchat ist Teamleitung und Umsetzung zugleich: Er legt Issues an, schreibt den Code, holt pro "
+            "Issue nur die nötigen Subagents dazu und fasst zusammen. Subagents können einander nicht aufrufen; "
+            "Rückfragen zwischen ihnen laufen über den Hauptchat. Kleine Issues brauchen keine Planungsrollen. "
+            f"Freigaben erteilt nur {wer}.", "",
+            "Ablauf je Issue: " + " → ".join(schritte) + "."]
     if on("privacy-reviewer"):
         out += ["", "Der `privacy-reviewer` (IDG Kanton Zürich) ist Pflicht, sobald ein Issue Personendaten, Anmeldung, "
                 "Rechte, Protokolle, Exporte, Schnittstellen oder externe Dienste berührt. Ohne sein Urteil «unbedenklich» "
                 "bzw. erfüllte Auflagen gilt eine solche Arbeit nicht als fertig."]
-    if on("database-designer") or on("ui-designer"):
-        out += ["", "Fragen zu Tabellen, Feldern, Indizes und Migrationen gehen an den `database-designer`, Fragen zu "
-                "Abläufen, Bildschirmen, Texten und Barrierefreiheit an den `ui-designer`."
-                if on("database-designer") and on("ui-designer") else
-                ("Fragen zu Tabellen, Feldern, Indizes und Migrationen gehen an den `database-designer`."
-                 if on("database-designer") else
-                 "Fragen zu Abläufen, Bildschirmen, Texten und Barrierefreiheit gehen an den `ui-designer`.")]
+    hinweise = [h for h in (
+        "Tabellen, Felder und Migrationen folgen dem Skill `db-standards`" if on("db-standards") else "",
+        "Oberflächen dem Skill `ui-richtlinien`" if on("ui-richtlinien") else "",
+        "Personendaten schon beim Entwerfen dem Skill `idg-zh-datenschutz`" if on("idg-zh-datenschutz") else "") if h]
+    if hinweise:
+        out += ["", aufzaehlung(hinweise) + "."]
     if "agent_team" in feat:
+        beispiel = [r for r in ("architect", "tester", "reviewer") if on(r)] or rollen[:2]
         out += ["", "### Agent Team (experimentell)", "",
-                f"`.claude/settings.json` schaltet Agent Teams ein (`{AGENT_TEAM_VAR}`). Teammates werden aus den Rollen "
-                "oben gestartet und tragen deren Namen, zum Beispiel:", "",
-                "> Starte ein Agent Team für Issue #n mit Teammates vom Typ architect, developer und tester. "
-                "Nenne sie architect, developer und tester.", "",
+                f"`.claude/settings.json` schaltet Agent Teams ein (`{AGENT_TEAM_VAR}`). Teammates werden aus den "
+                "Subagents oben gestartet und tragen deren Namen, zum Beispiel:", "",
+                f"> Starte ein Agent Team für Issue #n mit Teammates vom Typ {aufzaehlung(beispiel)}. "
+                f"Nenne sie {aufzaehlung(beispiel)}.", "",
                 "- Ein Team lohnt sich für Recherche, Reviews aus mehreren Blickwinkeln, Fehlersuche mit mehreren "
                 "Hypothesen und Arbeit über getrennte Schichten. Für kleine oder aufeinander aufbauende Aufgaben "
                 "reichen einzelne Subagents.",
                 "- Höchstens drei bis fünf Teammates gleichzeitig. Jede Datei gehört genau einem Teammate; zwei "
                 "Teammates bearbeiten nie dieselbe Datei.",
-                "- Code schreibt nur der `developer`. `tester` und `reviewer` melden Befunde an ihn, statt selbst zu ändern.",
-                "- Die Teamleitung wartet, bis die Teammates fertig sind, und setzt deren Aufgaben nicht selbst um.",
+                "- Anwendungscode schreibt die Teamleitung. `tester` ändert nur Tests; `reviewer` und "
+                "`privacy-reviewer` melden Befunde, statt selbst zu ändern.",
+                "- Die Teamleitung wartet auf die Ergebnisse der Teammates, bevor sie umsetzt bzw. abschliesst.",
                 f"- Nachrichten zwischen Teammates sind keine Freigabe von {wer}. Was ohne Rückfrage verboten ist "
                 "(Löschen, Version, Tags, Releases), bleibt es auch im Team.",
                 "- Agent Teams laufen nur in interaktiven Sitzungen (nicht mit `claude -p`), und `/resume` holt "
@@ -1228,7 +1275,7 @@ def config_template() -> str:
 
 def remove_ballast(cfg: dict, root: Path, rep: Report, do_it: bool, confirmed: bool) -> set[str]:
     """Ballast im Ziel melden; mit --aufraeumen nach Bestätigung entfernen (git rm). → entfernte Pfade."""
-    found = manifest.ballast(root, cfg)
+    found = manifest.ballast(root, cfg) + entfallene_agenten(root)
     if not found:
         return set()
     if not do_it:

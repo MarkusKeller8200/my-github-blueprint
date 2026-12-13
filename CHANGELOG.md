@@ -6,6 +6,20 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+### Geändert
+
+- **Entwicklungsteam: Skills statt Spezialagenten (`agenten.team`, #152):** Wissen und Abläufe liegen jetzt als Skills
+  nach dem offenen Standard Agent Skills in `.claude/skills/`: `user-story`, `idg-zh-datenschutz`, `db-standards`,
+  `ui-richtlinien` und `doku-nachfuehren`. Als Subagents bleiben nur Rollen, die einen eigenen Kontext, eingeschränkte
+  Rechte oder einen unabhängigen Blick brauchen: `architect`, `database-designer`, `tester`, `reviewer` und
+  `privacy-reviewer`. `privacy-reviewer` und `database-designer` laden ihren Skill beim Start (`skills:`). Den Code
+  schreibt der Hauptchat; der Abschnitt «Entwicklungsteam» in CLAUDE.md beschreibt den neuen Ablauf. Subagents
+  verweisen Rückfragen an die Teamleitung, da sie einander nicht aufrufen können
+- `developer`, `product-owner`, `doc-writer` und `ui-designer` entfallen. `apply.py --aufraeumen` meldet ihre Dateien
+  aus früheren Versionen als Ballast und entfernt sie nach Rückfrage; eigene Fassungen bleiben. Alte Namen in
+  `agenten.ohne_rollen` gelten für den passenden Skill weiter
+- Version 0.12.0-beta.1 (Vorabversion; Meilenstein 0.12.0)
+
 ## [0.11.1] – 2026-12-11
 
 ### Behoben
