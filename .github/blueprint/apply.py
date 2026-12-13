@@ -624,7 +624,7 @@ def team_section(cfg: dict, feat: set[str]) -> str:
         "`tester` (Tests, Akzeptanzkriterien)" if on("tester") else "",
         f"{pruefen} (Prüfung vor jedem Abschluss)" if pruefen else "",
         "Doku nach Skill `doku-nachfuehren`" if on("doku-nachfuehren") else "") if s]
-    out = [TEAM_START, "## Entwicklungsteam", ""]
+    out = [TEAM_START, "", "## Entwicklungsteam", ""]
     if rollen:
         out += ["- **Subagents** in `.claude/agents/` (eigener Kontext, eingeschränkte Rechte, unabhängiger Blick): "
                 + aufzaehlung(code(TEAM_ROLLEN)) + "."]

@@ -1700,7 +1700,7 @@ class Ziel(unittest.TestCase):
             self.assertIn(f"name: {f.stem}\n", head)
             self.assertIn("Test Web", head, "Beschreibung mit Projektnamen")
             self.assertNotIn("{{", f.read_text(encoding="utf-8"))
-        self.assertIn("skills:\n  - idg-zh-datenschutz\n", (agents / "privacy-reviewer.md").read_text(encoding="utf-8"))
+        self.assertIn("skills: [idg-zh-datenschutz]\n", (agents / "privacy-reviewer.md").read_text(encoding="utf-8"))
         skills = self.root / ".claude" / "skills"
         self.assertEqual({p.parent.name for p in skills.glob("*/SKILL.md")},
                          {"user-story", "idg-zh-datenschutz", "db-standards", "ui-richtlinien", "doku-nachfuehren"})
