@@ -6,6 +6,13 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+
+- **`/milestone move NUMMER [ZIEL]`:** verschiebt die offenen Issues eines Meilensteins in den Zielmeilenstein bzw.
+  ohne Ziel in den nächsten offenen Meilenstein mit höherer Version. Pull Requests und Issues mit `_3 Beta-Test`
+  bleiben, damit sie zur Version getestet und geschlossen werden. Erleichtert das Aufräumen vor einem Release
+  (Wunsch aus dem Pilot EduKSX-Glossary)
+
 ### Geändert
 
 - **Entwicklungsteam: Skills statt Spezialagenten (`agenten.team`, #152):** Wissen und Abläufe liegen jetzt als Skills

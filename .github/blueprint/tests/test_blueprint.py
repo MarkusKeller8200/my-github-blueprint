@@ -824,6 +824,44 @@ class Einzelteile(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Befehle"):
             ma.parse_command("/milestone foo")                 # Meldungen auf Deutsch (#14)
 
+    def test_milestone_move(self):
+        from unittest import mock
+        import milestone_admin as ma
+        self.assertEqual(ma.parse_command("/milestone move 4"), ("move", "4"))
+        self.assertEqual(ma.parse_command("/milestone move 4 5"), ("move", "4 5"))
+        for bad in ("/milestone move", "/milestone move x", "/milestone move 4 5 6", "/milestone move 0"):
+            with self.assertRaises(ValueError):
+                ma.parse_command(bad)
+        ms = [{"number": 1, "title": "0.22.0", "state": "closed"},
+              {"number": 4, "title": "0.23.0 – Doku", "state": "open"},
+              {"number": 6, "title": "0.30.0", "state": "open"},
+              {"number": 5, "title": "0.24.0 – Weiter", "state": "open"},
+              {"number": 7, "title": "Sammlung Fehler", "state": "open"}]
+        self.assertEqual(ma.next_milestone(ms[1], ms)["number"], 5, "kleinste höhere Version, offen")
+        self.assertIsNone(ma.next_milestone(ms[2], ms))
+        self.assertIsNone(ma.next_milestone(ms[4], ms), "ohne Version kein automatisches Ziel")
+
+        calls = []
+        issues = [{"number": 10, "labels": []}, {"number": 11, "labels": [{"name": "_3 Beta-Test"}]},
+                  {"number": 12, "labels": [{"name": "fehler"}], "pull_request": {}}]
+
+        def fake(method, endpoint, data=None):
+            calls.append((method, endpoint, data))
+            if endpoint.endswith("/milestones/4"):
+                return {**ms[1], "html_url": "u4"}
+            if "/milestones?state=open" in endpoint:
+                return [{**m, "html_url": "u"} for m in ms if m["state"] == "open"]
+            if "/issues?milestone=4" in endpoint:
+                return issues
+            return {}
+
+        with mock.patch.object(ma, "api", fake):
+            text = ma.move("4", "o/r")
+        patched = [(e, d) for m, e, d in calls if m == "PATCH"]
+        self.assertEqual(patched, [("/repos/o/r/issues/10", {"milestone": 5})], "nur Issue ohne Beta-Test, kein PR")
+        self.assertIn("#11", text)
+        self.assertIn("1 offene Issues", text)
+
     def test_einstellungen_stand_und_sperren(self):
         import einstellungen as e
         self.assertEqual(e.blueprint_ref("0.1.0 fc81022\n"), ("0.1.0", "fc81022"))
