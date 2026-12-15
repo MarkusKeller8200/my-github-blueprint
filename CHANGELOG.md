@@ -25,7 +25,7 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 - `developer`, `product-owner`, `doc-writer` und `ui-designer` entfallen. `apply.py --aufraeumen` meldet ihre Dateien
   aus früheren Versionen als Ballast und entfernt sie nach Rückfrage; eigene Fassungen bleiben. Alte Namen in
   `agenten.ohne_rollen` gelten für den passenden Skill weiter
-- Version 0.12.0-beta.1 (Vorabversion; Meilenstein 0.12.0)
+- Version 0.12.0-beta.2 (Vorabversion; Meilenstein 0.12.0)
 
 ## [0.11.1] – 2026-12-11
 
