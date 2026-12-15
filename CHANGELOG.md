@@ -6,6 +6,13 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+
+- **`/milestone move NUMMER [ZIEL]`:** verschiebt die offenen Issues eines Meilensteins in den Zielmeilenstein bzw.
+  ohne Ziel in den nächsten offenen Meilenstein mit höherer Version. Pull Requests und Issues mit `_3 Beta-Test`
+  bleiben, damit sie zur Version getestet und geschlossen werden. Erleichtert das Aufräumen vor einem Release
+  (Wunsch aus dem Pilot EduKSX-Glossary)
+
 ### Geändert
 
 - **Entwicklungsteam: Skills statt Spezialagenten (`agenten.team`, #152):** Wissen und Abläufe liegen jetzt als Skills
@@ -18,7 +25,7 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 - `developer`, `product-owner`, `doc-writer` und `ui-designer` entfallen. `apply.py --aufraeumen` meldet ihre Dateien
   aus früheren Versionen als Ballast und entfernt sie nach Rückfrage; eigene Fassungen bleiben. Alte Namen in
   `agenten.ohne_rollen` gelten für den passenden Skill weiter
-- Version 0.12.0-beta.1 (Vorabversion; Meilenstein 0.12.0)
+- Version 0.12.0-beta.2 (Vorabversion; Meilenstein 0.12.0)
 
 ## [0.11.1] – 2026-12-11
 
