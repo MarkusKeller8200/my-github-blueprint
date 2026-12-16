@@ -6,6 +6,8 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.12.0] – 2026-12-16
+
 ### Hinzugefügt
 
 - **Reine Doku-Änderungen auch in eigenen Test-Workflows überspringen (#157):** `ci_plan.py nur-doku` liefert mit
