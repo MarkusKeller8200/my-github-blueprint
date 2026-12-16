@@ -369,9 +369,10 @@ def secrets(cfg: dict, repo: str, rep) -> list[str]:
             continue
         if name in names:
             continue
-        value = os.environ.get(name, "")
+        von_hand = bool(s.get("nur_von_hand"))          # z. B. KOMODO_WEBHOOK_SECRET (#155): nie Platzhalter
+        value = "" if von_hand else os.environ.get(name, "")
         cmd = ["gh", "secret", "set", name, "-R", repo, *args]
-        if value or placeholder:
+        if value or (placeholder and not von_hand):
             rep.do(f"Secret {name} ({scope}) " + ("aus Umgebungsvariable gesetzt" if value else f"mit Platzhalter «{PLACEHOLDER}» angelegt – bitte ersetzen"))
             if not rep.dry:
                 r = subprocess.run([*cmd, "--body", value or PLACEHOLDER], capture_output=True, text=True, encoding="utf-8")
@@ -382,7 +383,33 @@ def secrets(cfg: dict, repo: str, rep) -> list[str]:
     return todo
 
 
+def mit_test_ausrollen(cfg: dict) -> dict:
+    """[test_ausrollen] aktiv (#155): Umgebung «test» (nur main), Variablen KOMODO_URL, KOMODO_TEST_STACKS und
+    KOMODO_BRANCH sowie das Secret KOMODO_WEBHOOK_SECRET (nur von Hand) zur Konfiguration hinzufügen."""
+    t = cfg.get("test_ausrollen", {})
+    if not t.get("aktiv", False):
+        return cfg
+    cfg = dict(cfg)
+    names = cfg.get("betrieb", {}).get("umgebungen")
+    if names is not None and "test" not in names:
+        cfg["betrieb"] = {**cfg.get("betrieb", {}), "umgebungen": [*names, "test"]}
+    elif names is None and not any(e.get("name") == "test" for e in cfg.get("umgebungen", [])):
+        cfg["umgebungen"] = [*cfg.get("umgebungen", []), {"name": "test", **ENV_DEFAULTS["test"]}]
+    stacks = t.get("stacks", [])
+    stacks = ",".join([stacks] if isinstance(stacks, str) else stacks)
+    eigene = {v.get("name") for v in cfg.get("variablen", [])}
+    neu = [{"name": n, "wert": w, "bereich": "umgebung:test"} for n, w in
+           (("KOMODO_URL", t.get("url", "")), ("KOMODO_TEST_STACKS", stacks), ("KOMODO_BRANCH", t.get("branch", "main")))
+           if n not in eigene]
+    cfg["variablen"] = [*cfg.get("variablen", []), *neu]
+    if not any(x.get("name") == "KOMODO_WEBHOOK_SECRET" for x in cfg.get("secrets", [])):
+        cfg["secrets"] = [*cfg.get("secrets", []), {"name": "KOMODO_WEBHOOK_SECRET", "bereich": "umgebung:test", "nur_von_hand": True,
+                          "beschreibung": "Webhook-Secret der Test-Stacks in Komodo, nur von der Eigentümerin bzw. dem Eigentümer"}]
+    return cfg
+
+
 def apply_advanced(cfg: dict, repo: str, rep, public: bool, current: dict, root: Path, ohne_pages: bool = False) -> list[str]:
+    cfg = mit_test_ausrollen(cfg)
     owner_id = (current.get("owner") or {}).get("id")
     actions(cfg, repo, rep, public, root)
     environments(cfg, repo, rep, owner_id)

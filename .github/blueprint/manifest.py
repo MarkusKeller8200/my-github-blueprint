@@ -71,6 +71,7 @@ BEDINGUNGEN = {
     "aktualisieren": lambda c: bool(c.get("aktualisieren", {}).get("workflow", True)),
     "paket_releases": lambda c: bool(c.get("paket_releases", {}).get("pakete", [])),
     "web": lambda c: c.get("projekt", {}).get("art", "web") in ("web", "beides"),
+    "test_ausrollen": lambda c: bool(c.get("test_ausrollen", {}).get("aktiv", False)),
 }
 
 

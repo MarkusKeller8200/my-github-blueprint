@@ -146,6 +146,34 @@ Nur «stabil» kommt ohne Stempel.
   `fetch-depth: 0`, damit die Build-Nummer stimmt.
 - Stempel hell und dunkel mit genügend Kontrast (WCAG AA).
 
+**Zwei Varianten:**
+
+| Variante           | Wann                                                                       | Stufe festgelegt                 |
+| ------------------ | -------------------------------------------------------------------------- | -------------------------------- |
+| Stufe beim Build   | jede Umgebung bekommt einen eigenen Build                                  | `build-info --stufe …` im Build  |
+| Stufe zur Laufzeit | dasselbe Image wird von DEV nach TEST und PROD befördert (nur neu getaggt) | `APP_STUFE` im Stack je Umgebung |
+
+**Stufe zur Laufzeit** (befördertes Image, z. B. `:main` → `:test` auf dasselbe Manifest):
+
+1. Beim Build nur die DEV-Werte: `release.py build-info --laufzeit` gibt `APP_VERSION` (künftige DEV-Version, z. B.
+   `0.5.0-dev.312+20261214.0800`), `APP_VERSION_RELEASE` (Inhalt von `{{versionsdatei}}`) und `APP_COMMIT` aus, alle
+   drei als Build-Argumente. Der Workflow braucht `issues: read` und `GH_TOKEN`, damit die künftige Version aus dem
+   offenen Release-Meilenstein kommt (sonst `planned`).
+2. Je Umgebung setzt der Stack `APP_STUFE`: `dev` auf DEV, `beta` bzw. `rc` auf TEST, `stabil` auf PROD. Fehlt sie,
+   gilt `dev`.
+3. Anzeige zur Laufzeit (Vorgabe: `laufzeit_anzeige` in `release.py`):
+
+   | `APP_STUFE`     | Version                          | Stempel                       |
+   | --------------- | -------------------------------- | ----------------------------- |
+   | `dev` oder leer | `APP_VERSION` ohne Teil nach «+» | «DEV», Commit                 |
+   | `beta` / `rc`   | `APP_VERSION_RELEASE`            | «Beta» / «RC», Commit         |
+   | `stabil`        | `APP_VERSION_RELEASE` (final)    | keiner, Commit nur im Tooltip |
+
+   Steht bei `stabil` eine Vorabversion in `APP_VERSION_RELEASE`, bleibt der Stempel: nie ein Vorab-Stand ohne Stempel.
+
+4. Vor dem Ausrollen nach TEST bzw. PROD prüft `release.py stufe-pruefen --stufe beta|rc|stabil` die Regel «beta/rc
+   nur mit Vorabversion, stabil nur final» (Exit 1, sonst die künftige Anzeige).
+
 ### Rückmeldungen als GitHub-Issue vorbereiten
 
 Wünsche oder Fehler aus der Anwendung können direkt als vorausgefülltes Issue-Formular geöffnet werden – ohne Token,
@@ -173,6 +201,7 @@ https://github.com/<owner>/<repo>/issues/new?template=feature_request.yml&title=
 ## 5. Umgebungen, Secrets und Zugänge
 
 {{umgebungen_abschnitt}}
+
 - Nicht geheime Werte sind Variablen (`APP_URL`, `DEPLOY_HOST` …). Geheime Werte sind Secrets der Umgebung
   (`DEPLOY_SSH_KEY`, `DEPLOY_KNOWN_HOSTS`). Geheime Werte gehören nie in Dateien des Repositorys.
 - Deploy-Keys gelten nur für dieses Repository und sind, wo möglich, nur lesend. Der private Teil liegt nur dort, wo
@@ -207,6 +236,37 @@ Pull Requests anlegen, brauchen das Secret `BLUEPRINT_ADMIN_TOKEN`; ohne Secret 
 Job `plan`, nie mit `paths-ignore`: Ein ganz ausbleibender Workflow meldet keinen Status, und eine Pflichtprüfung würde den
 Merge blockieren. Als Pflichtprüfung taugen deshalb `pruefungen` bzw. `plan`, nicht die Analyse-Jobs `CodeQL · …`
 (übersprungen bzw. je nach Sprache verschieden benannt). Schalter: `nur_doku_ueberspringen` in `[ci]` und `[codeql]`.
+Der Pages-Ordner (`[pages] ordner`, z. B. `site/**`) zählt ebenfalls als Doku, solange `doku_muster` leer ist.
+
+**Eigener Test-Workflow** (z. B. `tests.yml` bei `[ci] aktiv = false`): Dieselbe Regel gilt mit einem ersten Job, der
+`ci_plan.py nur-doku` aufruft. Bei reiner Doku ist die Ausgabe `nur_doku` gleich `true`, die Tests werden übersprungen
+und der Grund steht in der Zusammenfassung. Ein übersprungener Job zählt für die Pflichtprüfung als erfolgreich.
+Zeitplan und «Run workflow» prüfen immer alles. Fehlt der Schritt, meldet «Konformität prüfen» einen Hinweis.
+
+```yaml
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      nur_doku: ${{ steps.doku.outputs.nur_doku }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: doku
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 .github/blueprint/ci_plan.py nur-doku
+
+  tests:
+    needs: plan
+    if: ${{ needs.plan.outputs.nur_doku != 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "eigene Tests"
+```
 
 **Desktop und Web** (`projekt.art`):
 

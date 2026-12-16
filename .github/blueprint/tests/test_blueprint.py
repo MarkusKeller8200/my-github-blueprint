@@ -1368,6 +1368,147 @@ class Einzelteile(unittest.TestCase):
         wf = (SOURCE / ".github" / "workflows" / "codeql-erweitert.yml").read_text(encoding="utf-8")
         self.assertNotIn("paths-ignore:", wf, "kein paths-ignore: der Workflow meldet immer einen Status")
 
+    def test_nur_doku_baustein(self):
+        """#157: «ci_plan.py nur-doku» für eigene Test-Workflows; Pages-Ordner zählt als Doku."""
+        import ci_plan
+        orig = ci_plan.changed_files
+        try:
+            cfg = {"ci": {"aktiv": False}}
+            ci_plan.changed_files = lambda ev: ["README.md", "docs/x.md"]
+            plan = ci_plan.plan_nur_doku(cfg, {})
+            self.assertEqual(plan["nur_doku"], "true")
+            self.assertIn("übersprungen", plan["grund"])
+            ci_plan.changed_files = lambda ev: ["README.md", "src/App.php"]
+            self.assertEqual(ci_plan.plan_nur_doku(cfg, {})["nur_doku"], "false", "Code geändert: Tests laufen")
+            ci_plan.changed_files = lambda ev: None
+            self.assertEqual(ci_plan.plan_nur_doku(cfg, {})["nur_doku"], "false", "Zeitplan/von Hand: alles prüfen")
+            ci_plan.changed_files = lambda ev: ["site/versionen.html", "site/index.html"]
+            self.assertEqual(ci_plan.plan_nur_doku(cfg, {})["nur_doku"], "true", "Pages-Ordner ist Doku")
+            self.assertEqual(ci_plan.plan_nur_doku({**cfg, "pages": {"aktiv": False}}, {})["nur_doku"], "false",
+                             "ohne Pages ist site/ kein Doku-Ordner")
+            self.assertEqual(ci_plan.plan_nur_doku({**cfg, "pages": {"ordner": "public"}}, {})["nur_doku"], "false")
+            self.assertEqual(ci_plan.plan_nur_doku({"ci": {"nur_doku_ueberspringen": False}}, {})["nur_doku"], "false")
+            q = {"sicherheit": {"code_scanning": True}, "codeql": {"sprachen": ["javascript-typescript"]}}
+            alt = ci_plan.default_setup_active
+            ci_plan.default_setup_active = lambda: False
+            try:
+                self.assertEqual(ci_plan.plan_codeql(q, {})["aktiv"], "false", "Pages-Ordner: keine CodeQL-Analyse")
+            finally:
+                ci_plan.default_setup_active = alt
+        finally:
+            ci_plan.changed_files = orig
+        self.assertEqual(ci_plan.pages_pattern({"pages": {"ordner": "docs"}}), [], "docs/ ist schon Doku")
+
+    def test_konformitaet_doku_plan(self):
+        """#157: Hinweis (nie «nicht bestanden»), wenn ein eigener Test-Workflow mit Pflichtprüfung Doku nicht überspringt."""
+        import konformitaet as k
+
+        class Files:
+            def __init__(self, wf):
+                self.wf = wf
+            def listdir(self, rel):
+                return sorted(self.wf) if rel == ".github/workflows" else []
+            def read(self, rel):
+                return self.wf.get(rel.rsplit("/", 1)[-1]) if rel.startswith(".github/workflows/") else None
+
+        cfg = {"ci": {"aktiv": False}, "repository": {"pflicht_pruefungen": ["tests"]}}
+        ohne = {"tests.yml": "on: [push, pull_request]\njobs:\n  tests:\n    runs-on: x\n",
+                "codeql-erweitert.yml": "on:\n  push:\njobs:\n  tests:\n    steps:\n      - run: python3 .github/blueprint/ci_plan.py codeql\n"}
+        r = k.check_doku_plan(cfg, Files(ohne), ["tests"])
+        self.assertEqual(r["status"], k.NA)
+        self.assertIn("Hinweis: tests.yml", r["hinweis"])
+        self.assertNotIn("codeql-erweitert", r["hinweis"], "Workflows des Blueprints planen selbst")
+        mit = {"tests.yml": ohne["tests.yml"] + "      - run: python3 .github/blueprint/ci_plan.py nur-doku\n"}
+        self.assertEqual(k.check_doku_plan(cfg, Files(mit), ["tests"])["status"], k.BESTANDEN)
+        self.assertEqual(k.check_doku_plan({"ci": {"aktiv": True}}, Files(ohne), ["tests"])["hinweis"], "", "[ci] aktiv: pruefungen.yml")
+        self.assertEqual(k.check_doku_plan(cfg, Files(ohne), [])["hinweis"], "")
+
+    def test_laufzeit_stufe(self):
+        """#154: Stufe zur Laufzeit – Anzeige je APP_STUFE, Prüfung vor dem Ausrollen."""
+        import release as r
+        dev, beta, final = "0.5.0-dev.312+20261214.0800", "0.5.0-beta.1", "0.5.0"
+        self.assertEqual(r.laufzeit_anzeige("dev", dev, beta), {"version": "0.5.0-dev.312", "stempel": "DEV"})
+        self.assertEqual(r.laufzeit_anzeige(None, dev, beta)["stempel"], "DEV", "fehlt APP_STUFE: dev")
+        self.assertEqual(r.laufzeit_anzeige("", dev, final)["stempel"], "DEV")
+        self.assertEqual(r.laufzeit_anzeige("beta", dev, beta), {"version": beta, "stempel": "Beta"})
+        self.assertEqual(r.laufzeit_anzeige("rc", dev, "0.5.0-rc.1")["stempel"], "RC")
+        self.assertEqual(r.laufzeit_anzeige("stabil", dev, final), {"version": final, "stempel": ""})
+        self.assertEqual(r.laufzeit_anzeige("stabil", dev, beta)["stempel"], "Beta", "nie Vorab ohne Stempel")
+        r.stufe_pruefen("beta", beta)
+        r.stufe_pruefen("stabil", final)
+        r.stufe_pruefen("dev", final)
+        with self.assertRaises(ValueError):
+            r.stufe_pruefen("stabil", beta)
+        with self.assertRaises(ValueError):
+            r.stufe_pruefen("rc", final)
+        hilfe = (BP / "release.py").read_text(encoding="utf-8").split('"""', 2)[1]
+        self.assertIn("build-info --laufzeit", hilfe)
+        self.assertIn("Stufe zur Laufzeit", (BP / "templates" / "docs" / "GITHUB-ABLAUF.md").read_text(encoding="utf-8"))
+
+    def test_test_ausrollen(self):
+        """#155: optionaler Baustein «Test-Stacks sofort ausrollen» (Komodo-Webhook)."""
+        import advanced
+        import hashlib
+        import hmac
+        aus = {"betrieb": {"umgebungen": []}}
+        self.assertIs(advanced.mit_test_ausrollen(aus), aus, "aktiv = false: nichts")
+        self.assertFalse(manifest.BEDINGUNGEN["test_ausrollen"](aus))
+        cfg = {"betrieb": {"umgebungen": ["entwicklung"]},
+               "test_ausrollen": {"aktiv": True, "url": "https://komodo.example.ch", "stacks": ["app-test-web", "app-test-db"]}}
+        self.assertTrue(manifest.BEDINGUNGEN["test_ausrollen"](cfg))
+        neu = advanced.mit_test_ausrollen(cfg)
+        test = next(e for e in advanced.planned_environments(neu) if e["name"] == "test")
+        self.assertEqual(test["nur_branches"], ["main"])
+        var = {v["name"]: v for v in neu["variablen"]}
+        self.assertEqual(var["KOMODO_TEST_STACKS"]["wert"], "app-test-web,app-test-db")
+        self.assertEqual(var["KOMODO_URL"]["bereich"], "umgebung:test")
+        sec = next(x for x in neu["secrets"] if x["name"] == "KOMODO_WEBHOOK_SECRET")
+        self.assertTrue(sec["nur_von_hand"])
+        self.assertEqual(advanced.mit_test_ausrollen({"test_ausrollen": {"aktiv": True}})["umgebungen"][0]["name"], "test")
+
+        text = (SOURCE / ".github" / "workflows" / "test-ausrollen.yml").read_text(encoding="utf-8")
+        self.assertIn("permissions: {}", text)
+        self.assertIn("environment: test", text)
+        self.assertIn("workflow_call:", text)
+        code = text.split("<<'PY'\n", 1)[1].split("          PY\n", 1)[0]
+        code = "\n".join(z[10:] for z in code.splitlines()).replace('if __name__ == "__main__":', "if False:")
+        ns: dict = {}
+        exec(compile(code, "test-ausrollen", "exec"), ns)
+        gesendet = []
+
+        def senden(url, body, kopf):
+            gesendet.append((url, body, kopf))
+            return 200
+
+        def lauf(env):
+            gesendet.clear()
+            from contextlib import redirect_stdout
+            import io
+            buf = io.StringIO()
+            with redirect_stdout(buf):
+                rc = ns["main"](env, senden)
+            return rc, buf.getvalue()
+
+        rc, out = lauf({"KOMODO_URL": "https://k.example.ch", "KOMODO_TEST_STACKS": "app-test-web"})
+        self.assertEqual((rc, gesendet), (0, []), "ohne Secret: grün mit Hinweis")
+        self.assertIn("KOMODO_WEBHOOK_SECRET fehlt", out)
+        env = {"KOMODO_WEBHOOK_SECRET": "geheim123", "KOMODO_URL": "https://k.example.ch/",
+               "KOMODO_TEST_STACKS": "app-test-web, app-test-db", "KOMODO_BRANCH": "main"}
+        rc, out = lauf(env)
+        self.assertEqual(rc, 0)
+        self.assertEqual([g[0] for g in gesendet], ["https://k.example.ch/listener/github/stack/app-test-web/deploy",
+                                                     "https://k.example.ch/listener/github/stack/app-test-db/deploy"])
+        url, body, kopf = gesendet[0]
+        self.assertEqual(json.loads(body), {"ref": "refs/heads/main"})
+        self.assertEqual(kopf["X-Hub-Signature-256"], "sha256=" + hmac.new(b"geheim123", body, hashlib.sha256).hexdigest())
+        self.assertNotIn("geheim123", out.replace("::add-mask::geheim123", ""), "kein Geheimnis im Protokoll")
+        rc, out = lauf({**env, "KOMODO_TEST_STACKS": "app-prod-web"})
+        self.assertEqual((rc, gesendet), (1, []), "nur Test-Stacks")
+        rc, _ = lauf({**env, "KOMODO_TEST_STACKS": "app-test/../x"})
+        self.assertEqual(rc, 1, "kein Pfad im Stack-Namen")
+        rc, _ = lauf({**env, "KOMODO_URL": "http://k.example.ch"})
+        self.assertEqual(rc, 1, "nur https")
+
     def test_codeql_standard_setup_erkennen(self):
         import ci_plan
         alt = {k: os.environ.get(k) for k in ("GITHUB_REPOSITORY", "BLUEPRINT_ADMIN_TOKEN")}
