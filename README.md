@@ -22,7 +22,8 @@ git -C ../mein-projekt add -A && git -C ../mein-projekt commit -m "GitHub-Bluepr
 git -C ../mein-projekt push                                           # 5. pushen
 ```
 
-Danach die Liste «Von Hand» abarbeiten, die `apply.py` am Schluss ausgibt (z. B. Social Preview).
+Danach die Liste «Von Hand» abarbeiten, die `apply.py` am Schluss ausgibt (z. B. Social Preview). Mit Claude geht das auf
+Rückfrage im eingebauten Browser direkt bei GitHub (siehe [KI-Anweisungen](https://markuskeller8200.github.io/my-github-blueprint/ki-anweisungen.html)).
 
 - **«Use this template»** geht auch. Die Kopie enthält dann zuerst den ganzen Blueprint.
   `apply.py --ziel ../mein-projekt --aufraeumen` entfernt diesen Ballast nach Rückfrage.
