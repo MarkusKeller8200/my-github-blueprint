@@ -287,5 +287,7 @@ prüfen); die monatliche Prüfung meldet, wenn sie veraltet ist. Neue Stände au
 **Übergabe zwischen Chats** (`[agenten]`): `CLAUDE.md` zeigt den Einstieg, `docs/UEBERGABE.md` den Stand für den
 nächsten Chat (offene Issues mit Status, Hinweise, Regeln, Sitzungen, Entscheide), `docs/PROJEKTSTAND.md` den
 tatsächlichen Umsetzungsstand. Beide am Ende jeder Sitzung nachführen; Älteres nach `docs/PROJEKTSTAND-ARCHIV.md`.
+Ist in einem Chat oder Thread (z. B. in einem Claude-Projekt) alles erledigt, führt der Agent die Übergabe nach und
+schliesst den Chat bzw. Thread danach; bleibt etwas offen, bleibt er offen.
 Konzepte entstehen aus `docs/KONZEPT-VORLAGE.md` und kennzeichnen jede Aussage als BESCHLOSSEN, EMPFOHLEN, OFFEN oder
 ZU PRÜFEN.
