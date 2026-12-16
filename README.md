@@ -9,6 +9,8 @@ Funktionen und die daraus erzeugten Dateien. Werkzeuge für die Einrichtung, Vor
 Webseite bleiben im Blueprint. Was wohin gehört, legt [manifest.toml](.github/blueprint/manifest.toml) fest. Ein
 Selbsttest prüft das bei jeder Änderung.
 
+Überblick über alle Funktionen auf einer Seite: [ZUSAMMENFASSUNG.md](ZUSAMMENFASSUNG.md).
+
 ## In fünf Schritten zum Projekt
 
 ```bash

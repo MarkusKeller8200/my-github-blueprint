@@ -38,6 +38,11 @@ art = "blueprint"
 nur_gleich = true
 
 [[eintrag]]
+muster = "ZUSAMMENFASSUNG.md"
+art = "blueprint"
+nur_gleich = true
+
+[[eintrag]]
 muster = "ANLEITUNG-EINSTELLUNGEN.md"
 art = "blueprint"
 nur_gleich = true
