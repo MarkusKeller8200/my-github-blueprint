@@ -629,6 +629,32 @@ def _dateien(text: str) -> dict[str, str]:
     return out
 
 
+def mit_pflicht(text: str, pflicht: list[str]) -> bool:
+    """Enthält der Workflow einen Job, der als Pflichtprüfung eingetragen ist (Job-ID oder name)?"""
+    return any(re.search(rf"(?m)^  {re.escape(c)}\s*:\s*$", text)
+               or re.search(rf"(?m)^\s+name\s*:\s*['\"]?{re.escape(c)}['\"]?\s*$", text) for c in pflicht)
+
+
+def check_doku_plan(cfg: dict, files, pflicht: list[str]) -> dict:
+    """Hinweis (#157): Eigene Test-Workflows mit Pflichtprüfung sollten reine Doku-Änderungen mit
+    «ci_plan.py nur-doku» überspringen. Nur ein Hinweis, nie «nicht bestanden»."""
+    regel = "Eigene Test-Workflows überspringen reine Doku"
+    c = cfg.get("ci", {})
+    if c.get("aktiv", False) or not c.get("nur_doku_ueberspringen", True) or not pflicht:
+        return _result("Blueprint", regel, NA, "")
+    eigene = [n for n in files.listdir(".github/workflows") if n.endswith((".yml", ".yaml"))
+              and mit_pflicht(t := files.read(f".github/workflows/{n}") or "", pflicht)
+              and re.search(r"(?m)^['\"]?on['\"]?\s*:.*\b(push|pull_request)\b|^\s+(push|pull_request)\s*:", t)
+              and not re.search(r"ci_plan\.py (pruefungen|codeql|installer)", t)]     # Workflows des Blueprints planen selbst
+    ohne = [n for n in eigene if "ci_plan.py nur-doku" not in (files.read(f".github/workflows/{n}") or "")]
+    if not eigene:
+        return _result("Blueprint", regel, NA, "")
+    if ohne:
+        return _result("Blueprint", regel, NA, "Hinweis: " + ", ".join(ohne) + " ohne Schritt «ci_plan.py nur-doku» – "
+                       "jede Doku-Änderung startet alle Tests (docs/GITHUB-ABLAUF.md §6)")
+    return _result("Blueprint", regel, BESTANDEN, ", ".join(eigene))
+
+
 def check_blueprint(cfg: dict | None, files, public: bool, blueprint_version: str) -> list[dict]:
     g = "Blueprint"
     if cfg is None:
@@ -665,15 +691,13 @@ def check_blueprint(cfg: dict | None, files, public: bool, blueprint_version: st
     pflicht = list(cfg.get("repository", {}).get("pflicht_pruefungen", []))
     if pflicht:
         # nur Workflows mit einem Pflicht-Job zählen: paths-ignore anderswo blockiert keinen Merge (#111)
-        def mit_pflicht(text: str) -> bool:
-            return any(re.search(rf"(?m)^  {re.escape(c)}\s*:\s*$", text)
-                       or re.search(rf"(?m)^\s+name\s*:\s*['\"]?{re.escape(c)}['\"]?\s*$", text) for c in pflicht)
         ignore = [n for n in files.listdir(".github/workflows") if n.endswith((".yml", ".yaml"))
                   and re.search(r"(?m)^\s+paths-ignore\s*:", t := files.read(f".github/workflows/{n}") or "")
-                  and mit_pflicht(t)]
+                  and mit_pflicht(t, pflicht)]
         out.append(_result(g, "Pflichtprüfungen ohne paths-ignore", NICHT if ignore else BESTANDEN,
                            ("paths-ignore in " + ", ".join(ignore) + " – fehlt der Lauf, blockiert die Pflichtprüfung den "
                             "Merge; Doku-Änderungen im Job überspringen (docs/GITHUB-ABLAUF.md §6, #63)") if ignore else ""))
+    out.append(check_doku_plan(cfg, files, pflicht))
     pin = cfg.get("actions", {}).get("sha_pinning", "auto")
     needed = public if pin == "auto" else bool(pin)
     unpinned = []

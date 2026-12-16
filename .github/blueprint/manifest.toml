@@ -13,7 +13,8 @@
 #   (README.md, .gitignore … darf ein Projekt selbst haben)
 #
 # Bedingungen (manifest.py → BEDINGUNGEN): sammlungen, milestone_admin, ci, codeql, fremdkomponenten, aufraeumen,
-# vorabversionen, release_dateien, release_workflow, installer, konformitaet, einstellungen, aktualisieren, paket_releases, web (art web bzw. beides)
+# vorabversionen, release_dateien, release_workflow, installer, konformitaet, einstellungen, aktualisieren, paket_releases, web (art web bzw. beides),
+# test_ausrollen
 
 # --- nur Blueprint -------------------------------------------------------------------------------------------
 [[eintrag]]
@@ -215,8 +216,12 @@ wenn = ["ci"]
 
 [[eintrag]]
 muster = ".github/blueprint/ci_plan.py"
+art = "laufzeit"       # immer: auch eigene Test-Workflows nutzen «ci_plan.py nur-doku» (#157)
+
+[[eintrag]]
+muster = ".github/workflows/test-ausrollen.yml"
 art = "laufzeit"
-wenn = ["ci", "codeql", "installer"]
+wenn = ["test_ausrollen"]
 
 [[eintrag]]
 muster = ".github/workflows/codeql-erweitert.yml"

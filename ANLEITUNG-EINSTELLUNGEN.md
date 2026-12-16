@@ -67,6 +67,25 @@ Zwei Wege:
 Ohne Zugriff gibt der Workflow «Konformität prüfen» nur einen Hinweis; die Seite wird dann wie bisher monatlich und
 dienstags nachgeführt. Ausschalten: `[konformitaet] melden = false`.
 
+## C3 · Test-Stacks sofort ausrollen (ab 0.12.0, optional)
+
+Mit `[test_ausrollen] aktiv = true` (Adresse `url`, Test-Stacks `stacks`) legt `apply.py` die Umgebung **test** (nur
+`main`) mit den Variablen `KOMODO_URL`, `KOMODO_TEST_STACKS` und `KOMODO_BRANCH` an und bringt den Workflow
+`test-ausrollen.yml`. Das Secret setzt nur die Eigentümerin bzw. der Eigentümer, nie ein Platzhalter:
+
+1. In Komodo je Test-Stack ein Webhook-Secret festlegen (z. B. `openssl rand -hex 32`); die Webhook-Pfade
+   `/listener/github/stack/…` brauchen gegebenenfalls eine Ausnahme im vorgeschalteten Zugangsschutz.
+2. Projekt → **Settings** → **Environments** → **test** → **Add environment secret**: Name `KOMODO_WEBHOOK_SECRET`.
+3. Den eigenen Workflow nach dem Push des Test-Images ergänzen:
+
+   ```yaml
+   ausrollen:
+     needs: image
+     uses: ./.github/workflows/test-ausrollen.yml
+   ```
+
+Ohne Secret endet der Job grün mit Hinweis. Erlaubt sind nur Stacks mit «-test» im Namen.
+
 ## D · Liste «von Hand» abarbeiten
 
 Am Schluss jedes Laufs (lokal und im Workflow) steht die Liste «Offen bzw. von Hand» – dafür bietet GitHub keine

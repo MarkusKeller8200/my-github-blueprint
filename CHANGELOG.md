@@ -8,6 +8,22 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ### Hinzugefügt
 
+- **Reine Doku-Änderungen auch in eigenen Test-Workflows überspringen (#157):** `ci_plan.py nur-doku` liefert mit
+  denselben Mustern wie `[ci]` die Ausgabe `nur_doku`; eigene Workflows (z. B. `tests.yml` bei `[ci] aktiv = false`)
+  überspringen damit die Tests, der Pflicht-Job bleibt grün, ohne `paths-ignore`. Beispiel in `docs/GITHUB-ABLAUF.md`
+  §6. `ci_plan.py` kommt deshalb in jedes Projekt. Der Pages-Ordner (`[pages] ordner`, z. B. `site/**`) zählt als
+  Doku, auch für «pruefungen» und «CodeQL erweitert». «Konformität prüfen» gibt einen Hinweis (nie «nicht
+  bestanden»), wenn ein eigener Test-Workflow mit Pflichtprüfung den Schritt nicht hat
+- **Stufe zur Laufzeit für ein befördertes Image (#154):** `release.py build-info --laufzeit` liefert `APP_VERSION`
+  (DEV), `APP_VERSION_RELEASE` und `APP_COMMIT`; der Stack setzt `APP_STUFE` je Umgebung.
+  `release.py stufe-pruefen --stufe beta|rc|stabil` prüft vor dem Ausrollen, ob Stufe und Version zusammenpassen. Die Anzeige je Stufe steht in
+  `docs/GITHUB-ABLAUF.md` («Stufe in der Anwendung anzeigen», zwei Varianten) und als Vorgabe in
+  `release.laufzeit_anzeige`
+- **Optionaler Baustein «Test-Stacks sofort ausrollen» (#155):** `[test_ausrollen]` bringt den wiederverwendbaren
+  Workflow `test-ausrollen.yml` (Umgebung «test», `permissions: {}`, nur Standardbibliothek), der den Komodo-Webhook
+  der Test-Stacks signiert aufruft. `apply.py` legt die Umgebung «test» (nur `main`) und die Variablen `KOMODO_URL`,
+  `KOMODO_TEST_STACKS`, `KOMODO_BRANCH` an; das Secret `KOMODO_WEBHOOK_SECRET` nur von Hand (kein Platzhalter). Ohne
+  Secret grün mit Hinweis, nur Stacks mit «-test» im Namen. Anleitung in ANLEITUNG-EINSTELLUNGEN.md (C3)
 - **`/milestone move NUMMER [ZIEL]`:** verschiebt die offenen Issues eines Meilensteins in den Zielmeilenstein bzw.
   ohne Ziel in den nächsten offenen Meilenstein mit höherer Version. Pull Requests und Issues mit `_3 Beta-Test`
   bleiben, damit sie zur Version getestet und geschlossen werden. Erleichtert das Aufräumen vor einem Release
@@ -26,6 +42,7 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   aus früheren Versionen als Ballast und entfernt sie nach Rückfrage; eigene Fassungen bleiben. Alte Namen in
   `agenten.ohne_rollen` gelten für den passenden Skill weiter
 - Version 0.12.0-beta.2 (Vorabversion; Meilenstein 0.12.0)
+- Version 0.12.0-beta.3 (Vorabversion; Meilenstein 0.12.0)
 
 ## [0.11.1] – 2026-12-11
 
