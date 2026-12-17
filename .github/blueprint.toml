@@ -263,6 +263,10 @@ ohne_rollen = []                  # Subagents bzw. Skills weglassen, z. B. ["ui-
 # ein; die Subagents oben arbeiten dann als Teammates parallel und schreiben sich gegenseitig. Kostet deutlich mehr
 # Tokens. CLAUDE.md erhält den Abschnitt «Entwicklungsteam» mit den Regeln.
 agent_team = false
+# Abschnitt «Arbeitsweise» in CLAUDE.md: Grundsätze (Konzepte, Datenschutz, Bedienbarkeit, Geschwindigkeit,
+# Wartbarkeit), Tokenkosten, Rückfragen als Kachel mit Empfehlung und «Eigener Text», Issues erst nach Freigabe.
+# apply.py bzw. der Update-PR führt ihn zwischen den Marken «blueprint:arbeitsweise» nach.
+arbeitsweise = true
 regeln = []                       # eigene Leitplanken für AGENTS.md, z. B. ["Keine neue Pflicht-Abhängigkeit im Kern"]
 # Architektur-Repository (owner/name, #167): Will das Projekt vom Konzept abweichen, läuft das immer über dieses
 # Repository (Issue bzw. Entscheid dort). Mit Eintrag: Regel in AGENTS.md und Punkt in der PR-Vorlage. Leer = keine.

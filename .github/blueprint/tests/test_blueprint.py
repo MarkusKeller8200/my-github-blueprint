@@ -2187,6 +2187,39 @@ class Ziel(unittest.TestCase):
                          .get("fehler"), "true")
         self.assertEqual(ci_plan.plan_container({}, {})["aktiv"], "false")
 
+    def test_arbeitsweise(self):
+        self.start("web")
+        self.apply()
+        path = self.root / ".github" / "blueprint.toml"
+        claude = self.root / "CLAUDE.md"
+        text = claude.read_text(encoding="utf-8")
+        self.assertIn("<!-- blueprint:arbeitsweise -->", text)
+        self.assertIn("«Eigener Text»", text)
+        self.assertIn("Jede Umsetzung folgt einem geprüften Konzept.", text)
+        self.assertNotIn("{{", text)
+        # bestehende CLAUDE.md ohne Abschnitt: wird ergänzt, eigener Text bleibt
+        kopf = text.split("<!-- blueprint:arbeitsweise -->")[0].rstrip() + "\n\nEigene Zeile.\n"
+        claude.write_text(kopf, encoding="utf-8")
+        r = self.apply()
+        self.assertIn("Abschnitt «Arbeitsweise» ergänzt", r.stdout)
+        neu = claude.read_text(encoding="utf-8")
+        self.assertTrue(neu.startswith(kopf.rstrip()))
+        self.assertIn("<!-- /blueprint:arbeitsweise -->", neu)
+        r = self.apply()
+        self.assertEqual(claude.read_text(encoding="utf-8"), neu, "zweiter Lauf ändert nichts")
+        # Architektur-Repository: Regel im Abschnitt, vor dem Entwicklungsteam
+        cfg = start.set_value(path.read_text(encoding="utf-8"), "agenten", "architektur_repo", "beispiel/architektur")
+        path.write_text(start.set_value(cfg, "agenten", "team", True), encoding="utf-8")
+        self.apply()
+        neu = claude.read_text(encoding="utf-8")
+        self.assertIn("im Architektur-Repository `beispiel/architektur`", neu)
+        self.assertLess(neu.index("blueprint:arbeitsweise"), neu.index("blueprint:team"))
+        # ausschalten: Abschnitt weg
+        path.write_text(start.set_value(path.read_text(encoding="utf-8"), "agenten", "arbeitsweise", False),
+                        encoding="utf-8")
+        self.apply()
+        self.assertNotIn("blueprint:arbeitsweise", claude.read_text(encoding="utf-8"))
+
     def test_agent_team(self):
         self.start("web")
         self.apply()
