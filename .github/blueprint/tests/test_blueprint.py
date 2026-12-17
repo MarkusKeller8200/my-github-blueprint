@@ -1969,7 +1969,9 @@ class Ziel(unittest.TestCase):
     def test_entwicklungsteam(self):
         self.start("web")
         self.apply()
-        self.assertFalse((self.root / ".claude").exists(), "ohne agenten.team keine Subagents (#28)")
+        self.assertFalse((self.root / ".claude" / "agents").exists(), "ohne agenten.team keine Subagents (#28)")
+        self.assertEqual([p.parent.name for p in (self.root / ".claude" / "skills").glob("*/SKILL.md")], ["github-ablauf"],
+                         "ohne agenten.team nur der Skill mit den Abläufen aus AGENTS.md (#167)")
         text = (self.root / ".github" / "blueprint.toml").read_text(encoding="utf-8")
         (self.root / ".github" / "blueprint.toml").write_text(start.set_value(text, "agenten", "team", True), encoding="utf-8")
         self.apply()
@@ -1985,7 +1987,8 @@ class Ziel(unittest.TestCase):
         self.assertIn("skills: [idg-zh-datenschutz]\n", (agents / "privacy-reviewer.md").read_text(encoding="utf-8"))
         skills = self.root / ".claude" / "skills"
         self.assertEqual({p.parent.name for p in skills.glob("*/SKILL.md")},
-                         {"user-story", "idg-zh-datenschutz", "db-standards", "ui-richtlinien", "doku-nachfuehren"})
+                         {"user-story", "idg-zh-datenschutz", "db-standards", "ui-richtlinien", "doku-nachfuehren",
+                          "github-ablauf"})
         for f in skills.glob("*/SKILL.md"):
             text = f.read_text(encoding="utf-8")
             head = text.split("---")[1]
@@ -2030,6 +2033,60 @@ class Ziel(unittest.TestCase):
         self.assertFalse(alt.exists())
         self.assertTrue(eigen.exists())
 
+    def test_architektur_und_gemeinsame_skills(self):
+        """#167: Regel «Abweichungen über das Architektur-Repository» in AGENTS.md und PR-Vorlage, kürzerer Block,
+        gemeinsame Skills aus einer Quelle."""
+        self.start("web")
+        self.apply()
+        agents = (self.root / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertNotIn("Abweichungen vom Konzept", agents)
+        self.assertIn("Skill `github-ablauf`", agents)
+        block = agents.split("<!-- blueprint:github-ablauf -->")[1]
+        self.assertLess(len(block.splitlines()), 60, "Block auf Leitplanken gekürzt")
+        skill = (self.root / ".claude" / "skills" / "github-ablauf" / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("regel-pruefen", skill)
+        self.assertNotIn("{{", skill)
+        path = self.root / ".github" / "blueprint.toml"
+        path.write_text(start.set_value(path.read_text(encoding="utf-8"), "agenten", "architektur_repo",
+                                        "Muster/Architektur"), encoding="utf-8")
+        (self.root / ".github" / "pull_request_template.md").unlink()
+        self.apply()
+        agents = (self.root / "AGENTS.md").read_text(encoding="utf-8")
+        self.assertIn("**Abweichungen vom Konzept** laufen immer über das Architektur-Repository `Muster/Architektur`",
+                      agents)
+        self.assertIn("Entscheid im Architektur-Repository `Muster/Architektur` verlinkt",
+                      (self.root / ".github" / "pull_request_template.md").read_text(encoding="utf-8"))
+
+        import apply  # noqa: E402
+        import base64
+        quelle = {
+            "repos/Muster/Registry/contents/.claude/skills?ref=v1": [
+                {"type": "dir", "name": "ddd", "path": ".claude/skills/ddd"},
+                {"type": "dir", "name": "github-ablauf", "path": ".claude/skills/github-ablauf"},
+                {"type": "dir", "name": "anderes", "path": ".claude/skills/anderes"}],
+            "repos/Muster/Registry/contents/.claude/skills/ddd?ref=v1": [
+                {"type": "file", "name": "SKILL.md", "path": ".claude/skills/ddd/SKILL.md"},
+                {"type": "dir", "name": "ref", "path": ".claude/skills/ddd/ref"}],
+            "repos/Muster/Registry/contents/.claude/skills/ddd/ref?ref=v1": [
+                {"type": "file", "name": "a.md", "path": ".claude/skills/ddd/ref/a.md"}],
+            "repos/Muster/Registry/contents/.claude/skills/ddd/SKILL.md?ref=v1":
+                {"content": base64.b64encode(b"---\nname: ddd\n---\n").decode()},
+            "repos/Muster/Registry/contents/.claude/skills/ddd/ref/a.md?ref=v1":
+                {"content": base64.b64encode(b"A\n").decode()},
+        }
+        cfg = {"agenten": {"skills_quelle": "Muster/Registry@v1", "skills_gemeinsam": ["ddd", "github-ablauf", "fehlt"]}}
+        rep = apply.Report(False)
+        apply.gemeinsame_skills(cfg, self.root, rep, abruf=quelle.__getitem__)
+        self.assertEqual((self.root / ".claude/skills/ddd/SKILL.md").read_text(encoding="utf-8"), "---\nname: ddd\n---\n")
+        self.assertEqual((self.root / ".claude/skills/ddd/ref/a.md").read_text(encoding="utf-8"), "A\n")
+        self.assertFalse((self.root / ".claude/skills/anderes").exists(), "nur die Auswahl")
+        self.assertIn("regel-pruefen", (self.root / ".claude/skills/github-ablauf/SKILL.md").read_text(encoding="utf-8"),
+                      "gleich benannter Skill des Blueprints bleibt")
+        self.assertTrue(any("«fehlt» fehlt" in w for w in rep.warnings))
+        rep2 = apply.Report(False)
+        apply.gemeinsame_skills(cfg, self.root, rep2, abruf=quelle.__getitem__)
+        self.assertEqual(rep2.done(), [], "unverändert: nichts zu tun")
+
     def test_agent_team(self):
         self.start("web")
         self.apply()
@@ -2038,7 +2095,7 @@ class Ziel(unittest.TestCase):
         alt = claude.read_text(encoding="utf-8")
         self.assertNotIn("blueprint:team", alt)
         settings = self.root / ".claude" / "settings.json"
-        settings.parent.mkdir(parents=True)
+        settings.parent.mkdir(parents=True, exist_ok=True)
         settings.write_text('{"permissions": {"allow": ["Bash(npm *)"]}}', encoding="utf-8")
         text = start.set_value(path.read_text(encoding="utf-8"), "agenten", "team", True)
         path.write_text(start.set_value(text, "agenten", "agent_team", True), encoding="utf-8")

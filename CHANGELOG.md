@@ -30,6 +30,13 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ### Geändert
 
+- **AGENTS.md-Block gekürzt, Abläufe im Skill `github-ablauf` (#167):** Der Abschnitt «GitHub-Ablauf und Releases»
+  enthält nur noch die Leitplanken. Die Abläufe (Issue anlegen, Meilensteine, Release, Einstellungen, Blueprint-Update,
+  Abschluss) stehen im neuen Skill `.claude/skills/github-ablauf/SKILL.md`, den jedes Projekt erhält, auch ohne
+  Entwicklungsteam. Neu `[agenten] architektur_repo = "owner/name"`: Abweichungen vom Konzept laufen dann immer über
+  das Architektur-Repository (Regel in AGENTS.md und Punkt in der PR-Vorlage). Neu `[agenten] skills_quelle` und
+  `skills_gemeinsam`: gemeinsame Skills aus einem anderen Repository (z. B. einer Registry) übernimmt `apply.py` bzw.
+  der Update-PR nach `.claude/skills/`
 - **Abschluss eines Chats oder Threads (#163):** Ist alles erledigt, führt der Agent die Übergabedatei
   `docs/UEBERGABE.md` nach (Stand, offene Punkte, Entscheide) und schliesst den Chat bzw. Thread danach; bleibt etwas
   offen, bleibt er offen. Steht in der AGENTS.md-Vorlage, in `docs/UEBERGABE.md`, im Skill `doku-nachfuehren`, in
