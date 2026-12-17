@@ -6,6 +6,8 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.14.0] – 2026-12-17
+
 ### Hinzugefügt
 
 - **Status-Label nach dem Merge automatisch nachführen (#187):** `issue-status.yml` reagiert neu auch auf Pull
