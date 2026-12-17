@@ -56,4 +56,11 @@ jobs:
       - name: Status abräumen
         env:
           GH_TOKEN: ${{ github.token }}
-        run: python3 .github/blueprint/issue_status.py
+          IST_PR: ${{ github.event.pull_request && 'ja' || '' }}
+        run: |
+          # Bringt ein Pull Request diesen Workflow erst mit, kennt das Skript im Ziel-Branch noch keine PRs (#187)
+          if [ -n "$IST_PR" ] && ! grep -q "def pull_request" .github/blueprint/issue_status.py; then
+            echo "Skript im Ziel-Branch noch ohne Pull-Request-Teil – übersprungen"
+            exit 0
+          fi
+          python3 .github/blueprint/issue_status.py
