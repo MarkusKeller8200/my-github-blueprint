@@ -183,7 +183,9 @@ Zwei Wege; beide enden mit einem Ziel-Repository, das nur enthält, was das Proj
        Eigentümer:in mit `gh auth login`, damit auch die Repository-Einstellungen gesetzt werden.
 4. [ ] Im Ziel prüfen und committen (`git -C ../projekt status`, dann Commit und Push).
 5. [ ] **Einstellungen per Action einrichten** nach [ANLEITUNG-EINSTELLUNGEN.md](ANLEITUNG-EINSTELLUNGEN.md):
-       Token und Secret `BLUEPRINT_ADMIN_TOKEN` (Teil A/B), Workflow «Einstellungen anwenden» mit Probelauf testen (C),
+       Secret `BLUEPRINT_ADMIN_TOKEN` im Projekt (Teil B, mit dem bestehenden Token – Teil A nur, wenn noch keins
+       existiert oder es abgelaufen ist; `apply.py` meldet nur, wenn das Secret fehlt), Workflow «Einstellungen
+       anwenden» mit Probelauf testen (C),
        Liste «Von Hand» nach Empfehlung abarbeiten (D).
 
 **Auch möglich: «Use this template»**
@@ -257,8 +259,8 @@ Grundsatz: Es wird nichts überschrieben oder gelöscht, ohne dass du es bestät
 8. [ ] **Rechte.** Darf der `GITHUB_TOKEN` schreiben (Settings → Actions)? Haben die eingesetzten Werkzeuge,
        etwa KI-Agenten, Zugriff auf das Repository?
 9. [ ] Anwenden ohne Probelauf, Testen wie in Teil B («Danach») und den Ablauf im Team bzw. in AGENTS.md bekannt machen.
-10. [ ] Einstellungen per Action einrichten nach [ANLEITUNG-EINSTELLUNGEN.md](ANLEITUNG-EINSTELLUNGEN.md) (Token,
-        Secret, Probelauf, Liste «Von Hand»).
+10. [ ] Einstellungen per Action einrichten nach [ANLEITUNG-EINSTELLUNGEN.md](ANLEITUNG-EINSTELLUNGEN.md) (Secret
+        mit dem bestehenden Token, neues Token nur ohne gültiges; Probelauf, Liste «Von Hand»).
 
 ## Was der Blueprint bewusst nicht macht
 

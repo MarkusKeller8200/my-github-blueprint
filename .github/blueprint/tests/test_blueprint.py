@@ -896,6 +896,41 @@ class Einzelteile(unittest.TestCase):
         self.assertFalse(any("Include in the home page" in x for x in done), "erledigt → nicht mehr in der Liste")
         self.assertTrue((SOURCE / "ANLEITUNG-EINSTELLUNGEN.md").exists())
 
+    def test_token_hinweis_nur_wenn_secret_fehlt(self):
+        """#168: Ist das Secret im Projekt eingetragen, verlangt apply.py kein (neues) Token."""
+        import settings
+        from unittest import mock
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": ""}):
+            self.assertEqual(settings.token_hinweis("o/r", {"BLUEPRINT_ADMIN_TOKEN"}), "")
+            fehlt = settings.token_hinweis("o/r", set())
+            self.assertIn("fehlt im Projekt", fehlt)
+            self.assertIn("kein neues erzeugen", fehlt)
+            self.assertIn("https://github.com/o/r/settings/secrets/actions", fehlt)
+            self.assertIn("nicht lesbar", settings.token_hinweis("o/r", None))
+        with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}):
+            self.assertEqual(settings.token_hinweis("o/r", None), "", "im Workflow ist das Secret da")
+        steps = settings.manual_steps({}, "o/r", True, "")
+        self.assertFalse(any("BLUEPRINT_ADMIN_TOKEN fehlt" in x for x in steps))
+        self.assertNotIn("Token,", steps[-1])
+
+    def test_secret_aus_umgebung_eintragen(self):
+        """#168: Fehlt das Secret und ist die Umgebungsvariable gesetzt, trägt apply.py es per stdin ein."""
+        import settings
+        from unittest import mock
+        rep = mock.Mock(dry=False)
+        ok = subprocess.CompletedProcess([], 0, "", "")
+        env = {"GITHUB_ACTIONS": "", "BLUEPRINT_ADMIN_TOKEN": "geheim", "BLUEPRINT_MELDE_TOKEN": ""}
+        with mock.patch.dict(os.environ, env), mock.patch.object(settings.subprocess, "run", return_value=ok) as run:
+            namen = settings.secrets_eintragen("o/r", rep, set())
+            self.assertEqual(namen, {"BLUEPRINT_ADMIN_TOKEN"})
+            self.assertEqual(run.call_count, 1)
+            self.assertEqual(run.call_args.kwargs["input"], "geheim")
+            self.assertNotIn("geheim", " ".join(run.call_args.args[0]), "Wert nie auf der Befehlszeile")
+            run.reset_mock()
+            settings.secrets_eintragen("o/r", rep, {"BLUEPRINT_ADMIN_TOKEN"})
+            run.assert_not_called()
+        self.assertNotIn("geheim", str(rep.do.call_args_list))
+
     def test_von_hand_fuer_browser(self):
         import von_hand, konformitaet as k
         ids = [p["id"] for p in von_hand.PUNKTE]

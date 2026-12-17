@@ -455,7 +455,8 @@ def check_environments(cfg: dict, gh_: GitHub | None) -> list[dict]:
     return out
 
 
-SCHUTZ_HINWEIS = ("Secret BLUEPRINT_ADMIN_TOKEN eintragen (ANLEITUNG-EINSTELLUNGEN.md) und Actions → «Einstellungen "
+SCHUTZ_HINWEIS = ("Secret BLUEPRINT_ADMIN_TOKEN eintragen (bestehendes Token, kein neues; ANLEITUNG-EINSTELLUNGEN.md) "
+                  "und Actions → «Einstellungen "
                   "anwenden» starten, bzw. apply.py --ziel ../projekt als Eigentümer:in")
 
 
