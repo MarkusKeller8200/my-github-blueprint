@@ -1,8 +1,8 @@
 # Übergabe an einen neuen Chat – my-github-blueprint
 
-Stand: **2026-12-17 (02:45)** – letzte finale Version 0.12.0, laufender Meilenstein 0.13.0 mit Vorabversion
-0.13.0-beta.6 (#163, #165–#169 im Beta-Test). Am Ende jedes Chats bzw. Threads nachführen, in dem alles
-erledigt ist; danach wird er geschlossen.
+Stand: **2026-12-17 (10:15)** – finale Version 0.13.0 (Freigabe Markus 17.12.): #163, #165–#169 und #176 getestet,
+abgehakt und geschlossen. Nach dem Release legt `release.yml` den nächsten Meilenstein an.
+Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach wird er geschlossen.
 
 ## Start nächster Chat
 
@@ -18,15 +18,9 @@ erledigt ist; danach wird er geschlossen.
 
 **Offene Issues und ihr Status**
 
-| Issue | Meilenstein | Status         | Inhalt                                                                  |
-| ----- | ----------- | -------------- | ----------------------------------------------------------------------- |
-| #163  | 0.13.0      | `_3 Beta-Test` | Abschluss eines Chats/Threads: Übergabe nachführen, dann schliessen     |
-| #168  | 0.13.0      | `_3 Beta-Test` | Kein neues `BLUEPRINT_ADMIN_TOKEN` verlangen, wenn das Secret da ist    |
-| #169  | 0.13.0      | `_3 Beta-Test` | Pages-Unterseite «Repository-Einstellungen» mit Ausnahmen, Abweichungen |
-| #165  | 0.13.0      | `_3 Beta-Test` | Workflows als Referenz (`workflows_als = "referenz"`), erst ein Repo    |
-| #166  | 0.13.0      | `_3 Beta-Test` | `[container]`: signierte Images, Basis-Image; Glossary/Registry stellen |
-| #167  | 0.13.0      | `_3 Beta-Test` | AGENTS-Block kürzer, Skill `github-ablauf`, Architektur-Regel, Skills   |
-| #82   | –           | Workflow       | «Projekte: Übersicht», öffnet und schliesst der Workflow selbst         |
+| Issue | Meilenstein | Status   | Inhalt                                                          |
+| ----- | ----------- | -------- | --------------------------------------------------------------- |
+| #82   | –           | Workflow | «Projekte: Übersicht», öffnet und schliesst der Workflow selbst |
 
 Schliessen erst nach abgehakter Testliste. Finale 0.13.0 nur nach ausdrücklicher Freigabe.
 
@@ -37,7 +31,7 @@ Schliessen erst nach abgehakter Testliste. Finale 0.13.0 nur nach ausdrückliche
   Konformität «Workflows als Referenz auf dem Blueprint-Stand» bestanden. Beide Testpunkte von #165 erfüllt.
 - #166: Glossary und Registry haben `[container]` mit `aktiv = false` (Glossary #687, Registry #354). Dockerfiles
   bleiben, bis ein Basis-Image gebaut ist; Umstellung in Glossary #688 und Registry #355 (Port 8080, Benutzer `app`
-  statt `www-data`, Volumes, `image.yml` und `container.yml` zusammenführen). Die Testpunkte von #166 sind offen.
+  statt `www-data`, Volumes, `image.yml` und `container.yml` zusammenführen). Testpunkte von #166 am 17.12. von Markus freigegeben, Umstellung läuft in den Projekten.
 - #167: In allen EduKSX-Repos `architektur_repo = "MarkusKeller8200/EduKSX-Architektur"` und
   `skills_quelle = "MarkusKeller8200/EduKSX-Registry"` (Architektur ohne `architektur_repo`, Registry ohne
   `skills_quelle`). Wirkt erst mit finaler 0.13.0, ausser in Prototyp. Befunde: Im ersten Update-PR fehlte das Token
