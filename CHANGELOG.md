@@ -8,6 +8,13 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ### Hinzugefügt
 
+- **Workflows als Referenz statt Kopie (#165):** Neu `[aktualisieren] workflows_als = "referenz"`. Statt der Kopien
+  erhält das Projekt je Workflow einen kurzen Aufruf (`workflow_call`), gepinnt auf den Commit des Blueprints, mit
+  denselben Auslösern und Rechten; der aufgerufene Workflow holt die Skripte aus demselben Commit. Der Update-PR ändert
+  danach nur noch den Commit. Betrifft Release, Issues, Meilensteine, Konformität, Einstellungen, CodeQL,
+  Fremdkomponenten, Aufräumen und Pakete aus Releases; `pruefungen.yml` und `blueprint-aktualisieren.yml` bleiben
+  Kopien. Für eigene Workflows stellt die Action `.github/actions/blueprint-skripte` die Skripte im gepinnten Stand
+  bereit. Die Konformität prüft neu «Workflows als Referenz auf dem Blueprint-Stand». Standard bleibt «kopie»
 - **Pages-Unterseite «Repository-Einstellungen» (#169):** Jedes Projekt mit GitHub Pages erhält `einstellungen.html`,
   erzeugt von `konformitaet.py --seite` bei jedem Deploy (`pages.yml`), nach Änderungen an `blueprint.toml` bzw. einem
   Update und monatlich. Zuerst die Abweichungen: offene Befunde, bewusste Ausnahmen mit Begründung und weitere

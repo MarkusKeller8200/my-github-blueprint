@@ -30,7 +30,6 @@ import hashlib
 import json
 import os
 import re
-import shutil
 import subprocess
 import sys
 import tomllib
@@ -1032,7 +1031,16 @@ def license_file(cfg: dict, root: Path, rep: Report) -> None:
         target.write_text(text if text.endswith("\n") else text + "\n", encoding="utf-8")
 
 
-def _diffstat(old: Path, new: Path) -> str:
+class _Inhalt:
+    """Erzeugter Inhalt mit read_text wie ein Path (für _diffstat)."""
+    def __init__(self, daten: bytes):
+        self.daten = daten
+
+    def read_text(self, encoding: str = "utf-8") -> str:
+        return self.daten.decode(encoding)
+
+
+def _diffstat(old: Path, new) -> str:
     try:
         a = old.read_text(encoding="utf-8").splitlines()
         b = new.read_text(encoding="utf-8").splitlines()
@@ -1109,6 +1117,101 @@ def dateien_text(eintraege: dict[str, tuple[str, str]]) -> str:
     return DATEIEN_KOPF + "".join(f"{s}  {st}  {rel}\n" for rel, (s, st) in sorted(eintraege.items()))
 
 
+# --- Workflows als Referenz statt Kopie (#165) ------------------------------------------------------------------
+# Diese Workflows des Blueprints lassen sich per workflow_call aufrufen. Mit [aktualisieren] workflows_als = "referenz"
+# erhält das Projekt statt der Kopie einen dünnen Aufruf, gepinnt auf den Commit des Blueprints; die Skripte holt der
+# aufgerufene Workflow aus demselben Commit. Nicht dabei: pruefungen.yml (Pflichtprüfungen hängen am Job-Namen, der
+# sich bei einem Aufruf ändert) und blueprint-aktualisieren.yml (bringt die neue Referenz selbst).
+REFERENZ_WORKFLOWS = ("issue-status.yml", "issue-milestone.yml", "milestone-admin.yml", "branch-aufraeumen.yml",
+                      "aufraeumen.yml", "fremdkomponenten.yml", "konformitaet.yml", "einstellungen.yml",
+                      "paket-releases.yml", "codeql-erweitert.yml", "release.yml")
+REFERENZ_KENNSATZ = "# GitHub-Blueprint (#165): Aufruf des Workflows"
+STANDARD_BLUEPRINT = "MarkusKeller8200/my-github-blueprint"
+_RECHTE = {"none": 0, "read": 1, "write": 2}
+
+
+def referenz_modus(cfg: dict) -> bool:
+    return str(cfg.get("aktualisieren", {}).get("workflows_als", "kopie") or "kopie").strip().lower() == "referenz"
+
+
+def blueprint_quelle(cfg: dict) -> str:
+    return str(cfg.get("einstellungen", {}).get("blueprint", "") or "").strip() or STANDARD_BLUEPRINT
+
+
+def blueprint_commit() -> str:
+    """Voller Commit des Blueprints, sofern er auf GitHub liegt (in Actions bzw. in einem Remote-Branch enthalten);
+    sonst leer – ein lokaler Commit liesse sich nicht aufrufen. BLUEPRINT_REFERENZ_COMMIT setzt ihn ausdrücklich."""
+    gesetzt = os.environ.get("BLUEPRINT_REFERENZ_COMMIT", "").strip()
+    if re.fullmatch(r"[0-9a-f]{40}", gesetzt):
+        return gesetzt
+    git = lambda *a: subprocess.run(["git", "-C", str(SOURCE), *a], capture_output=True, text=True, encoding="utf-8")
+    r = git("rev-parse", "HEAD")
+    commit = r.stdout.strip() if r.returncode == 0 else ""
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):
+        return ""
+    if os.environ.get("GITHUB_ACTIONS") or git("branch", "-r", "--contains", commit).stdout.strip() \
+            or git("tag", "--points-at", commit).stdout.strip():
+        return commit
+    return ""
+
+
+def _workflow_teile(text: str) -> tuple[str, str, dict[str, str], list[tuple[str, str]], list[str]]:
+    """Name, «on:»-Block ohne workflow_call, vereinigte Rechte aller Jobs, Eingaben von workflow_dispatch und Secrets."""
+    name = re.search(r"(?m)^name:\s*(.+)$", text).group(1).strip()
+    on = re.search(r"(?ms)^on:\n(.*?)(?=^\S)", text).group(1)
+    on = re.sub(r"(?ms)^  workflow_call:.*?(?=^  \S|\Z)", "", on).rstrip() + "\n"
+    rechte: dict[str, str] = {}
+    for m in re.finditer(r"(?m)^(\s*)permissions:[ \t]*(\S.*)?$", text):
+        if m.group(2):
+            continue
+        tiefe = len(m.group(1))
+        for zeile in text[m.end():].splitlines()[1:]:
+            z = re.match(r"^(\s*)([\w-]+):\s*(\w+)", zeile)
+            if not zeile.strip() or zeile.lstrip().startswith("#"):
+                continue
+            if not z or len(z.group(1)) <= tiefe:
+                break
+            if _RECHTE.get(z.group(3), 0) > _RECHTE.get(rechte.get(z.group(2), "none"), 0):
+                rechte[z.group(2)] = z.group(3)
+    eingaben = []
+    d = re.search(r"(?ms)^  workflow_dispatch:\n    inputs:\n(.*?)(?=^  \S|\Z)", on)
+    for blk in re.split(r"(?m)^(?=      \S)", d.group(1)) if d else []:
+        if blk.strip():
+            typ = re.search(r"type:\s*(\w+)", blk)
+            eingaben.append((blk.strip().split(":")[0], typ.group(1) if typ else "string"))
+    secrets = sorted(set(re.findall(r"secrets\.(\w+)", text)) - {"GITHUB_TOKEN"})
+    return name, on, rechte, eingaben, secrets
+
+
+def aufruf_workflow(text: str, datei: str, quelle: str, commit: str, version: str) -> str:
+    """Dünner Aufruf eines Blueprint-Workflows (#165): gleiche Auslöser und Rechte, gepinnt auf den Commit."""
+    name, on, rechte, eingaben, secrets = _workflow_teile(text)
+    out = [f"name: {name}", "",
+           f"{REFERENZ_KENNSATZ} «{datei}» des Blueprints statt einer Kopie ([aktualisieren]",
+           "# workflows_als = \"referenz\"). Nicht von Hand ändern: Auslöser, Rechte und Version kommen aus dem Blueprint,",
+           "# den neuen Stand bringt der Update-PR.", "on:", on.rstrip("\n"), ""]
+    out += ["permissions:" + ("" if rechte else " {}")] + [f"  {k}: {v}" for k, v in rechte.items()]
+    out += ["", "jobs:", "  blueprint:", f"    uses: {quelle}/.github/workflows/{datei}@{commit} # v{version}",
+            "    with:", f"      blueprint_ref: {commit}", f"      blueprint_repo: {quelle}"]
+    for e, typ in eingaben:
+        out.append(f"      {e}: ${{{{ inputs.{e} == true }}}}" if typ == "boolean" else f"      {e}: ${{{{ inputs.{e} || '' }}}}")
+    if secrets:
+        out += ["    secrets:"] + [f"      {s}: ${{{{ secrets.{s} }}}}" for s in secrets]
+    return "\n".join(out) + "\n"
+
+
+def runtime_inhalt(cfg: dict, rel: str, commit: str | None = None) -> bytes:
+    """Inhalt einer Laufzeitdatei fürs Ziel: die Kopie aus dem Blueprint bzw. bei «referenz» der Aufruf (#165)."""
+    src = SOURCE / rel
+    if referenz_modus(cfg) and rel.startswith(".github/workflows/") and Path(rel).name in REFERENZ_WORKFLOWS:
+        commit = blueprint_commit() if commit is None else commit
+        if commit:
+            version = (SOURCE / ".github" / "blueprint" / "VERSION").read_text(encoding="utf-8").split()[0]
+            return aufruf_workflow(src.read_text(encoding="utf-8"), Path(rel).name, blueprint_quelle(cfg), commit,
+                                   version).encode("utf-8")
+    return src.read_bytes()
+
+
 def sync_runtime(cfg: dict, root: Path, rep: Report, update: bool, gone: set[str], force: bool = False) -> list[str]:
     """Laufzeitdateien der eingeschalteten Funktionen aus dem Blueprint ins Ziel kopieren (manifest.toml).
     Abweichende Dateien nur mit --aktualisieren (bzw. --ueberschreiben) ersetzen. Wurde eine Datei im Projekt angepasst,
@@ -1122,11 +1225,17 @@ def sync_runtime(cfg: dict, root: Path, rep: Report, update: bool, gone: set[str
     eigene = set(cfg.get("aktualisieren", {}).get("eigene_dateien", []) or [])
     eintraege: dict[str, tuple[str, str]] = {}
     rep.dateien = eintraege
+    commit = blueprint_commit() if referenz_modus(cfg) else ""
+    if referenz_modus(cfg) and not commit:
+        rep.warn("[aktualisieren] workflows_als = \"referenz\": Commit des Blueprints liegt nicht auf GitHub – Workflows "
+                 "bleiben Kopien (Blueprint-Stand pushen bzw. vom Update-PR übernehmen lassen)")
     for rel in manifest.runtime_files(cfg):
-        src, dst = SOURCE / rel, root / rel
-        summe = pruefsumme(src.read_bytes())
+        dst = root / rel
+        neu = runtime_inhalt(cfg, rel, commit)
+        src = _Inhalt(neu)
+        summe = pruefsumme(neu)
         vorhanden = dst.exists() and rel not in gone
-        if vorhanden and dst.read_bytes() == src.read_bytes():
+        if vorhanden and dst.read_bytes() == neu:
             eintraege[rel] = (summe, "ok")
             continue
         if vorhanden and rel in eigene and not force:
@@ -1162,7 +1271,9 @@ def sync_runtime(cfg: dict, root: Path, rep: Report, update: bool, gone: set[str
         eintraege[rel] = (summe, "ok")
         if not rep.dry:
             dst.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, dst)
+            dst.write_bytes(neu)
+            if (SOURCE / rel).stat().st_mode & 0o111:
+                dst.chmod(dst.stat().st_mode | 0o111)
     return konflikte
 
 
