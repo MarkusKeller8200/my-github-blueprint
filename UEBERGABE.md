@@ -18,9 +18,10 @@ Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach 
 
 **Offene Issues und ihr Status**
 
-| Issue | Meilenstein | Status   | Inhalt                                                          |
-| ----- | ----------- | -------- | --------------------------------------------------------------- |
-| #82   | –           | Workflow | «Projekte: Übersicht», öffnet und schliesst der Workflow selbst |
+| Issue | Meilenstein | Status   | Inhalt                                                           |
+| ----- | ----------- | -------- | ---------------------------------------------------------------- |
+| #82   | –           | Workflow | «Projekte: Übersicht», öffnet und schliesst der Workflow selbst  |
+| #182  | –           | Im Test  | KI-Anweisungen «Update im Projekt / in allen Projekten auslösen» |
 
 Schliessen erst nach abgehakter Testliste. Finale 0.13.0 nur nach ausdrücklicher Freigabe.
 
