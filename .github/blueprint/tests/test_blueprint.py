@@ -427,6 +427,23 @@ class Einzelteile(unittest.TestCase):
             (Path(tmp) / "node_modules").mkdir()
             (Path(tmp) / "node_modules" / "b.js").write_text("EDX-UI:dialog", encoding="utf-8")
             self.assertEqual(p.kennungen_im_code("EDX-UI", Path(tmp)), {"button"})
+        # #192: Ordner je Paket
+        self.assertEqual(p.ordner_lesen(paket), "")
+        self.assertEqual(p.ordner_lesen({**paket, "ordner": "./"}), "")
+        self.assertEqual(p.ordner_lesen({**paket, "ordner": "testplattform-dev/"}), "testplattform-dev")
+        self.assertEqual(p.ordner_lesen({**paket, "ordner": "a\\b"}), "a/b")
+        for falsch in ("../x", "a/../b", "C:/x"):
+            self.assertIsNone(p.ordner_lesen({**paket, "ordner": falsch}), falsch)
+        self.assertEqual(p.ordner_lesen({**paket, "ordner": "/abs"}), "abs", "führender Schrägstrich = ab Repository")
+        # #195: nur im gelesenen Abschnitt ersetzen, peerDependencies bleiben
+        roh = ('{\n  "dependencies": {\n    "@eduksx/ui": "^0.13.0",\n    "x": "1.0.0"\n  },\n'
+               '  "peerDependencies": {\n    "@eduksx/ui": "^0.13.0"\n  }\n}\n')
+        neu = p.im_abschnitt_ersetzen(roh, "dependencies", "@eduksx/ui", "^0.13.0", "^0.14.0")
+        self.assertEqual(neu, roh.replace('"^0.13.0",', '"^0.14.0",', 1))
+        self.assertIn('"peerDependencies": {\n    "@eduksx/ui": "^0.13.0"', neu)
+        neu = p.im_abschnitt_ersetzen(roh, "peerDependencies", "@eduksx/ui", "^0.13.0", "^0.14.0")
+        self.assertIn('"dependencies": {\n    "@eduksx/ui": "^0.13.0"', neu)
+        self.assertEqual(p.im_abschnitt_ersetzen(roh, "devDependencies", "@eduksx/ui", "^0.13.0", "^0.14.0"), roh)
 
     def test_aktualisieren_pr(self):
         import aktualisieren as a
@@ -448,6 +465,71 @@ class Einzelteile(unittest.TestCase):
         self.assertIn("README.md weicht ab", text)
         self.assertIn("Workflow-Dateien sind nicht dabei", text)
         self.assertNotIn("Workflow-Dateien sind nicht dabei", a.pr_text("0.2.0", "0.4.0", "o/bp", "", ausgabe, True))
+
+    def test_variablen_nachfuehren(self):
+        """#193: [[variablen]] anlegen und nachführen, geheime Namen ablehnen, nicht gelistete Variablen bleiben."""
+        import advanced
+        import apply
+        self.assertTrue(advanced.geheimer_name("NPM_TOKEN"))
+        self.assertTrue(advanced.geheimer_name("api_key"))
+        self.assertTrue(advanced.geheimer_name("DB_PASSWORD"))
+        self.assertFalse(advanced.geheimer_name("NPM_VEROEFFENTLICHEN"))
+        self.assertFalse(advanced.geheimer_name("APP_URL"))
+        self.assertEqual(advanced.variable_aktion("1", {}, "A"), "anlegen")
+        self.assertEqual(advanced.variable_aktion("1", {"A": "0"}, "A"), "aendern")
+        self.assertEqual(advanced.variable_aktion("1", {"A": "1"}, "A"), "")
+        aufrufe = []
+
+        def fake_gh(*args, input_json=None):
+            aufrufe.append((args, input_json))
+            if args[0].endswith("?per_page=100"):
+                return {"variables": [{"name": "NPM_VEROEFFENTLICHEN", "value": "false"},
+                                      {"name": "FREMD", "value": "x"}]}
+            return None
+        original = advanced._gh
+        advanced._gh = fake_gh
+        try:
+            cfg = {"variablen": [{"name": "NPM_VEROEFFENTLICHEN", "wert": "true", "bereich": "actions"},
+                                 {"name": "NEU", "wert": "1"},
+                                 {"name": "NPM_TOKEN", "wert": "geheim"},
+                                 {"name": "GITHUB_X", "wert": "1"}]}
+            rep = apply.Report(True)
+            advanced.variables(cfg, "o/r", rep)
+            self.assertFalse([a for a, _ in aufrufe if a[0] == "-X"], "Probelauf schreibt nichts")
+            self.assertTrue(any("«false» → «true»" in d for d in rep.done()))
+            self.assertTrue(any("Variable NEU" in d for d in rep.done()))
+            self.assertTrue(any("NPM_TOKEN" in w and "abgelehnt" in w for w in rep.warnings))
+            self.assertTrue(any("GITHUB_X" in w for w in rep.warnings))
+            aufrufe.clear()
+            advanced.variables(cfg, "o/r", apply.Report(False))
+            schreiben = [(a[1], a[2], j) for a, j in aufrufe if a[0] == "-X"]
+            self.assertIn(("PATCH", "repos/o/r/actions/variables/NPM_VEROEFFENTLICHEN",
+                           {"name": "NPM_VEROEFFENTLICHEN", "value": "true"}), schreiben)
+            self.assertIn(("POST", "repos/o/r/actions/variables", {"name": "NEU", "value": "1"}), schreiben)
+            self.assertEqual(len(schreiben), 2, "FREMD bleibt, NPM_TOKEN nie")
+        finally:
+            advanced._gh = original
+
+    def test_jobs_ohne_timeout(self):
+        """#194: Konformität nennt Jobs ohne timeout-minutes (Hinweis); Blueprint-Workflows haben alle ein Zeitlimit."""
+        import glob
+        import konformitaet as k
+        text = ("on: push\njobs:\n  a:\n    runs-on: x\n\n    # Kommentar\n    steps:\n      - run: y\n"
+                "        timeout-minutes: 3\n  b:\n    timeout-minutes: 5\n    runs-on: x\n"
+                "  c:\n    uses: o/r/.github/workflows/x.yml@abc\nenv:\n  d: 1\n")
+        self.assertEqual(k.jobs_ohne_timeout(text), ["a"], "Zeitlimit eines Schritts zählt nicht")
+        self.assertEqual(k.jobs_ohne_timeout("name: x\n"), [])
+        for f in glob.glob(str(SOURCE / ".github/workflows/*.yml")) + glob.glob(str(BP / "templates/workflows/*.yml")):
+            self.assertEqual(k.jobs_ohne_timeout(Path(f).read_text(encoding="utf-8")), [], f)
+
+        class Dateien:
+            def __init__(self, d): self.d = d
+            def listdir(self, rel): return sorted(self.d)
+            def read(self, rel): return self.d.get(rel.rsplit("/", 1)[-1])
+        r = k.check_timeout(Dateien({"ci.yml": text}))
+        self.assertEqual(r["status"], k.NA)
+        self.assertIn("ci.yml: a", r["hinweis"])
+        self.assertEqual(k.check_timeout(Dateien({"ci.yml": "jobs:\n  b:\n    timeout-minutes: 5\n"}))["status"], k.BESTANDEN)
 
     def test_konfiguration_schema(self):
         """#143: Tippfehler und falsche Typen in blueprint.toml fallen auf, auskommentierte Schlüssel sind bekannt."""
@@ -1241,6 +1323,13 @@ class Einzelteile(unittest.TestCase):
         self.assertIn("#7", r.meilenstein_regel("0.10.0", ms[1], [7])[0], "noch auf Beta-Test")
         self.assertIn("fehlt", r.meilenstein_regel("0.11.0", None, [])[0])
         self.assertEqual(r.meilenstein_regel("0.9.0-beta.1", ms[0], [5]), [], "Vorabversion: Meilenstein genügt")
+        # #190: veralteter Zähler bei GitHub – die eigene Zählung gilt
+        veraltet = {"title": "0.9.0", "open_issues": 1, "state": "open"}
+        self.assertEqual(r.meilenstein_regel("0.9.0", veraltet, [], offene=[]), [])
+        self.assertIn("#12", r.meilenstein_regel("0.9.0", {**veraltet, "open_issues": 0}, [], offene=[12])[0])
+        self.assertIn("tatsächlich offen sind 0", r.zaehler_hinweis(veraltet, []))
+        self.assertEqual(r.zaehler_hinweis(veraltet, [3]), "")
+        self.assertEqual(r.zaehler_hinweis(veraltet, None), "", "nicht lesbar: kein Hinweis")
         self.assertEqual(r.naechster_meilenstein("0.10.0", ms), "0.11.0")
         self.assertEqual(r.naechster_meilenstein("0.9.0", ms), "", "0.10.0 ist schon offen")
         self.assertEqual(r.kuenftige_version("0.9.0", "", ms), "0.10.0", "kleinster offener Meilenstein")
@@ -1419,6 +1508,27 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(st.offene_kaestchen("```md\n- [ ] Beispiel\n```\n- [x] echt"), 0, "Codeblöcke zählen nicht")
         self.assertEqual(st.offene_kaestchen("Text mit - [ ] mitten im Satz"), 0)
         self.assertEqual(st.offene_kaestchen(None), 0)
+
+    def test_issue_status_pull_request(self):
+        """#187: «Refs #n» im PR – geöffnet _1 → _2, gemergt _2 → _3; «Teil von #n» bleibt; triage bleibt."""
+        import issue_status as st
+        self.assertEqual(st.verweise("Refs #12, #13 und #14\nTeil von #20\nRefs #20"), ([12, 13, 14], [20]))
+        self.assertEqual(st.verweise("refs: #5\n```\nRefs #6\n```\n<!-- Refs #7 -->\nSiehe other/repo#8, prefs #9"), ([5], []))
+        self.assertEqual(st.verweise("Refs #\n"), ([], []), "leere Vorlage")
+        self.assertEqual(st.verweise(None), ([], []))
+        lab = lambda *n: {"state": "open", "labels": [{"name": x} for x in n]}
+        pr_offen = {"state": "open", "merged": False, "base": {"ref": "main"}}
+        pr_merge = {"state": "closed", "merged": True, "base": {"ref": "main"}}
+        self.assertEqual(st.pr_wechsel("opened", pr_offen, "main", lab("_1 bereit", "funktion")), ("_1 bereit", "_2 in Arbeit"))
+        self.assertIsNone(st.pr_wechsel("opened", pr_offen, "main", lab("triage", "funktion")))
+        self.assertIsNone(st.pr_wechsel("opened", pr_offen, "main", lab("_2 in Arbeit")))
+        self.assertEqual(st.pr_wechsel("closed", pr_merge, "main", lab("_2 in Arbeit")), ("_2 in Arbeit", "_3 Beta-Test"))
+        self.assertIsNone(st.pr_wechsel("closed", pr_merge, "main", lab("_1 bereit")), "_1 bereit bleibt beim Merge")
+        self.assertIsNone(st.pr_wechsel("closed", pr_merge, "main", lab("triage", "_2 in Arbeit")))
+        self.assertIsNone(st.pr_wechsel("closed", {**pr_merge, "merged": False}, "main", lab("_2 in Arbeit")), "nicht gemergt")
+        self.assertIsNone(st.pr_wechsel("closed", {**pr_merge, "base": {"ref": "dev"}}, "main", lab("_2 in Arbeit")))
+        self.assertIsNone(st.pr_wechsel("closed", pr_merge, "main", {**lab("_2 in Arbeit"), "state": "closed"}))
+        self.assertIsNone(st.pr_wechsel("closed", pr_merge, "main", {**lab("_2 in Arbeit"), "pull_request": {}}), "PR statt Issue")
 
     def test_release_gate(self):
         import release
@@ -2129,6 +2239,24 @@ class Ziel(unittest.TestCase):
         apply.gemeinsame_skills(cfg, self.root, rep2, abruf=quelle.__getitem__)
         self.assertEqual(rep2.done(), [], "unverändert: nichts zu tun")
 
+        # #185: Team-Skill-Namen aus der Quelle kommen an, wenn das Projekt kein Entwicklungsteam hat
+        quelle["repos/Muster/Registry/contents/.claude/skills?ref=v1"].append(
+            {"type": "dir", "name": "user-story", "path": ".claude/skills/user-story"})
+        quelle["repos/Muster/Registry/contents/.claude/skills/user-story?ref=v1"] = [
+            {"type": "file", "name": "SKILL.md", "path": ".claude/skills/user-story/SKILL.md"}]
+        quelle["repos/Muster/Registry/contents/.claude/skills/user-story/SKILL.md?ref=v1"] = {
+            "content": base64.b64encode(b"Registry\n").decode()}
+        cfg["agenten"]["skills_gemeinsam"] = ["user-story", "github-ablauf"]
+        self.assertEqual(apply.blueprint_skills_im_projekt(cfg), {"github-ablauf"})
+        rep3 = apply.Report(False)
+        apply.gemeinsame_skills(cfg, self.root, rep3, abruf=quelle.__getitem__)
+        self.assertEqual((self.root / ".claude/skills/user-story/SKILL.md").read_text(encoding="utf-8"), "Registry\n")
+        self.assertFalse(any("«user-story»" in w for w in rep3.warnings))
+        cfg["agenten"]["team"] = True
+        self.assertIn("user-story", apply.blueprint_skills_im_projekt(cfg))
+        cfg["agenten"]["ohne_rollen"] = ["user-story"]
+        self.assertNotIn("user-story", apply.blueprint_skills_im_projekt(cfg), "Rolle in ohne_rollen")
+
     def test_workflows_als_referenz(self):
         """#165: [aktualisieren] workflows_als = "referenz" – dünne Aufrufe statt Kopien, gepinnt auf den Commit;
         zurück auf «kopie» bringt die Kopien wieder; die Konformität erkennt den Stand."""
@@ -2390,6 +2518,32 @@ class Ziel(unittest.TestCase):
         finally:
             release.gh = original
         self.assertEqual(calls[0], ("workflow", "run", "paket", "--ref", "main", "-f", "tag=v1.2.3"))
+
+    def test_release_lockfile(self):
+        """#191: release.py set führt package-lock.json nach, check meldet Abweichungen."""
+        import json as js
+        import tempfile
+        sys.path.insert(0, str(BP))
+        import release  # noqa: E402
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cfg = {"versionierung": {"datei": "package.json"}}
+            (root / "package.json").write_text('{\n  "name": "ui",\n  "version": "0.14.0-beta.1"\n}\n', encoding="utf-8")
+            self.assertIsNone(release.lockfile(cfg, root), "ohne Lockfile")
+            lock = root / "package-lock.json"
+            lock.write_text(js.dumps({"name": "ui", "version": "0.12.0", "lockfileVersion": 3, "requires": True,
+                                      "packages": {"": {"name": "ui", "version": "0.12.0"},
+                                                   "node_modules/a": {"version": "1.0.0"}}}, indent=2) + "\n",
+                            encoding="utf-8")
+            self.assertEqual(release.lockfile(cfg, root), lock)
+            self.assertEqual(release.lockfile_versionen(lock), ("0.12.0", "0.12.0"))
+            self.assertTrue(release.lockfile_setzen(lock, "0.14.0"))
+            daten = js.loads(lock.read_text(encoding="utf-8"))
+            self.assertEqual((daten["version"], daten["packages"][""]["version"]), ("0.14.0", "0.14.0"))
+            self.assertEqual(daten["packages"]["node_modules/a"]["version"], "1.0.0", "Abhängigkeiten bleiben")
+            self.assertTrue(lock.read_text(encoding="utf-8").endswith("}\n"))
+            self.assertFalse(release.lockfile_setzen(lock, "0.14.0"), "schon nachgeführt")
+            self.assertIsNone(release.lockfile({"versionierung": {"datei": "VERSION"}}, root))
 
     def test_release_ohne_versionsdatei(self):
         self.start("web")

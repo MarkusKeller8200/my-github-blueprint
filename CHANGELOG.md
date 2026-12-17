@@ -8,12 +8,51 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ### Hinzugefügt
 
+- **Status-Label nach dem Merge automatisch nachführen (#187):** `issue-status.yml` reagiert neu auch auf Pull
+  Requests aus demselben Repository. Wird ein Pull Request mit `Refs #n` geöffnet, wechselt ein offenes Issue mit
+  `_1 bereit` auf `_2 in Arbeit`; wird er in den Standard-Branch gemergt, wechselt `_2 in Arbeit` auf `_3 Beta-Test`.
+  Issues mit `triage` bleiben unverändert (Freigabe bei der projektverantwortlichen Person). Teil-PRs eines Vorhabens
+  tragen `Teil von #n`: Das Issue bleibt nach dem Merge auf `_2 in Arbeit`. Geschlossene, nicht gemergte Pull
+  Requests und Pull Requests aus Forks ändern nichts. Aus dem PR-Text werden nur Issue-Nummern gelesen; das Skript
+  stammt aus dem Ziel-Branch, nie aus dem Pull Request
+- **Repository-Variablen über `blueprint.toml` nachführen (#193):** «Einstellungen anwenden» legt `[[variablen]]` nicht
+  nur an, sondern führt bei geändertem Wert auch nach (Bereich `actions` oder `umgebung:<name>`), etwa einen Schalter
+  wie `NPM_VEROEFFENTLICHEN`. Namen nach üblichem Geheimnis-Muster (TOKEN, KEY, SECRET, PASSWORD …) und `GITHUB_…`
+  werden abgelehnt; nicht gelistete Variablen bleiben unberührt. Token-Recht: «Variables» bzw. «Environments»: Read
+  and write (ANLEITUNG-EINSTELLUNGEN.md)
+- **Konformität: Jobs ohne Zeitlimit (#194):** «Konformität prüfen» nennt Jobs in `.github/workflows/` ohne
+  `timeout-minutes` als Hinweis (Datei und Job), Aufrufe wiederverwendbarer Workflows ausgenommen. Ohne Zeitlimit
+  bricht GitHub einen hängenden Schritt erst nach 6 Stunden ab. Alle Workflows und Vorlagen des Blueprints haben ein
+  Zeitlimit je Job (Test dazu); Regel in `docs/GITHUB-ABLAUF.md`
+- **«Pakete aus Releases» in Unterordnern (#192):** Jeder Eintrag in `[paket_releases] pakete` kennt ein optionales
+  `ordner` (z. B. `"testplattform-dev"`). package.json und package-lock.json werden dort gelesen und nachgeführt, die
+  Suche nach Kennungen bleibt auf den Ordner beschränkt; Branch und PR-Titel nennen den Ordner. Ohne `ordner` bleibt
+  alles wie bisher. Dependabot nimmt die Pakete wie bisher im npm-Block aus
+
 - **«Pakete aus Releases» erkennt auch den Bezug über npm (#188):** Steht ein Paket aus `[paket_releases] pakete` als
   einfache Versionsangabe in `package.json` (`1.2.3`, `^1.2.3`, `~1.2.3`), vergleicht der Workflow die Version aus
   `package-lock.json` mit dem neuesten Release des Repositorys und schlägt die neuere wie bisher als Pull Request vor:
   CHANGELOG-Einträge seit der eigenen Version, «Übernahme nötig» obenauf. Vorgeschlagen wird eine Version erst, wenn
   sie auf npm abrufbar ist. Die Form mit Release-Adresse bleibt unverändert. Dependabot lässt die Pakete dieser Liste
   im npm-Block aus (`ignore`), damit kein zweiter Pull Request entsteht
+
+### Behoben
+
+- **Gemeinsame Skills mit dem Namen eines Team-Skills (#185):** Skills aus `[agenten] skills_quelle` bleiben nur noch
+  aus, wenn der Blueprint im Projekt tatsächlich einen gleichnamigen Skill anlegt (`github-ablauf` immer, Team-Skills
+  nur mit `agenten.team = true` und nicht in `ohne_rollen`). Ohne Entwicklungsteam kommen so `user-story`,
+  `db-standards` usw. aus der Quelle an. Fehlt beim ersten Update noch `BLUEPRINT_SKILLS_TOKEN`, weil im Projekt das
+  bisherige `aktualisieren.py` läuft, sagt der Hinweis, dass die Skills mit dem nächsten Update-Lauf kommen
+- **`release.py set` führt package-lock.json nach (#191):** Ist `package.json` die Versionsdatei, setzt `set` die
+  Version auch in `package-lock.json` (oberste `version` und `packages[""].version`); `check` meldet eine Abweichung
+  zwischen beiden Dateien
+- **Pakete aus Releases ändern nur den gelesenen Abschnitt (#195):** Der PR hebt die Angabe nur im Abschnitt an, aus
+  dem sie gelesen wurde (`dependencies`, `devDependencies` oder `optionalDependencies`). `peerDependencies` bleiben
+  unverändert, weil sie bewusst einen Verträglichkeitsbereich nennen
+- **Release trotz veraltetem Meilenstein-Zähler (#190):** `release.py` zählt die offenen Issues des Release-Meilensteins
+  selbst (ohne Pull Requests) statt dem Zähler `open_issues` von GitHub zu vertrauen, der nach dem Schliessen
+  veralten kann. Weicht der Zähler ab, erscheint ein Hinweis im Lauf; die Gründe gegen ein Release nennen die offenen
+  Issues mit Nummer
 
 ## [0.13.0] – 2026-12-17
 

@@ -33,6 +33,8 @@ den Workflow.
      und **Workflows**: Read and write. Ohne Secret legen beide keinen PR an, sondern nennen den neuen Stand nur als
      Hinweis: Der Blueprint verbietet dem `GITHUB_TOKEN` bewusst, Pull Requests anzulegen und zu genehmigen.
    - «CodeQL erweitert» liest mit demselben Secret die Einstellung «Standard-Setup» (Administration: Read genügt).
+   - Für Variablen aus `[[variablen]]` (#193): **Variables** (Bereich `actions`) bzw. **Environments** (Bereich
+     `umgebung:<name>`): Read and write. Variablen sind nicht geheim; Secrets nie in `blueprint.toml`.
    - «Metadata: Read» setzt GitHub automatisch; alles andere bleibt «No access».
 4. **Generate token** → Token **sofort kopieren** (wird nur einmal angezeigt) und im Passwortmanager ablegen –
    sonst lässt es sich in weiteren Repositorys nicht als Secret eintragen. Nie in einer Datei oder im Repository.

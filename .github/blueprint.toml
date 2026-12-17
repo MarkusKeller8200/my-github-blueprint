@@ -363,7 +363,9 @@ workflows_als = "kopie"
 # einrichten. «kennung»: Präfix der Baustein-Kennungen im CHANGELOG des Pakets (z. B. "EDX-UI"); Einträge, deren
 # Kennung im eigenen Code vorkommt, werden im PR hervorgehoben. Seit #188 auch für Pakete aus der npm-Registry
 # ("@eduksx/ui": "^1.2.3"): gleiche PRs, vorgeschlagen wird erst, was auf npm abrufbar ist; Dependabot lässt die Pakete
-# dieser Liste aus.
+# dieser Liste aus. «ordner» (#192, optional): package.json liegt in einem Unterordner, z. B. "testplattform-dev";
+# für dasselbe Paket in mehreren Ordnern je einen Eintrag. Geändert wird nur der Abschnitt, aus dem die Angabe stammt;
+# peerDependencies bleiben (#195).
 # Beispiel: pakete = [{ name = "@eduksx/ui", repo = "MarkusKeller8200/EduKSX-UI", kennung = "EDX-UI" }]
 pakete = []
 
@@ -448,7 +450,8 @@ platzhalter = false
 #~ nur_tags = ["v*"]
 #~ wartezeit = 0                     # Minuten Wartezeit vor dem Deployment
 #~
-# Variablen (nicht geheim); bereich = "actions" (ganzes Repository) oder "umgebung:<name>"
+# Variablen (nicht geheim); bereich = "actions" (ganzes Repository) oder "umgebung:<name>". Werden angelegt und bei
+# geändertem Wert nachgeführt (#193); Namen nach Geheimnis-Muster (TOKEN, KEY, SECRET, PASSWORD …) werden abgelehnt
 #~ [[variablen]]
 #~ name = "APP_URL"
 #~ wert = ""                         # z. B. https://test.example.org
@@ -495,6 +498,10 @@ platzhalter = false
 # --- /Deployment
 
 # --- Weitere Beispiele (bei Bedarf einkommentieren) ----------------------------------------------------------
+# [[variablen]]                   # Schalter für einen Workflow (#193): «Einstellungen anwenden» legt die Variable an
+# name = "NPM_VEROEFFENTLICHEN"   # und führt den Wert nach; nicht gelistete Variablen bleiben, Namen mit TOKEN, KEY,
+# wert = "true"                   # SECRET, PASSWORD usw. werden abgelehnt (dafür [[secrets]])
+# bereich = "actions"
 # [[secrets]]                     # private Paketquelle für Dependabot
 # name = "NPM_TOKEN"
 # bereich = "dependabot"

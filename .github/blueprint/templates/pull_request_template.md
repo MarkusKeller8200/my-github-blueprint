@@ -4,7 +4,8 @@
 
 Refs #
 
-<!-- bzw. Fixes # – verknüpftes Issue. Umgesetzt wird nur, was mit `_1 bereit` freigegeben ist. -->
+<!-- bzw. Fixes # – verknüpftes Issue. Umgesetzt wird nur, was mit `_1 bereit` freigegeben ist. Ist der PR nur ein
+Teil des Vorhabens: «Teil von #n» statt «Refs #n», dann bleibt das Issue nach dem Merge auf «_2 in Arbeit». -->
 
 ## Art der Änderung
 

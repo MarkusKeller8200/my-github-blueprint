@@ -330,23 +330,53 @@ def deploy_keys(cfg: dict, repo: str, rep, root: Path) -> list[str]:
 
 # --- Secrets und Variablen -------------------------------------------------------------------------------------
 
+GEHEIM_MUSTER = re.compile(r"TOKEN|KEY|SECRET|PASSWORD|PASSWORT|PASSWD|CREDENTIAL", re.IGNORECASE)
+
+
+def geheimer_name(name: str) -> bool:
+    """Name nach üblichem Geheimnis-Muster (#193): solche Werte gehören in ein Secret, nie in blueprint.toml."""
+    return bool(GEHEIM_MUSTER.search(name or ""))
+
+
+def variable_aktion(wert: str, vorhanden: dict[str, str], name: str) -> str:
+    """«anlegen», «aendern» oder «" (unverändert) für eine Variable aus blueprint.toml (#193)."""
+    if name not in vorhanden:
+        return "anlegen"
+    return "aendern" if vorhanden[name] != wert else ""
+
+
 def variables(cfg: dict, repo: str, rep) -> None:
+    """[[variablen]] anlegen und nachführen (#193). Nur nicht geheime Werte; Namen nach Geheimnis-Muster werden
+    abgelehnt. Variablen, die nicht in der Liste stehen, bleiben unberührt (kein Löschen). Token-Recht: «Variables»
+    (Repository) bzw. «Environments» (Umgebung): Read and write."""
     for v in cfg.get("variablen", []):
         scope = v.get("bereich", "actions")
-
+        name = str(v.get("name", "")).strip()
+        if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", name) or name.upper().startswith("GITHUB_"):
+            rep.warn(f"Variable «{name}» ({scope}): ungültiger Name – Buchstaben, Ziffern und _, nicht GITHUB_…")
+            continue
+        if geheimer_name(name):
+            rep.warn(f"Variable {name} ({scope}) abgelehnt: Der Name sieht nach einem Geheimnis aus – als [[secrets]] "
+                     "eintragen, der Wert gehört nie in .github/blueprint.toml")
+            continue
         if not str(v.get("wert", "")).strip():
-            rep.warn(f"Variable {v['name']} ({scope}) ohne Wert – in .github/blueprint.toml eintragen, dann erneut anwenden")
+            rep.warn(f"Variable {name} ({scope}) ohne Wert – in .github/blueprint.toml eintragen, dann erneut anwenden")
             continue
 
-        def apply_var(v=v, scope=scope):
+        def apply_var(v=v, scope=scope, name=name):
             base = f"repos/{repo}/environments/{quote(scope.split(':', 1)[1])}/variables" if scope.startswith("umgebung:") else f"repos/{repo}/actions/variables"
-            names = {x["name"] for x in (_gh(f"{base}?per_page=100") or {}).get("variables", [])}
-            if v["name"] in names:
-                return
-            rep.do(f"Variable {v['name']} ({scope}) = «{v.get('wert', '')}»")
-            if not rep.dry:
-                _gh("-X", "POST", base, input_json={"name": v["name"], "value": str(v.get("wert", ""))})
-        _try(rep, f"Variable {v['name']}", apply_var)
+            vorhanden = {x["name"]: str(x.get("value", "")) for x in (_gh(f"{base}?per_page=100") or {}).get("variables", [])}
+            wert = str(v.get("wert", ""))
+            aktion = variable_aktion(wert, vorhanden, name)
+            if aktion == "anlegen":
+                rep.do(f"Variable {name} ({scope}) = «{wert}»")
+                if not rep.dry:
+                    _gh("-X", "POST", base, input_json={"name": name, "value": wert})
+            elif aktion == "aendern":
+                rep.do(f"Variable {name} ({scope}): «{vorhanden[name]}» → «{wert}»")
+                if not rep.dry:
+                    _gh("-X", "PATCH", f"{base}/{quote(name)}", input_json={"name": name, "value": wert})
+        _try(rep, f"Variable {name}", apply_var)
 
 
 def secrets(cfg: dict, repo: str, rep) -> list[str]:
