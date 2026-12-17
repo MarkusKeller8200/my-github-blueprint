@@ -16,8 +16,12 @@ Versionsnummer für einen bewusst freigegebenen Stand steht.
 
 1. `triage`: gemeldet, nicht freigegeben. Die Vorlagen setzen es automatisch.
 2. `_1 bereit`: freigegeben, nur durch {{verantwortlich}}.
-3. `_2 in Arbeit`: wird umgesetzt.
-4. `_3 Beta-Test`: umgesetzt und ausgerollt, die Testliste wartet.
+3. `_2 in Arbeit`: wird umgesetzt. Öffnet jemand einen Pull Request mit `Refs #n`, wechselt ein Issue mit
+   `_1 bereit` automatisch hierher (`issue-status.yml`); `triage` bleibt unverändert.
+4. `_3 Beta-Test`: umgesetzt und ausgerollt, die Testliste wartet. Wird der Pull Request mit `Refs #n` in den
+   Standard-Branch gemergt, wechselt `_2 in Arbeit` automatisch hierher. Bei Vorhaben mit mehreren Pull Requests
+   steht in den Teil-PRs `Teil von #n` statt `Refs #n`: Das Issue bleibt dann auf `_2 in Arbeit`, erst der letzte
+   Pull Request trägt `Refs #n`.
 5. geschlossen: die Testliste ist abgehakt. Der Workflow `issue-status.yml` entfernt beim Schliessen das
    Status-Label; ist noch ein Kästchen `- [ ]` offen, öffnet er das Issue wieder. «Nicht geplant» räumt nur ab.
 

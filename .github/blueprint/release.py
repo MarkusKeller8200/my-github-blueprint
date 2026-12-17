@@ -245,19 +245,22 @@ def meilenstein_zu(version: str, meilensteine: list[dict]) -> dict | None:
     return sorted(treffer, key=lambda m: m.get("state") != "open")[0] if treffer else None
 
 
-def meilenstein_regel(version: str, meilenstein: dict | None, beta_issues: list[int]) -> list[str]:
+def meilenstein_regel(version: str, meilenstein: dict | None, beta_issues: list[int],
+                      offene: list[int] | None = None) -> list[str]:
     """Release-Regel (#120) → Gründe, warum (noch) kein Release entsteht; leer = in Ordnung.
-    Final: Meilenstein vorhanden, keine offenen Issues, keines mehr auf «_3 Beta-Test». Vorabversion: Meilenstein."""
+    Final: Meilenstein vorhanden, keine offenen Issues, keines mehr auf «_3 Beta-Test». Vorabversion: Meilenstein.
+    offene: selbst gezählte offene Issues (#190); None = Zähler des Meilensteins (kann bei GitHub veralten)."""
     b = basis(version)
     if meilenstein is None:
         return [f"Release-Meilenstein «{b} – …» fehlt – anlegen und die Issues dieser Version zuordnen"]
     if "-" in version.split("+", 1)[0]:
         return []
     gruende = []
-    offen = int(meilenstein.get("open_issues", 0) or 0)
+    offen = len(offene) if offene is not None else int(meilenstein.get("open_issues", 0) or 0)
     if offen:
-        gruende.append(f"Meilenstein «{meilenstein.get('title')}» hat noch {offen} offene(s) Issue(s) – erst testen und "
-                       "schliessen (oder in den nächsten Meilenstein verschieben)")
+        nummern = f" ({', '.join(f'#{n}' for n in offene[:10])})" if offene else ""
+        gruende.append(f"Meilenstein «{meilenstein.get('title')}» hat noch {offen} offene(s) Issue(s){nummern} – erst "
+                       "testen und schliessen (oder in den nächsten Meilenstein verschieben)")
     if beta_issues:
         gruende.append(f"noch auf «{BETA_LABEL}»: " + ", ".join(f"#{n}" for n in beta_issues[:10]))
     return gruende
@@ -374,6 +377,25 @@ def beta_issues(repo: str, meilenstein: dict) -> list[int]:
         return []
 
 
+def offene_issues(repo: str, meilenstein: dict) -> list[int] | None:
+    """Offene Issues im Meilenstein, selbst gezählt (ohne Pull Requests); None = nicht lesbar (#190)."""
+    r = gh("api", f"repos/{repo}/issues?milestone={meilenstein['number']}&state=open&per_page=100",
+           "--jq", "[.[] | select(.pull_request == null) | .number]", check_ok=False)
+    try:
+        return json.loads(r.stdout or "[]") if r.returncode == 0 else None
+    except ValueError:
+        return None
+
+
+def zaehler_hinweis(meilenstein: dict, offene: list[int] | None) -> str:
+    """Hinweis, wenn der Zähler offener Issues von GitHub von der eigenen Zählung abweicht (#190); sonst leer."""
+    zaehler = int(meilenstein.get("open_issues", 0) or 0)
+    if offene is None or zaehler == len(offene):
+        return ""
+    return (f"::notice title=Meilenstein::GitHub zählt im Meilenstein «{meilenstein.get('title')}» {zaehler} offene(s) "
+            f"Issue(s), tatsächlich offen sind {len(offene)} – es gilt die eigene Zählung")
+
+
 def meilenstein_pruefen(cfg: dict, repo: str, version: str) -> tuple[list[str], dict | None, list[dict]]:
     """Release-Regel gegen GitHub prüfen → (Gründe gegen das Release, Meilenstein, alle Meilensteine)."""
     if not cfg.get("versionierung", {}).get("meilenstein_pflicht", True):
@@ -382,7 +404,12 @@ def meilenstein_pruefen(cfg: dict, repo: str, version: str) -> tuple[list[str], 
     if ms is None:
         return ["Meilensteine nicht lesbar (Workflow braucht «issues: read»)"], None, []
     m = meilenstein_zu(version, ms)
-    return meilenstein_regel(version, m, beta_issues(repo, m) if m and "-" not in version else []), m, ms
+    if not m or "-" in version:
+        return meilenstein_regel(version, m, []), m, ms
+    offene = offene_issues(repo, m)
+    if hinweis := zaehler_hinweis(m, offene):
+        print(hinweis)
+    return meilenstein_regel(version, m, beta_issues(repo, m), offene), m, ms
 
 
 def meilenstein_abschliessen(repo: str, version: str, m: dict | None, ms: list[dict]) -> None:

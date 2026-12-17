@@ -8,12 +8,32 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ### Hinzugefügt
 
+- **Status-Label nach dem Merge automatisch nachführen (#187):** `issue-status.yml` reagiert neu auch auf Pull
+  Requests aus demselben Repository. Wird ein Pull Request mit `Refs #n` geöffnet, wechselt ein offenes Issue mit
+  `_1 bereit` auf `_2 in Arbeit`; wird er in den Standard-Branch gemergt, wechselt `_2 in Arbeit` auf `_3 Beta-Test`.
+  Issues mit `triage` bleiben unverändert (Freigabe bei der projektverantwortlichen Person). Teil-PRs eines Vorhabens
+  tragen `Teil von #n`: Das Issue bleibt nach dem Merge auf `_2 in Arbeit`. Geschlossene, nicht gemergte Pull
+  Requests und Pull Requests aus Forks ändern nichts. Aus dem PR-Text werden nur Issue-Nummern gelesen; das Skript
+  stammt aus dem Ziel-Branch, nie aus dem Pull Request
+
 - **«Pakete aus Releases» erkennt auch den Bezug über npm (#188):** Steht ein Paket aus `[paket_releases] pakete` als
   einfache Versionsangabe in `package.json` (`1.2.3`, `^1.2.3`, `~1.2.3`), vergleicht der Workflow die Version aus
   `package-lock.json` mit dem neuesten Release des Repositorys und schlägt die neuere wie bisher als Pull Request vor:
   CHANGELOG-Einträge seit der eigenen Version, «Übernahme nötig» obenauf. Vorgeschlagen wird eine Version erst, wenn
   sie auf npm abrufbar ist. Die Form mit Release-Adresse bleibt unverändert. Dependabot lässt die Pakete dieser Liste
   im npm-Block aus (`ignore`), damit kein zweiter Pull Request entsteht
+
+### Behoben
+
+- **Gemeinsame Skills mit dem Namen eines Team-Skills (#185):** Skills aus `[agenten] skills_quelle` bleiben nur noch
+  aus, wenn der Blueprint im Projekt tatsächlich einen gleichnamigen Skill anlegt (`github-ablauf` immer, Team-Skills
+  nur mit `agenten.team = true` und nicht in `ohne_rollen`). Ohne Entwicklungsteam kommen so `user-story`,
+  `db-standards` usw. aus der Quelle an. Fehlt beim ersten Update noch `BLUEPRINT_SKILLS_TOKEN`, weil im Projekt das
+  bisherige `aktualisieren.py` läuft, sagt der Hinweis, dass die Skills mit dem nächsten Update-Lauf kommen
+- **Release trotz veraltetem Meilenstein-Zähler (#190):** `release.py` zählt die offenen Issues des Release-Meilensteins
+  selbst (ohne Pull Requests) statt dem Zähler `open_issues` von GitHub zu vertrauen, der nach dem Schliessen
+  veralten kann. Weicht der Zähler ab, erscheint ein Hinweis im Lauf; die Gründe gegen ein Release nennen die offenen
+  Issues mit Nummer
 
 ## [0.13.0] – 2026-12-17
 

@@ -1642,8 +1642,9 @@ BLUEPRINT_SKILLS = (*TEAM_SKILLS, "github-ablauf")
 def gemeinsame_skills(cfg: dict, root: Path, rep: Report, abruf=None) -> None:
     """Gemeinsame Skills aus einem anderen Repository übernehmen (#167): [agenten] skills_quelle = "owner/name[@ref]"
     (Skills dort in .claude/skills/<name>/), Auswahl in skills_gemeinsam (leer = alle). Geschrieben wird nur, was sich
-    geändert hat; die Quelle gilt, Änderungen gehören dorthin. Skills mit dem Namen eines Blueprint-Skills bleiben aus,
-    in der Quelle entfernte Skills bleiben liegen (Löschen nur nach Rückfrage)."""
+    geändert hat; die Quelle gilt, Änderungen gehören dorthin. Skills mit dem Namen eines Blueprint-Skills, den das
+    Projekt tatsächlich erhält (github-ablauf immer, Team-Skills nur mit agenten.team, #185), bleiben aus; in der Quelle
+    entfernte Skills bleiben liegen (Löschen nur nach Rückfrage)."""
     ag = cfg.get("agenten", {})
     quelle = str(ag.get("skills_quelle", "") or "").strip()
     if not quelle:
@@ -1663,23 +1664,34 @@ def gemeinsame_skills(cfg: dict, root: Path, rep: Report, abruf=None) -> None:
     try:
         eintraege = abruf(f"repos/{repo}/contents/.claude/skills{q}") or []
     except RuntimeError as e:
-        rep.warn(f"Gemeinsame Skills aus {quelle} nicht lesbar ({e}) – Zugriff des Tokens auf {repo} prüfen")
+        hinweis = f"Zugriff des Tokens auf {repo} prüfen"
+        if os.environ.get("GITHUB_ACTIONS") and not os.environ.get("BLUEPRINT_SKILLS_TOKEN"):
+            hinweis = ("das bisherige aktualisieren.py im Projekt gibt BLUEPRINT_SKILLS_TOKEN noch nicht weiter – die "
+                       "gemeinsamen Skills kommen mit dem nächsten Update-Lauf (#185)")
+        rep.warn(f"Gemeinsame Skills aus {quelle} nicht lesbar ({e}) – {hinweis}")
         return
     namen = [e["name"] for e in eintraege if e.get("type") == "dir"]
     for fehlt in sorted(set(auswahl) - set(namen)):
         rep.warn(f"Gemeinsamer Skill «{fehlt}» fehlt in {repo}/.claude/skills")
     try:
-        _skills_schreiben(repo, q, namen, auswahl, root, rep, abruf)
+        _skills_schreiben(repo, q, namen, auswahl, root, rep, abruf, blueprint_skills_im_projekt(cfg))
     except RuntimeError as e:
         rep.warn(f"Gemeinsame Skills aus {quelle} unvollständig ({e})")
 
 
-def _skills_schreiben(repo: str, q: str, namen: list[str], auswahl: list[str], root: Path, rep: Report, abruf) -> None:
+def blueprint_skills_im_projekt(cfg: dict) -> set[str]:
+    """Skills, die der Blueprint im Projekt anlegt (#185): github-ablauf immer, Team-Skills nur mit agenten.team."""
+    return {"github-ablauf", *(team_skills(cfg) if cfg.get("agenten", {}).get("team", False) else [])}
+
+
+def _skills_schreiben(repo: str, q: str, namen: list[str], auswahl: list[str], root: Path, rep: Report, abruf,
+                      belegt: set[str] = frozenset(BLUEPRINT_SKILLS)) -> None:
     for name in namen:
         if auswahl and name not in auswahl:
             continue
-        if name in BLUEPRINT_SKILLS:
-            rep.warn(f"Gemeinsamer Skill «{name}» aus {repo} übersprungen – gleich benannt wie ein Skill des Blueprints")
+        if name in belegt:
+            rep.warn(f"Gemeinsamer Skill «{name}» aus {repo} übersprungen – der Blueprint legt einen gleichnamigen Skill "
+                     "im Projekt an")
             continue
         offen = [f".claude/skills/{name}"]
         while offen:

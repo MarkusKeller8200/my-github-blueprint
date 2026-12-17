@@ -17,7 +17,9 @@ Die Leitplanken stehen in `AGENTS.md` und gelten immer. Hier stehen die Abläufe
 - Meilenstein: der laufende Release-Meilenstein, sonst ordnet der Workflow die Sammlung (Fehler, Verbesserungen,
   Funktionen) über das Label zu. Meilensteine per REST-API oder Kommentar `/milestone …` auf dem Admin-Issue
   (`.github/blueprint/MILESTONE-ADMIN.md`); kein eigenes Planungs-Issue je Meilenstein.
-- Beim Start `_2 in Arbeit`, nach Push bzw. Deployment `_3 Beta-Test`. Commits und PRs mit `Refs #n`.
+- Beim Start `_2 in Arbeit`, nach Push bzw. Deployment `_3 Beta-Test`. Commits und PRs mit `Refs #n`: Der Workflow
+  `issue-status.yml` setzt beim Öffnen des PR `_1 bereit` → `_2 in Arbeit` und beim Merge `_2 in Arbeit` →
+  `_3 Beta-Test`. Teil-PRs eines Vorhabens mit `Teil von #n` statt `Refs #n` (Label bleibt auf `_2 in Arbeit`).
 
 ## Release
 

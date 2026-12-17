@@ -1241,6 +1241,13 @@ class Einzelteile(unittest.TestCase):
         self.assertIn("#7", r.meilenstein_regel("0.10.0", ms[1], [7])[0], "noch auf Beta-Test")
         self.assertIn("fehlt", r.meilenstein_regel("0.11.0", None, [])[0])
         self.assertEqual(r.meilenstein_regel("0.9.0-beta.1", ms[0], [5]), [], "Vorabversion: Meilenstein genügt")
+        # #190: veralteter Zähler bei GitHub – die eigene Zählung gilt
+        veraltet = {"title": "0.9.0", "open_issues": 1, "state": "open"}
+        self.assertEqual(r.meilenstein_regel("0.9.0", veraltet, [], offene=[]), [])
+        self.assertIn("#12", r.meilenstein_regel("0.9.0", {**veraltet, "open_issues": 0}, [], offene=[12])[0])
+        self.assertIn("tatsächlich offen sind 0", r.zaehler_hinweis(veraltet, []))
+        self.assertEqual(r.zaehler_hinweis(veraltet, [3]), "")
+        self.assertEqual(r.zaehler_hinweis(veraltet, None), "", "nicht lesbar: kein Hinweis")
         self.assertEqual(r.naechster_meilenstein("0.10.0", ms), "0.11.0")
         self.assertEqual(r.naechster_meilenstein("0.9.0", ms), "", "0.10.0 ist schon offen")
         self.assertEqual(r.kuenftige_version("0.9.0", "", ms), "0.10.0", "kleinster offener Meilenstein")
@@ -1419,6 +1426,27 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(st.offene_kaestchen("```md\n- [ ] Beispiel\n```\n- [x] echt"), 0, "Codeblöcke zählen nicht")
         self.assertEqual(st.offene_kaestchen("Text mit - [ ] mitten im Satz"), 0)
         self.assertEqual(st.offene_kaestchen(None), 0)
+
+    def test_issue_status_pull_request(self):
+        """#187: «Refs #n» im PR – geöffnet _1 → _2, gemergt _2 → _3; «Teil von #n» bleibt; triage bleibt."""
+        import issue_status as st
+        self.assertEqual(st.verweise("Refs #12, #13 und #14\nTeil von #20\nRefs #20"), ([12, 13, 14], [20]))
+        self.assertEqual(st.verweise("refs: #5\n```\nRefs #6\n```\n<!-- Refs #7 -->\nSiehe other/repo#8, prefs #9"), ([5], []))
+        self.assertEqual(st.verweise("Refs #\n"), ([], []), "leere Vorlage")
+        self.assertEqual(st.verweise(None), ([], []))
+        lab = lambda *n: {"state": "open", "labels": [{"name": x} for x in n]}
+        pr_offen = {"state": "open", "merged": False, "base": {"ref": "main"}}
+        pr_merge = {"state": "closed", "merged": True, "base": {"ref": "main"}}
+        self.assertEqual(st.pr_wechsel("opened", pr_offen, "main", lab("_1 bereit", "funktion")), ("_1 bereit", "_2 in Arbeit"))
+        self.assertIsNone(st.pr_wechsel("opened", pr_offen, "main", lab("triage", "funktion")))
+        self.assertIsNone(st.pr_wechsel("opened", pr_offen, "main", lab("_2 in Arbeit")))
+        self.assertEqual(st.pr_wechsel("closed", pr_merge, "main", lab("_2 in Arbeit")), ("_2 in Arbeit", "_3 Beta-Test"))
+        self.assertIsNone(st.pr_wechsel("closed", pr_merge, "main", lab("_1 bereit")), "_1 bereit bleibt beim Merge")
+        self.assertIsNone(st.pr_wechsel("closed", pr_merge, "main", lab("triage", "_2 in Arbeit")))
+        self.assertIsNone(st.pr_wechsel("closed", {**pr_merge, "merged": False}, "main", lab("_2 in Arbeit")), "nicht gemergt")
+        self.assertIsNone(st.pr_wechsel("closed", {**pr_merge, "base": {"ref": "dev"}}, "main", lab("_2 in Arbeit")))
+        self.assertIsNone(st.pr_wechsel("closed", pr_merge, "main", {**lab("_2 in Arbeit"), "state": "closed"}))
+        self.assertIsNone(st.pr_wechsel("closed", pr_merge, "main", {**lab("_2 in Arbeit"), "pull_request": {}}), "PR statt Issue")
 
     def test_release_gate(self):
         import release
@@ -2128,6 +2156,24 @@ class Ziel(unittest.TestCase):
         rep2 = apply.Report(False)
         apply.gemeinsame_skills(cfg, self.root, rep2, abruf=quelle.__getitem__)
         self.assertEqual(rep2.done(), [], "unverändert: nichts zu tun")
+
+        # #185: Team-Skill-Namen aus der Quelle kommen an, wenn das Projekt kein Entwicklungsteam hat
+        quelle["repos/Muster/Registry/contents/.claude/skills?ref=v1"].append(
+            {"type": "dir", "name": "user-story", "path": ".claude/skills/user-story"})
+        quelle["repos/Muster/Registry/contents/.claude/skills/user-story?ref=v1"] = [
+            {"type": "file", "name": "SKILL.md", "path": ".claude/skills/user-story/SKILL.md"}]
+        quelle["repos/Muster/Registry/contents/.claude/skills/user-story/SKILL.md?ref=v1"] = {
+            "content": base64.b64encode(b"Registry\n").decode()}
+        cfg["agenten"]["skills_gemeinsam"] = ["user-story", "github-ablauf"]
+        self.assertEqual(apply.blueprint_skills_im_projekt(cfg), {"github-ablauf"})
+        rep3 = apply.Report(False)
+        apply.gemeinsame_skills(cfg, self.root, rep3, abruf=quelle.__getitem__)
+        self.assertEqual((self.root / ".claude/skills/user-story/SKILL.md").read_text(encoding="utf-8"), "Registry\n")
+        self.assertFalse(any("«user-story»" in w for w in rep3.warnings))
+        cfg["agenten"]["team"] = True
+        self.assertIn("user-story", apply.blueprint_skills_im_projekt(cfg))
+        cfg["agenten"]["ohne_rollen"] = ["user-story"]
+        self.assertNotIn("user-story", apply.blueprint_skills_im_projekt(cfg), "Rolle in ohne_rollen")
 
     def test_workflows_als_referenz(self):
         """#165: [aktualisieren] workflows_als = "referenz" – dünne Aufrufe statt Kopien, gepinnt auf den Commit;
