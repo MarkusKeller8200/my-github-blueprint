@@ -5,7 +5,12 @@ Manche Projekte beziehen ein npm-Paket nicht aus einer Registry, sondern als Dat
 (`"@eduksx/ui": "https://github.com/<repo>/releases/download/v1.2.3/paket-1.2.3.tgz"` in package.json). Dependabot
 erkennt solche Adressen nicht. Dieses Skript prüft für jedes Paket aus `[paket_releases] pakete` das neueste Release
 und öffnet bei einer neueren Version einen Pull Request «<Paket> X.Y.Z übernehmen»: Adresse in package.json erhöht,
-Lockfile nachgeführt, im Text die Einträge aus dem CHANGELOG des Pakets seit der eigenen Version. Einträge mit
+Lockfile nachgeführt, im Text die Einträge aus dem CHANGELOG des Pakets seit der eigenen Version.
+
+Seit #188 gilt dasselbe für Pakete aus der Liste, die über die npm-Registry bezogen werden (`"@eduksx/ui": "^1.2.3"`,
+auch `~1.2.3` oder `1.2.3`): Verglichen wird die Version aus package-lock.json (sonst die aus der Angabe) mit dem
+neuesten Release des Repositorys; vorgeschlagen wird sie erst, wenn sie auch auf npm abrufbar ist. Der PR hebt die
+Angabe an und behält das Zeichen davor. Dependabot lässt diese Pakete aus (apply.py trägt sie als «ignore» ein). Einträge mit
 «**Übernahme nötig**» stehen oben; mit `kennung` (z. B. "EDX-UI") werden Einträge hervorgehoben, deren Kennungen
 (`EDX-UI:<seite>`) im eigenen Code vorkommen. Die Prüfungen des Projekts zeigen im PR, ob etwas bricht.
 
@@ -23,10 +28,15 @@ import os
 import re
 import subprocess
 import tomllib
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SEMVER = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)$")
+ANGABE = re.compile(r"^([\^~]?)(\d+\.\d+\.\d+)$")
+NPM_REGISTRY = "https://registry.npmjs.org"
 KOPF = re.compile(r"^## \[(\d+\.\d+\.\d+)\][^\n]*\n", re.M)
 UEBERNAHME = "**Übernahme nötig"
 DURCHSUCHEN = (".ts", ".tsx", ".js", ".jsx", ".mjs", ".vue", ".svelte", ".php", ".html", ".css", ".md")
@@ -54,6 +64,38 @@ def adresse_lesen(paket: dict, package: dict) -> tuple[str, str, str] | None:
         m = re.match(rf"^https://github\.com/{re.escape(paket['repo'])}/releases/download/v(\d+\.\d+\.\d+)/", url)
         return (abschnitt, url, m.group(1)) if m else None
     return None
+
+
+def angabe_lesen(paket: dict, package: dict, lock: dict | None = None) -> tuple[str, str, str] | None:
+    """(Abschnitt, Angabe, Version) eines Pakets aus der npm-Registry (#188) – None, wenn keine einfache Versionsangabe
+    (`1.2.3`, `^1.2.3`, `~1.2.3`). Version: die installierte aus package-lock.json, sonst die aus der Angabe."""
+    for abschnitt in ("dependencies", "devDependencies", "optionalDependencies"):
+        angabe = package.get(abschnitt, {}).get(paket["name"])
+        if not angabe:
+            continue
+        m = ANGABE.match(angabe)
+        if not m:
+            return None
+        im_lock = ((lock or {}).get("packages", {}).get(f"node_modules/{paket['name']}", {}) or {}).get("version", "")
+        return (abschnitt, angabe, im_lock if SEMVER.match(im_lock) and key(im_lock) >= key(m.group(2)) else m.group(2))
+    return None
+
+
+def neue_angabe(angabe: str, neu: str) -> str:
+    """Version in der Angabe ersetzen, das Zeichen davor (^, ~ oder keines) bleibt."""
+    return ANGABE.match(angabe).group(1) + neu
+
+
+def auf_npm(name: str, version: str) -> bool | None:
+    """True/False: Version in der npm-Registry abrufbar oder nicht; None: Stand unklar (Registry nicht erreichbar)."""
+    adresse = f"{NPM_REGISTRY}/{urllib.parse.quote(name, safe='@')}/{version}"
+    try:
+        with urllib.request.urlopen(urllib.request.Request(adresse, method="GET"), timeout=20) as antwort:
+            return antwort.status == 200
+    except urllib.error.HTTPError as e:
+        return False if e.code == 404 else None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        return None
 
 
 def neue_adresse(url: str, alt: str, neu: str) -> str:
@@ -140,8 +182,15 @@ def main() -> int:
         name, quelle = paket.get("name", ""), paket.get("repo", "")
         package = json.loads(pfad.read_text(encoding="utf-8"))
         gelesen = adresse_lesen(paket, package)
+        von_npm = False
+        if not gelesen:                                   # Bezug über die npm-Registry (#188)
+            lock_pfad = ROOT / "package-lock.json"
+            lock = json.loads(lock_pfad.read_text(encoding="utf-8")) if lock_pfad.exists() else None
+            gelesen = angabe_lesen(paket, package, lock)
+            von_npm = bool(gelesen)
         if not gelesen:
-            print(f"::warning title=Pakete aus Releases::{name}: keine Release-Adresse von {quelle} in package.json.")
+            print(f"::warning title=Pakete aus Releases::{name}: weder Release-Adresse von {quelle} noch einfache "
+                  "Versionsangabe (1.2.3, ^1.2.3, ~1.2.3) in package.json.")
             continue
         _, url, alt = gelesen
         r = gh(f"repos/{quelle}/releases/latest")
@@ -155,11 +204,23 @@ def main() -> int:
             print(f"{name} {alt} ist aktuell.")
             summary(f"### {name}\n\n✓ {alt} ist aktuell.")
             continue
-        url_neu = neue_adresse(url, alt, neu)
-        datei = url_neu.rsplit("/", 1)[-1]
-        if datei not in {a.get("name") for a in release.get("assets", [])}:
-            print(f"::warning title=Pakete aus Releases::{name} {neu}: Release ohne Datei {datei} – übersprungen.")
-            continue
+        if von_npm:
+            url_neu = neue_angabe(url, neu)
+            da = auf_npm(name, neu)
+            if da is None:
+                print(f"::warning title=Pakete aus Releases::{name} {neu}: npm-Registry nicht erreichbar – übersprungen.")
+                continue
+            if not da:
+                print(f"::notice title=Pakete aus Releases::{name} {neu}: Release vorhanden, auf npm noch nicht "
+                      "abrufbar (wartet dort allenfalls auf Freigabe) – übersprungen.")
+                summary(f"### {name}\n\nℹ {neu} ist auf npm noch nicht abrufbar.")
+                continue
+        else:
+            url_neu = neue_adresse(url, alt, neu)
+            datei = url_neu.rsplit("/", 1)[-1]
+            if datei not in {a.get("name") for a in release.get("assets", [])}:
+                print(f"::warning title=Pakete aus Releases::{name} {neu}: Release ohne Datei {datei} – übersprungen.")
+                continue
         branch = f"paket/{re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')}-{neu}"
         if run("git", "ls-remote", "--heads", "origin", branch, check=False).stdout.strip():
             print(f"{name} {neu}: Branch {branch} gibt es schon – Pull Request dazu prüfen.")
@@ -181,7 +242,12 @@ def main() -> int:
             continue
         run("git", "switch", "--quiet", "-C", branch)
         roh = pfad.read_text(encoding="utf-8")
-        pfad.write_text(roh.replace(json.dumps(url), json.dumps(url_neu)), encoding="utf-8")
+        if von_npm:                                       # nur die Zeile dieses Pakets, die Angabe kann mehrfach vorkommen
+            roh = re.sub(rf"({re.escape(json.dumps(name))}\s*:\s*){re.escape(json.dumps(url))}",
+                         lambda m: m.group(1) + json.dumps(url_neu), roh)
+            pfad.write_text(roh, encoding="utf-8")
+        else:
+            pfad.write_text(roh.replace(json.dumps(url), json.dumps(url_neu)), encoding="utf-8")
         if (ROOT / "package-lock.json").exists():
             lock = run("npm", "install", "--package-lock-only", "--ignore-scripts", "--no-audit", "--no-fund", check=False)
             if lock.returncode != 0:

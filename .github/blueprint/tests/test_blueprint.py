@@ -298,6 +298,9 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(dep.count('dependency-name: "eduksx/core"'), 1, "nur bei composer, nicht bei github-actions")
         self.assertNotIn("ignore:", apply.dependabot_yml({"dependabot": cfg["dependabot"]}), "ohne [renovate] wie bisher")
         self.assertEqual(apply.renovate_pakete({}), [])
+        mit_paket = apply.dependabot_yml({"dependabot": {"oekosysteme": ["github-actions", "npm", "composer"]},
+                                          "paket_releases": {"pakete": [{"name": "@eduksx/ui", "repo": "o/ui"}]}})
+        self.assertEqual(mit_paket.count('dependency-name: "@eduksx/ui"'), 1, "#188: nur bei npm ausgenommen")
 
         class Dateien:
             def __init__(self, inhalt):
@@ -387,6 +390,21 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(p.adresse_lesen(paket, {"dependencies": {"@eduksx/ui": url}}), ("dependencies", url, "0.5.1"))
         self.assertIsNone(p.adresse_lesen(paket, {"dependencies": {"@eduksx/ui": "^1.0.0"}}), "Registry-Version")
         self.assertIsNone(p.adresse_lesen(paket, {"dependencies": {}}))
+        # #188: Bezug über die npm-Registry
+        npm = {"dependencies": {"@eduksx/ui": "^0.13.0"}}
+        self.assertEqual(p.angabe_lesen(paket, npm), ("dependencies", "^0.13.0", "0.13.0"))
+        lock = {"packages": {"node_modules/@eduksx/ui": {"version": "0.13.2"}}}
+        self.assertEqual(p.angabe_lesen(paket, npm, lock), ("dependencies", "^0.13.0", "0.13.2"), "Version aus Lockfile")
+        alt_lock = {"packages": {"node_modules/@eduksx/ui": {"version": "0.12.0"}}}
+        self.assertEqual(p.angabe_lesen(paket, npm, alt_lock)[2], "0.13.0", "veraltetes Lockfile: Angabe gilt")
+        self.assertEqual(p.angabe_lesen(paket, {"devDependencies": {"@eduksx/ui": "1.2.3"}}),
+                         ("devDependencies", "1.2.3", "1.2.3"))
+        for keine in (url, "latest", ">=1.0.0", "^1.0.0-beta.1", "1.x", "github:o/ui#v1.0.0"):
+            self.assertIsNone(p.angabe_lesen(paket, {"dependencies": {"@eduksx/ui": keine}}), keine)
+        self.assertIsNone(p.angabe_lesen(paket, {"dependencies": {}}))
+        self.assertEqual(p.neue_angabe("^0.13.0", "0.14.0"), "^0.14.0")
+        self.assertEqual(p.neue_angabe("~0.13.0", "0.14.0"), "~0.14.0")
+        self.assertEqual(p.neue_angabe("0.13.0", "0.14.0"), "0.14.0")
         self.assertEqual(p.neue_adresse(url, "0.5.1", "0.12.0"),
                          "https://github.com/o/ui/releases/download/v0.12.0/eduksx-ui-0.12.0.tgz")
         log = ("## [Unveröffentlicht]\n\n- offen `EDX-UI:x`\n\n## [0.12.0] – 2026-12-10\n\n### Geändert\n"

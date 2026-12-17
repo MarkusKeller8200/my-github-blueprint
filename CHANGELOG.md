@@ -6,6 +6,15 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+
+- **«Pakete aus Releases» erkennt auch den Bezug über npm (#188):** Steht ein Paket aus `[paket_releases] pakete` als
+  einfache Versionsangabe in `package.json` (`1.2.3`, `^1.2.3`, `~1.2.3`), vergleicht der Workflow die Version aus
+  `package-lock.json` mit dem neuesten Release des Repositorys und schlägt die neuere wie bisher als Pull Request vor:
+  CHANGELOG-Einträge seit der eigenen Version, «Übernahme nötig» obenauf. Vorgeschlagen wird eine Version erst, wenn
+  sie auf npm abrufbar ist. Die Form mit Release-Adresse bleibt unverändert. Dependabot lässt die Pakete dieser Liste
+  im npm-Block aus (`ignore`), damit kein zweiter Pull Request entsteht
+
 ## [0.13.0] – 2026-12-17
 
 ### Hinzugefügt

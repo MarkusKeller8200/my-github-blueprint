@@ -361,7 +361,9 @@ workflows_als = "kopie"
 # package.json). Dependabot erkennt sie nicht; der Workflow «Pakete aus Releases» prüft täglich das neueste Release und
 # schlägt eine neuere Version als PR vor (CHANGELOG-Einträge, «**Übernahme nötig**» oben). Leer = Workflow nicht
 # einrichten. «kennung»: Präfix der Baustein-Kennungen im CHANGELOG des Pakets (z. B. "EDX-UI"); Einträge, deren
-# Kennung im eigenen Code vorkommt, werden im PR hervorgehoben.
+# Kennung im eigenen Code vorkommt, werden im PR hervorgehoben. Seit #188 auch für Pakete aus der npm-Registry
+# ("@eduksx/ui": "^1.2.3"): gleiche PRs, vorgeschlagen wird erst, was auf npm abrufbar ist; Dependabot lässt die Pakete
+# dieser Liste aus.
 # Beispiel: pakete = [{ name = "@eduksx/ui", repo = "MarkusKeller8200/EduKSX-UI", kennung = "EDX-UI" }]
 pakete = []
 
