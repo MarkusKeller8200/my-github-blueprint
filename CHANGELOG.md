@@ -18,6 +18,16 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   `pages.yml` wird beim Update ersetzt (`templates/frueher/`). Ausschalten: `[pages] einstellungen = false`. Die Seite
   ist öffentlich, auch bei privaten Repositorys
 
+### Behoben
+
+- **Kein neues `BLUEPRINT_ADMIN_TOKEN` beim Einrichten jedes Repositorys (#168):** `apply.py` prüft als
+  Eigentümer:in, ob das Secret im Projekt steht (nur Namen, nie Werte). Steht es dort, kommt kein Hinweis zum Token,
+  nur «Workflow starten»; fehlt es, nennt `apply.py` den direkten Link und verlangt das bestehende Token, kein neues.
+  Ist die Umgebungsvariable `BLUEPRINT_ADMIN_TOKEN` bzw. `BLUEPRINT_MELDE_TOKEN` gesetzt, trägt `apply.py` das
+  fehlende Secret selbst ein (`gh secret set`, Wert nur über die Standardeingabe). Hinweise in «Einstellungen
+  anwenden» und «Konformität prüfen», CHECKLISTE.md, ANLEITUNG-EINSTELLUNGEN.md (Teil A nur einmal, Token im
+  Passwortmanager ablegen) und die KI-Anweisungen entsprechend angepasst
+
 ### Geändert
 
 - **Abschluss eines Chats oder Threads (#163):** Ist alles erledigt, führt der Agent die Übergabedatei

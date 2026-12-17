@@ -13,6 +13,11 @@ den Workflow.
 
 ## A · Token erzeugen (einmalig, gilt für mehrere Repositorys)
 
+> **Token schon vorhanden?** Dann Teil A überspringen und nur Teil B im neuen Repository erledigen – ein neues Token
+> braucht es nur, wenn noch keins existiert oder es abgelaufen ist. Gilt das Token nur für ausgewählte Repositorys,
+> beim Token unter «Repository access» das neue Repository ergänzen (Token bearbeiten, nicht neu erzeugen).
+> `apply.py` prüft als Eigentümer:in, ob das Secret im Projekt steht, und meldet nur dann etwas, wenn es fehlt (#168).
+
 1. GitHub → Profilbild → **Settings** → **Developer settings** → **Personal access tokens** → **Fine-grained
    tokens** → **Generate new token** (direkt: https://github.com/settings/personal-access-tokens/new).
 2. Ausfüllen:
@@ -29,7 +34,8 @@ den Workflow.
      Hinweis: Der Blueprint verbietet dem `GITHUB_TOKEN` bewusst, Pull Requests anzulegen und zu genehmigen.
    - «CodeQL erweitert» liest mit demselben Secret die Einstellung «Standard-Setup» (Administration: Read genügt).
    - «Metadata: Read» setzt GitHub automatisch; alles andere bleibt «No access».
-4. **Generate token** → Token **sofort kopieren** (wird nur einmal angezeigt). Nirgends sonst ablegen.
+4. **Generate token** → Token **sofort kopieren** (wird nur einmal angezeigt) und im Passwortmanager ablegen –
+   sonst lässt es sich in weiteren Repositorys nicht als Secret eintragen. Nie in einer Datei oder im Repository.
 
 ## B · Secret im Projekt eintragen (je Repository)
 
@@ -39,6 +45,11 @@ den Workflow.
 
 Persönliche Konten haben keine kontoweiten Secrets: das Secret in jedem Repository eintragen (gleiches Token,
 sofern es dafür freigegeben ist). Bei Organisationen geht auch ein Organisations-Secret.
+
+**Mit apply.py (ab 0.13.0):** Ist beim lokalen Lauf als Eigentümer:in die Umgebungsvariable `BLUEPRINT_ADMIN_TOKEN`
+(bzw. `BLUEPRINT_MELDE_TOKEN`) gesetzt und fehlt das Secret im Projekt, trägt `apply.py` es selbst ein («gh secret
+set», Wert nur über die Standardeingabe, nie in Ausgabe oder Datei). Fehlt das Secret und ist keine Variable gesetzt,
+nennt `apply.py` den direkten Link; steht es schon im Projekt, kommt kein Hinweis.
 
 ## C · Workflow testen
 
