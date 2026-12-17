@@ -659,6 +659,9 @@ def arbeitsweise_section(cfg: dict) -> str:
         "sie, nicht nachfragen, sondern auf die Antwort warten; eine Antwort unter einer Kachel gilt für genau "
         "diese Frage.",
         "- Neue Issues starten mit `triage`; umgesetzt wird erst nach Freigabe.",
+        "- Dokumente (Claude Docs und Markdown-Dateien im Chat oder im Repository) mit Punkten, Massnahmen oder "
+        "Entscheiden erhalten an jedem Punkt einen Status: Offen, In Arbeit, Im Test, Erledigt. «Erledigt» ist grün "
+        "(im Doc als Dropdown «Status», in Markdown als Status-Spalte oder -Vermerk).",
         "", ARBEIT_END])
 
 
