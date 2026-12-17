@@ -15,6 +15,13 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   Benutzer «app», Healthcheck (Web über `HEALTH_URL`, Worker und Scheduler über eine Herzschlag-Datei) und ein
   Entrypoint für die Rollen web, worker und scheduler (`WEB_BEFEHL`, `WORKER_BEFEHL`, `SCHEDULER_BEFEHL`). Das Konzept
   «ein Image je Modul» bleibt; die Module bauen mit `FROM …-basis@sha256:…` darauf auf
+- **Abschnitt «Arbeitsweise» in CLAUDE.md (#176):** Neu `[agenten] arbeitsweise` (Standard `true`). CLAUDE.md erhält
+  zwischen den Marken `blueprint:arbeitsweise` die Grundsätze in fester Reihenfolge (Konzepte, Datenschutz,
+  Bedienbarkeit, Geschwindigkeit, Wartbarkeit) und die Regeln zur Zusammenarbeit: Schweizer Schreibweise, Tokenkosten
+  mitdenken, Fragen und Entscheide als Kachel mit Empfehlung und der Option «Eigener Text» (auch für Mergen, Abhaken
+  im Test und Schliessen), neue Issues mit `triage`. Mit `architektur_repo` nennt der Abschnitt das
+  Architektur-Repository. `apply.py` bzw. der Update-PR führt den Abschnitt auch in bestehenden, angepassten
+  CLAUDE.md nach; der übrige Text bleibt. Der Blueprint selbst hat neu eine `CLAUDE.md`
 - **Workflows als Referenz statt Kopie (#165):** Neu `[aktualisieren] workflows_als = "referenz"`. Statt der Kopien
   erhält das Projekt je Workflow einen kurzen Aufruf (`workflow_call`), gepinnt auf den Commit des Blueprints, mit
   denselben Auslösern und Rechten; der aufgerufene Workflow holt die Skripte aus demselben Commit. Der Update-PR ändert

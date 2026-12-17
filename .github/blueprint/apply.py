@@ -379,6 +379,8 @@ def features(cfg: dict) -> set[str]:
         on.add("uebergabe")
     if ag.get("konzepte", True):
         on.add("konzepte")
+    if ag.get("arbeitsweise", True):
+        on.add("arbeitsweise")
     if ag.get("team", False):
         on.add("team")
         on.update(f"rolle:{r}" for r in team_rollen(cfg))
@@ -620,12 +622,42 @@ def extra_context(cfg: dict, repo: str, root: Path | None, langs: list[str], tp:
                               "Orte nachführen.") if ag.get("projekt_kopie", False) else "",
         "sprache_name": LANG_NAMES.get(sprache.split("-")[0], sprache),
         "umgebungen_abschnitt": environments_section(cfg, a, envs),
+        "claude_arbeitsweise": ("\n\n" + arbeitsweise_section(cfg)) if "arbeitsweise" in feat else "",
         "claude_team": ("\n\n" + team_section(cfg, feat)) if "team" in feat else "",
     }
 
 
 TEAM_START, TEAM_END = "<!-- blueprint:team -->", "<!-- /blueprint:team -->"
 AGENT_TEAM_VAR = "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS"
+ARBEIT_START, ARBEIT_END = "<!-- blueprint:arbeitsweise -->", "<!-- /blueprint:arbeitsweise -->"
+
+
+def arbeitsweise_section(cfg: dict) -> str:
+    """Abschnitt «Arbeitsweise» in CLAUDE.md (agenten.arbeitsweise): Grundsätze, Rückfragen als Kachel, Freigabe."""
+    wer = cfg.get("projekt", {}).get("verantwortlich", "Projektverantwortliche:r")
+    arch = architektur_repo(cfg)
+    konzept = (f"Jede Umsetzung folgt einem geprüften Konzept im Architektur-Repository `{arch}`; Abweichungen "
+               "laufen immer über dieses Repository." if arch else "Jede Umsetzung folgt einem geprüften Konzept.")
+    deutsch = str(cfg.get("projekt", {}).get("sprache", "de")).lower().startswith("de")
+    return "\n".join([
+        ARBEIT_START, "", "## Arbeitsweise", "", "Grundsätze, in dieser Reihenfolge:", "",
+        f"1. **Konzepte** haben den höchsten Wert. {konzept}",
+        "2. **Datenschutz:** IDG Kanton Zürich, Datenminimierung, keine Personendaten in öffentlichen Repositorys "
+        "oder Issues.",
+        "3. **Bedienbarkeit.**",
+        "4. **Geschwindigkeit** der Anwendung und der Dev- und Test-Builds.",
+        "5. **Wartbarkeit.**",
+        "",
+        *(["- Schweizer Schreibweise: ss statt ß, «Guillemets»."] if deutsch else []),
+        "- Tokenkosten mitdenken: Code von günstigeren Agenten lesen lassen, nur Befunde in den Hauptchat holen.",
+        "- Fragen und Entscheide immer als Kachel stellen (Entscheidkarte zum Antippen), mit möglichst vielen "
+        "sinnvollen Optionen (bis vier) und immer einer markierten Empfehlung. Das gilt auch für: PR mergen, Issue "
+        "im Test abhaken, Issue schliessen.",
+        f"- Jede Kachel enthält die Option «Eigener Text» (eine der vier Optionen dafür reservieren). Wählt {wer} "
+        "sie, nicht nachfragen, sondern auf die Antwort warten; eine Antwort unter einer Kachel gilt für genau "
+        "diese Frage.",
+        "- Neue Issues starten mit `triage`; umgesetzt wird erst nach Freigabe.",
+        "", ARBEIT_END])
 
 
 def team_section(cfg: dict, feat: set[str]) -> str:
@@ -698,6 +730,27 @@ def apply_team(cfg: dict, root: Path, ctx: dict[str, str], rep: Report) -> None:
     """CLAUDE.md-Abschnitt «Entwicklungsteam» nachführen und Agent Teams in .claude/settings.json einschalten."""
     feat = features(cfg)
     claude = root / "CLAUDE.md"
+    if claude.exists():                              # Abschnitt «Arbeitsweise» steht vor dem Entwicklungsteam
+        text = claude.read_text(encoding="utf-8")
+        has = ARBEIT_START in text and ARBEIT_END in text
+        pattern = r"\n*" + re.escape(ARBEIT_START) + r".*?" + re.escape(ARBEIT_END)
+        if "arbeitsweise" in feat:
+            section = arbeitsweise_section(cfg)
+            if has:
+                new = re.sub(pattern, lambda _m: "\n\n" + section, text, flags=re.S)
+            elif TEAM_START in text:
+                kopf, rest = text.split(TEAM_START, 1)
+                new = kopf.rstrip() + "\n\n" + section + "\n\n" + TEAM_START + rest
+            else:
+                new = text.rstrip() + "\n\n" + section + "\n"
+            what = "aktualisiert" if has else "ergänzt"
+        else:
+            new = re.sub(pattern, "", text, flags=re.S).rstrip() + "\n" if has else text
+            what = "entfernt (agenten.arbeitsweise = false)"
+        if new != text:
+            rep.do(f"CLAUDE.md: Abschnitt «Arbeitsweise» {what}")
+            if not rep.dry:
+                claude.write_text(new, encoding="utf-8")
     if claude.exists():
         text = claude.read_text(encoding="utf-8")
         has = TEAM_START in text and TEAM_END in text
