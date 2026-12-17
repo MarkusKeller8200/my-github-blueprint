@@ -5,6 +5,7 @@
     python3 .github/blueprint/ci_plan.py codeql       aktiv? Sprachen (erkannt oder konfiguriert), Build-Modus, Runner; nur Doku?
     python3 .github/blueprint/ci_plan.py installer    Installer bauen? Betriebssysteme, Bau-Befehl, hochzuladende Dateien
     python3 .github/blueprint/ci_plan.py nur-doku     nur Doku geändert? (Baustein für eigene Test-Workflows, #157)
+    python3 .github/blueprint/ci_plan.py container    Container-Images (Basis-Image und Module), signieren? (#166)
 
 In GitHub Actions werden die Werte nach $GITHUB_OUTPUT geschrieben, sonst nur angezeigt. Die Workflows selbst
 bleiben unverändert; was passiert, steht allein in [ci] bzw. [codeql] der Konfiguration. Vorgaben je nach
@@ -204,6 +205,30 @@ def plan_installer(cfg: dict, ev: dict) -> dict:
             "herkunft": "true" if herkunftsnachweis(cfg) else "false"}
 
 
+def plan_container(cfg: dict, ev: dict) -> dict:
+    """Container-Images (#166): gemeinsames Basis-Image (docker/basis/) und Module aus [container] images."""
+    c = cfg.get("container", {})
+    out = {"aktiv": "false", "matrix": json.dumps({"include": []}), "grund": "", "signieren": "false"}
+    if not c.get("aktiv", False):
+        out["grund"] = "[container] aktiv = false"
+        return out
+    include = [{"name": "basis", "dockerfile": "docker/basis/Dockerfile", "kontext": "docker/basis"}] \
+        if c.get("basis", False) else []
+    for img in c.get("images", []) or []:
+        name = str(img.get("name", "")).strip()
+        if not re.fullmatch(r"[a-z0-9][a-z0-9._-]*", name):
+            out["grund"] = f"[container] images: Name «{name}» ungültig (Kleinbuchstaben, Ziffern, . _ -)"
+            out["fehler"] = "true"
+            return out
+        include.append({"name": name, "dockerfile": str(img.get("dockerfile", "Dockerfile")),
+                        "kontext": str(img.get("kontext", "."))})
+    if not include:
+        out["grund"] = "[container] weder basis = true noch images"
+        return out
+    return {"aktiv": "true", "grund": "", "matrix": json.dumps({"include": include}),
+            "signieren": "true" if c.get("signieren", True) else "false"}
+
+
 def herkunftsnachweis(cfg: dict) -> bool:
     """Herkunftsnachweis (Build Provenance) für Installer: auto = bei öffentlichen Repositorys (privat braucht GitHub
     Enterprise Cloud)."""
@@ -328,7 +353,8 @@ def write_outputs(values: dict) -> None:
 
 
 def main(argv: list[str]) -> int:
-    plans = {"pruefungen": plan_pruefungen, "codeql": plan_codeql, "installer": plan_installer, "nur-doku": plan_nur_doku}
+    plans = {"pruefungen": plan_pruefungen, "codeql": plan_codeql, "installer": plan_installer, "nur-doku": plan_nur_doku,
+             "container": plan_container}
     if not argv or argv[0] not in plans:
         print(__doc__)
         return 1

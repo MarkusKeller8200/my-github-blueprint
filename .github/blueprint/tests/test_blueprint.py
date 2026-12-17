@@ -2151,6 +2151,42 @@ class Ziel(unittest.TestCase):
         self.assertEqual((wf / "issue-status.yml").read_bytes(), (SOURCE / ".github/workflows/issue-status.yml").read_bytes())
         self.assertEqual(k.check_referenz(apply.load_config(path), k.LocalFiles(self.root), stand)["status"], k.NA)
 
+    def test_container_basis_image(self):
+        """#166: [container] – Workflow container.yml (Push, cosign, Herkunftsnachweis, nicht root) und, mit basis,
+        das Basis-Image docker/basis/ mit eigenem Benutzer, Healthcheck und Entrypoint für web, worker, scheduler."""
+        import ci_plan  # noqa: E402
+        self.start("web")
+        self.apply()
+        self.assertFalse((self.root / ".github/workflows/container.yml").exists(), "ohne [container] nichts")
+        path = self.root / ".github" / "blueprint.toml"
+        text = start.set_value(path.read_text(encoding="utf-8"), "container", "aktiv", True)
+        path.write_text(start.set_value(text, "container", "basis", True), encoding="utf-8")
+        self.apply()
+        wf = (self.root / ".github/workflows/container.yml").read_text(encoding="utf-8")
+        self.assertRegex(wf, r"sigstore/cosign-installer@[0-9a-f]{40} # v")
+        self.assertIn('cosign sign --yes "${IMAGE}@${DIGEST}"', wf)
+        self.assertIn("{{.Config.User}}", wf, "Docker-Format bleibt (kein Platzhalter)")
+        self.assertIn("id-token: write", wf)
+        basis = self.root / "docker" / "basis"
+        docker = (basis / "Dockerfile").read_text(encoding="utf-8")
+        self.assertIn("USER app:app", docker)
+        self.assertIn("HEALTHCHECK", docker)
+        self.assertIn('ENTRYPOINT ["/usr/local/bin/entrypoint"]', docker)
+        self.assertNotIn("{{", docker)
+        entry = (basis / "entrypoint.sh").read_text(encoding="utf-8")
+        for rolle in ("web) befehl=\"${WEB_BEFEHL", "worker) befehl", "scheduler) befehl"):
+            self.assertIn(rolle, entry)
+        self.assertTrue((basis / "healthcheck.sh").exists())
+        cfg = {"container": {"aktiv": True, "basis": True, "images": [{"name": "web"}, {"name": "worker", "dockerfile":
+               "docker/worker/Dockerfile", "kontext": "."}]}}
+        plan = ci_plan.plan_container(cfg, {})
+        self.assertEqual(plan["aktiv"], "true")
+        self.assertEqual([m["name"] for m in json.loads(plan["matrix"])["include"]], ["basis", "web", "worker"])
+        self.assertEqual(json.loads(plan["matrix"])["include"][1]["dockerfile"], "Dockerfile")
+        self.assertEqual(ci_plan.plan_container({"container": {"aktiv": True, "images": [{"name": "Web App"}]}}, {})
+                         .get("fehler"), "true")
+        self.assertEqual(ci_plan.plan_container({}, {})["aktiv"], "false")
+
     def test_agent_team(self):
         self.start("web")
         self.apply()
