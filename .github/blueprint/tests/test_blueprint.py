@@ -427,6 +427,23 @@ class Einzelteile(unittest.TestCase):
             (Path(tmp) / "node_modules").mkdir()
             (Path(tmp) / "node_modules" / "b.js").write_text("EDX-UI:dialog", encoding="utf-8")
             self.assertEqual(p.kennungen_im_code("EDX-UI", Path(tmp)), {"button"})
+        # #192: Ordner je Paket
+        self.assertEqual(p.ordner_lesen(paket), "")
+        self.assertEqual(p.ordner_lesen({**paket, "ordner": "./"}), "")
+        self.assertEqual(p.ordner_lesen({**paket, "ordner": "testplattform-dev/"}), "testplattform-dev")
+        self.assertEqual(p.ordner_lesen({**paket, "ordner": "a\\b"}), "a/b")
+        for falsch in ("../x", "a/../b", "C:/x"):
+            self.assertIsNone(p.ordner_lesen({**paket, "ordner": falsch}), falsch)
+        self.assertEqual(p.ordner_lesen({**paket, "ordner": "/abs"}), "abs", "führender Schrägstrich = ab Repository")
+        # #195: nur im gelesenen Abschnitt ersetzen, peerDependencies bleiben
+        roh = ('{\n  "dependencies": {\n    "@eduksx/ui": "^0.13.0",\n    "x": "1.0.0"\n  },\n'
+               '  "peerDependencies": {\n    "@eduksx/ui": "^0.13.0"\n  }\n}\n')
+        neu = p.im_abschnitt_ersetzen(roh, "dependencies", "@eduksx/ui", "^0.13.0", "^0.14.0")
+        self.assertEqual(neu, roh.replace('"^0.13.0",', '"^0.14.0",', 1))
+        self.assertIn('"peerDependencies": {\n    "@eduksx/ui": "^0.13.0"', neu)
+        neu = p.im_abschnitt_ersetzen(roh, "peerDependencies", "@eduksx/ui", "^0.13.0", "^0.14.0")
+        self.assertIn('"dependencies": {\n    "@eduksx/ui": "^0.13.0"', neu)
+        self.assertEqual(p.im_abschnitt_ersetzen(roh, "devDependencies", "@eduksx/ui", "^0.13.0", "^0.14.0"), roh)
 
     def test_aktualisieren_pr(self):
         import aktualisieren as a
@@ -448,6 +465,71 @@ class Einzelteile(unittest.TestCase):
         self.assertIn("README.md weicht ab", text)
         self.assertIn("Workflow-Dateien sind nicht dabei", text)
         self.assertNotIn("Workflow-Dateien sind nicht dabei", a.pr_text("0.2.0", "0.4.0", "o/bp", "", ausgabe, True))
+
+    def test_variablen_nachfuehren(self):
+        """#193: [[variablen]] anlegen und nachführen, geheime Namen ablehnen, nicht gelistete Variablen bleiben."""
+        import advanced
+        import apply
+        self.assertTrue(advanced.geheimer_name("NPM_TOKEN"))
+        self.assertTrue(advanced.geheimer_name("api_key"))
+        self.assertTrue(advanced.geheimer_name("DB_PASSWORD"))
+        self.assertFalse(advanced.geheimer_name("NPM_VEROEFFENTLICHEN"))
+        self.assertFalse(advanced.geheimer_name("APP_URL"))
+        self.assertEqual(advanced.variable_aktion("1", {}, "A"), "anlegen")
+        self.assertEqual(advanced.variable_aktion("1", {"A": "0"}, "A"), "aendern")
+        self.assertEqual(advanced.variable_aktion("1", {"A": "1"}, "A"), "")
+        aufrufe = []
+
+        def fake_gh(*args, input_json=None):
+            aufrufe.append((args, input_json))
+            if args[0].endswith("?per_page=100"):
+                return {"variables": [{"name": "NPM_VEROEFFENTLICHEN", "value": "false"},
+                                      {"name": "FREMD", "value": "x"}]}
+            return None
+        original = advanced._gh
+        advanced._gh = fake_gh
+        try:
+            cfg = {"variablen": [{"name": "NPM_VEROEFFENTLICHEN", "wert": "true", "bereich": "actions"},
+                                 {"name": "NEU", "wert": "1"},
+                                 {"name": "NPM_TOKEN", "wert": "geheim"},
+                                 {"name": "GITHUB_X", "wert": "1"}]}
+            rep = apply.Report(True)
+            advanced.variables(cfg, "o/r", rep)
+            self.assertFalse([a for a, _ in aufrufe if a[0] == "-X"], "Probelauf schreibt nichts")
+            self.assertTrue(any("«false» → «true»" in d for d in rep.done()))
+            self.assertTrue(any("Variable NEU" in d for d in rep.done()))
+            self.assertTrue(any("NPM_TOKEN" in w and "abgelehnt" in w for w in rep.warnings))
+            self.assertTrue(any("GITHUB_X" in w for w in rep.warnings))
+            aufrufe.clear()
+            advanced.variables(cfg, "o/r", apply.Report(False))
+            schreiben = [(a[1], a[2], j) for a, j in aufrufe if a[0] == "-X"]
+            self.assertIn(("PATCH", "repos/o/r/actions/variables/NPM_VEROEFFENTLICHEN",
+                           {"name": "NPM_VEROEFFENTLICHEN", "value": "true"}), schreiben)
+            self.assertIn(("POST", "repos/o/r/actions/variables", {"name": "NEU", "value": "1"}), schreiben)
+            self.assertEqual(len(schreiben), 2, "FREMD bleibt, NPM_TOKEN nie")
+        finally:
+            advanced._gh = original
+
+    def test_jobs_ohne_timeout(self):
+        """#194: Konformität nennt Jobs ohne timeout-minutes (Hinweis); Blueprint-Workflows haben alle ein Zeitlimit."""
+        import glob
+        import konformitaet as k
+        text = ("on: push\njobs:\n  a:\n    runs-on: x\n\n    # Kommentar\n    steps:\n      - run: y\n"
+                "        timeout-minutes: 3\n  b:\n    timeout-minutes: 5\n    runs-on: x\n"
+                "  c:\n    uses: o/r/.github/workflows/x.yml@abc\nenv:\n  d: 1\n")
+        self.assertEqual(k.jobs_ohne_timeout(text), ["a"], "Zeitlimit eines Schritts zählt nicht")
+        self.assertEqual(k.jobs_ohne_timeout("name: x\n"), [])
+        for f in glob.glob(str(SOURCE / ".github/workflows/*.yml")) + glob.glob(str(BP / "templates/workflows/*.yml")):
+            self.assertEqual(k.jobs_ohne_timeout(Path(f).read_text(encoding="utf-8")), [], f)
+
+        class Dateien:
+            def __init__(self, d): self.d = d
+            def listdir(self, rel): return sorted(self.d)
+            def read(self, rel): return self.d.get(rel.rsplit("/", 1)[-1])
+        r = k.check_timeout(Dateien({"ci.yml": text}))
+        self.assertEqual(r["status"], k.NA)
+        self.assertIn("ci.yml: a", r["hinweis"])
+        self.assertEqual(k.check_timeout(Dateien({"ci.yml": "jobs:\n  b:\n    timeout-minutes: 5\n"}))["status"], k.BESTANDEN)
 
     def test_konfiguration_schema(self):
         """#143: Tippfehler und falsche Typen in blueprint.toml fallen auf, auskommentierte Schlüssel sind bekannt."""
@@ -2436,6 +2518,32 @@ class Ziel(unittest.TestCase):
         finally:
             release.gh = original
         self.assertEqual(calls[0], ("workflow", "run", "paket", "--ref", "main", "-f", "tag=v1.2.3"))
+
+    def test_release_lockfile(self):
+        """#191: release.py set führt package-lock.json nach, check meldet Abweichungen."""
+        import json as js
+        import tempfile
+        sys.path.insert(0, str(BP))
+        import release  # noqa: E402
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cfg = {"versionierung": {"datei": "package.json"}}
+            (root / "package.json").write_text('{\n  "name": "ui",\n  "version": "0.14.0-beta.1"\n}\n', encoding="utf-8")
+            self.assertIsNone(release.lockfile(cfg, root), "ohne Lockfile")
+            lock = root / "package-lock.json"
+            lock.write_text(js.dumps({"name": "ui", "version": "0.12.0", "lockfileVersion": 3, "requires": True,
+                                      "packages": {"": {"name": "ui", "version": "0.12.0"},
+                                                   "node_modules/a": {"version": "1.0.0"}}}, indent=2) + "\n",
+                            encoding="utf-8")
+            self.assertEqual(release.lockfile(cfg, root), lock)
+            self.assertEqual(release.lockfile_versionen(lock), ("0.12.0", "0.12.0"))
+            self.assertTrue(release.lockfile_setzen(lock, "0.14.0"))
+            daten = js.loads(lock.read_text(encoding="utf-8"))
+            self.assertEqual((daten["version"], daten["packages"][""]["version"]), ("0.14.0", "0.14.0"))
+            self.assertEqual(daten["packages"]["node_modules/a"]["version"], "1.0.0", "Abhängigkeiten bleiben")
+            self.assertTrue(lock.read_text(encoding="utf-8").endswith("}\n"))
+            self.assertFalse(release.lockfile_setzen(lock, "0.14.0"), "schon nachgeführt")
+            self.assertIsNone(release.lockfile({"versionierung": {"datei": "VERSION"}}, root))
 
     def test_release_ohne_versionsdatei(self):
         self.start("web")

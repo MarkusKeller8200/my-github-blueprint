@@ -4,7 +4,7 @@ Stand: **2026-12-17 (10:15)** – finale Version 0.13.0 (Freigabe Markus 17.12.)
 abgehakt und geschlossen. Nach dem Release legt `release.yml` den nächsten Meilenstein an.
 Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach wird er geschlossen.
 
-## Nachtrag 17.12.2026 (18:40) – 0.14.0-beta.2 (#185, #187, #190)
+## Nachtrag 17.12.2026 (19:15) – 0.14.0-beta.2 (#185, #187, #190–#195)
 
 - Markus nahm #185, #188 und #190 zusätzlich in Meilenstein 0.14.0 auf, damit nicht gleich wieder eine Version nötig
   ist. Status: Erledigt.
@@ -15,6 +15,11 @@ Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach 
   anlegt; Hinweis bei fehlendem `BLUEPRINT_SKILLS_TOKEN`. Status: Im Test (Entwurfs-PR).
 - #190: `release.py` zählt offene Issues im Meilenstein selbst statt `open_issues` von GitHub. Status: Im Test
   (Entwurfs-PR).
+- #191 (`release.py set` führt package-lock.json nach), #192 (`ordner` je Paket), #193 (`[[variablen]]` nachführen,
+  geheime Namen abgelehnt), #194 (Konformität: Jobs ohne `timeout-minutes`), #195 (nur gelesener Abschnitt,
+  peerDependencies bleiben – Entscheid KI, änderbar): auf Markus' Wunsch gleich mit umgesetzt. Status: Im Test
+  (Entwurfs-PR #196).
+- Nach dem Merge alle Issues des Meilensteins 0.14.0 auf `_3 Beta-Test` setzen (Wunsch Markus). Status: Offen.
 - Finale 0.14.0 erst nach Test und ausdrücklicher Freigabe. Status: Offen.
 
 ## Nachtrag 17.12.2026 (18:15) – Pakete aus Releases und npm (#188)

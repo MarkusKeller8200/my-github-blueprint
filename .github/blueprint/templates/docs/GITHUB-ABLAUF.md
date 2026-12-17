@@ -247,6 +247,11 @@ Der Pages-Ordner (`[pages] ordner`, z. B. `site/**`) zählt ebenfalls als Doku, 
 und der Grund steht in der Zusammenfassung. Ein übersprungener Job zählt für die Pflichtprüfung als erfolgreich.
 Zeitplan und «Run workflow» prüfen immer alles. Fehlt der Schritt, meldet «Konformität prüfen» einen Hinweis.
 
+**Regel – Zeitlimit je Job:** Jeder Job hat `timeout-minutes` (z. B. 15 für Tests, 5 für kleine Aufgaben). Ohne
+Zeitlimit bricht GitHub einen hängenden Schritt erst nach 6 Stunden ab und blockiert so Runner und Merge. «Konformität
+prüfen» nennt Jobs ohne Zeitlimit als Hinweis; Aufrufe wiederverwendbarer Workflows (`uses:` auf Job-Ebene) sind
+ausgenommen.
+
 ```yaml
 jobs:
   plan:

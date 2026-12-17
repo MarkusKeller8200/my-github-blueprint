@@ -138,6 +138,35 @@ def write_version(cfg: dict, version: str) -> None:
     path.write_text(version + "\n", encoding="utf-8")
 
 
+def lockfile(cfg: dict, root: Path = ROOT) -> Path | None:
+    """package-lock.json neben einer package.json als Versionsdatei (#191); sonst None."""
+    path = version_file(cfg, root)
+    lock = path.with_name("package-lock.json")
+    return lock if path.name == "package.json" and lock.exists() else None
+
+
+def lockfile_versionen(lock: Path) -> tuple[str, str]:
+    """(oberste «version», packages[""].version) aus package-lock.json."""
+    daten = json.loads(lock.read_text(encoding="utf-8"))
+    return str(daten.get("version", "")), str((daten.get("packages") or {}).get("", {}).get("version", ""))
+
+
+def lockfile_setzen(lock: Path, version: str) -> bool:
+    """Version in package-lock.json nachführen (#191), Format wie npm (2 Leerzeichen, Zeilenende); True = geändert."""
+    text = lock.read_text(encoding="utf-8")
+    daten = json.loads(text)
+    vorher = json.dumps(daten)
+    if "version" in daten:
+        daten["version"] = version
+    wurzel = (daten.get("packages") or {}).get("")
+    if isinstance(wurzel, dict) and "version" in wurzel:
+        wurzel["version"] = version
+    if json.dumps(daten) == vorher:
+        return False
+    lock.write_text(json.dumps(daten, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    return True
+
+
 # --- SemVer und CHANGELOG ------------------------------------------------------------------------------------
 
 def key(v: str):
@@ -446,6 +475,10 @@ def check(cfg: dict) -> list[str]:
     text = changelog()
     if not SEMVER.match(version):
         errors.append(f"{version_file(cfg).name}: «{version}» ist keine gültige Version.")
+    if (lock := lockfile(cfg)) is not None:
+        for wert in sorted({v for v in lockfile_versionen(lock) if v and v != version}):
+            errors.append(f"package-lock.json: Version {wert} statt {version} wie in package.json – "
+                          "«release.py set» bzw. «npm install --package-lock-only» nachführen (#191).")
     if UNRELEASED not in text:
         errors.append("CHANGELOG.md: Abschnitt «## [Unveröffentlicht]» fehlt.")
     elif SEMVER.match(version) and "-" not in version and f"## [{version}]" not in text and git("tag", "-l", "v[0-9]*"):
@@ -523,6 +556,9 @@ def set_version(cfg: dict, version: str, commit: bool) -> None:
         write_version(cfg, version)
         print(f"✓ {version_file(cfg).name}: {current} → {version}")
     files = [str(version_file(cfg).relative_to(ROOT)), "CHANGELOG.md"]
+    if (lock := lockfile(cfg)) is not None and lockfile_setzen(lock, version):
+        files.append(str(lock.relative_to(ROOT)))
+        print(f"✓ {lock.name}: {version}")
     if update_security(version):
         files.append("SECURITY.md")
         print(f"✓ SECURITY.md: unterstützte Versionen ab {version.rsplit('.', 1)[0]}.x")
