@@ -1,0 +1,13 @@
+name: Blueprint-Skripte
+description: >-
+  Stellt die Skripte des GitHub-Blueprints (.github/blueprint/*.py) im Stand dieser Referenz bereit (#165). Für eigene
+  Workflows eines Projekts, z. B. einen eigenen Release-Workflow, der «release.py regel-pruefen» aufruft. Nach dem
+  Checkout verwenden und auf denselben Commit pinnen wie die übrigen Blueprint-Workflows.
+runs:
+  using: composite
+  steps:
+    - name: Skripte nach .github/blueprint kopieren
+      shell: bash
+      run: |
+        mkdir -p .github/blueprint
+        cp "$GITHUB_ACTION_PATH"/../../blueprint/*.py .github/blueprint/

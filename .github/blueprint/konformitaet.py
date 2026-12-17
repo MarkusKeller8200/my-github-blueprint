@@ -668,6 +668,41 @@ def check_doku_plan(cfg: dict, files, pflicht: list[str]) -> dict:
     return _result("Blueprint", regel, BESTANDEN, ", ".join(eigene))
 
 
+REFERENZ_UNTERSTUETZT = ("issue-status.yml", "issue-milestone.yml", "milestone-admin.yml", "branch-aufraeumen.yml",
+                         "aufraeumen.yml", "fremdkomponenten.yml", "konformitaet.yml", "einstellungen.yml",
+                         "paket-releases.yml", "codeql-erweitert.yml", "release.yml")   # wie apply.REFERENZ_WORKFLOWS
+
+
+def check_referenz(cfg: dict, files, stand: list[str]) -> dict:
+    """Workflows als Referenz (#165): Aufrufe zeigen auf den Blueprint-Commit in .github/blueprint/VERSION; bei
+    [aktualisieren] workflows_als = "referenz" ist keiner der unterstützten Workflows mehr eine Kopie."""
+    regel = "Workflows als Referenz auf dem Blueprint-Stand"
+    referenz = str(cfg.get("aktualisieren", {}).get("workflows_als", "kopie") or "kopie").strip().lower() == "referenz"
+    aufrufe, kopien = {}, []
+    for name in files.listdir(".github/workflows"):
+        if not name.endswith((".yml", ".yaml")):
+            continue
+        text = files.read(f".github/workflows/{name}") or ""
+        m = re.search(r"(?m)^\s+uses:\s*[\w.-]+/[\w.-]+/\.github/workflows/([\w.-]+)@([0-9a-f]{7,40})", text)
+        if m and "GitHub-Blueprint (#165)" in text:
+            aufrufe[name] = m.group(2)
+        elif name in REFERENZ_UNTERSTUETZT:
+            kopien.append(name)
+    if not aufrufe and not referenz:
+        return _result("Blueprint", regel, NA, "Workflows als Kopie ([aktualisieren] workflows_als = \"kopie\")")
+    commit = stand[1] if len(stand) > 1 else ""
+    falsch = sorted(n for n, c in aufrufe.items() if not commit or not (c.startswith(commit) or commit.startswith(c)))
+    befunde = []
+    if falsch:
+        befunde.append(f"{', '.join(falsch[:4])} {'zeigt' if len(falsch) == 1 else 'zeigen'} nicht auf den Stand "
+                       f"{' '.join(stand) or '–'}")
+    if referenz and kopien:
+        befunde.append(f"noch als Kopie: {', '.join(sorted(kopien)[:4])}" + (" …" if len(kopien) > 4 else ""))
+    if befunde:
+        return _result("Blueprint", regel, NICHT, "; ".join(befunde) + " – apply.py --aktualisieren")
+    return _result("Blueprint", regel, BESTANDEN, f"{len(aufrufe)} Workflows als Referenz auf {commit}")
+
+
 def check_blueprint(cfg: dict | None, files, public: bool, blueprint_version: str) -> list[dict]:
     g = "Blueprint"
     if cfg is None:
@@ -711,6 +746,7 @@ def check_blueprint(cfg: dict | None, files, public: bool, blueprint_version: st
                            ("paths-ignore in " + ", ".join(ignore) + " – fehlt der Lauf, blockiert die Pflichtprüfung den "
                             "Merge; Doku-Änderungen im Job überspringen (docs/GITHUB-ABLAUF.md §6, #63)") if ignore else ""))
     out.append(check_doku_plan(cfg, files, pflicht))
+    out.append(check_referenz(cfg, files, stand))
     pin = cfg.get("actions", {}).get("sha_pinning", "auto")
     needed = public if pin == "auto" else bool(pin)
     unpinned = []

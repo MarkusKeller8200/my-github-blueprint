@@ -7,6 +7,17 @@ name: milestone-admin
 on:
   issue_comment:
     types: [created]
+  workflow_call: # Referenz statt Kopie (#165): Projekte rufen diesen Workflow mit der Blueprint-Version auf
+    inputs:
+      blueprint_ref:
+        description: "Commit des Blueprints, aus dem die Skripte stammen"
+        type: string
+        required: false
+        default: ""
+      blueprint_repo:
+        type: string
+        required: false
+        default: "MarkusKeller8200/my-github-blueprint"
 
 permissions:
   contents: read
@@ -24,6 +35,21 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: .github
+      - name: Blueprint-Skripte aus der Referenz holen (#165)
+        if: ${{ inputs.blueprint_ref }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.blueprint_repo }}
+          ref: ${{ inputs.blueprint_ref }}
+          path: .blueprint-referenz
+          sparse-checkout: .github/blueprint
+          persist-credentials: false
+      - name: Blueprint-Skripte der Referenz verwenden
+        if: ${{ inputs.blueprint_ref }}
+        run: |
+          mkdir -p .github/blueprint
+          cp .blueprint-referenz/.github/blueprint/*.py .github/blueprint/
+          rm -rf .blueprint-referenz
       - name: Geprüften Befehl ausführen
         env:
           GH_TOKEN: ${{ github.token }}

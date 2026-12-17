@@ -21,6 +21,25 @@ on:
         description: "Rückwirkende Tags/Releases aus der Datei «nachtragen_datei» anlegen"
         type: boolean
         default: false
+  workflow_call: # Referenz statt Kopie (#165): Projekte rufen diesen Workflow mit der Blueprint-Version auf
+    inputs:
+      blueprint_ref:
+        description: "Commit des Blueprints, aus dem die Skripte stammen"
+        type: string
+        required: false
+        default: ""
+      blueprint_repo:
+        type: string
+        required: false
+        default: "MarkusKeller8200/my-github-blueprint"
+      nachtragen:
+        description: "Rückwirkende Tags/Releases aus der Datei «nachtragen_datei» anlegen"
+        type: boolean
+        required: false
+        default: false
+    secrets:
+      VIRUSTOTAL_API_KEY:
+        required: false
 
 permissions:
   contents: write
@@ -40,6 +59,21 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Blueprint-Skripte aus der Referenz holen (#165)
+        if: ${{ inputs.blueprint_ref }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.blueprint_repo }}
+          ref: ${{ inputs.blueprint_ref }}
+          path: .blueprint-referenz
+          sparse-checkout: .github/blueprint
+          persist-credentials: false
+      - name: Blueprint-Skripte der Referenz verwenden
+        if: ${{ inputs.blueprint_ref }}
+        run: |
+          mkdir -p .github/blueprint
+          cp .blueprint-referenz/.github/blueprint/*.py .github/blueprint/
+          rm -rf .blueprint-referenz
       - name: Tag und Release
         env:
           GH_TOKEN: ${{ github.token }}

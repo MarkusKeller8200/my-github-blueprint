@@ -21,6 +21,32 @@ on:
         description: "Nur anzeigen, was gelöscht würde"
         type: boolean
         default: false
+  workflow_call: # Referenz statt Kopie (#165): Projekte rufen diesen Workflow mit der Blueprint-Version auf
+    inputs:
+      blueprint_ref:
+        description: "Commit des Blueprints, aus dem die Skripte stammen"
+        type: string
+        required: false
+        default: ""
+      blueprint_repo:
+        type: string
+        required: false
+        default: "MarkusKeller8200/my-github-blueprint"
+      tage:
+        description: "Durchläufe löschen, die älter sind als … Tage (leer = Konfiguration, 0 = keine)"
+        type: string
+        required: false
+        default: ""
+      vorabversionen:
+        description: "Auch Release-Einträge erledigter Vorabversionen entfernen (Tags bleiben)"
+        type: boolean
+        required: false
+        default: false
+      probelauf:
+        description: "Nur anzeigen, was gelöscht würde"
+        type: boolean
+        required: false
+        default: false
 
 permissions:
   actions: write
@@ -34,6 +60,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Blueprint-Skripte aus der Referenz holen (#165)
+        if: ${{ inputs.blueprint_ref }}
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ inputs.blueprint_repo }}
+          ref: ${{ inputs.blueprint_ref }}
+          path: .blueprint-referenz
+          sparse-checkout: .github/blueprint
+          persist-credentials: false
+      - name: Blueprint-Skripte der Referenz verwenden
+        if: ${{ inputs.blueprint_ref }}
+        run: |
+          mkdir -p .github/blueprint
+          cp .blueprint-referenz/.github/blueprint/*.py .github/blueprint/
+          rm -rf .blueprint-referenz
       - name: Alte Durchläufe löschen
         env:
           GH_TOKEN: ${{ github.token }}

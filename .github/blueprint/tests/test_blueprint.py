@@ -143,6 +143,28 @@ class Grundlagen(unittest.TestCase):
                 apply.render(f.read_text(encoding="utf-8"), ctx)       # KeyError bei unbekanntem Platzhalter
 
 
+class Referenz(unittest.TestCase):
+    def test_referenz_workflows_aufrufbar(self):
+        """#165: Jeder Workflow, den Projekte als Referenz nutzen, hat workflow_call mit blueprint_ref, allen Eingaben
+        von workflow_dispatch und allen Secrets, und holt die Skripte aus dem Commit."""
+        import apply  # noqa: E402
+        import konformitaet as k  # noqa: E402
+        self.assertEqual(apply.REFERENZ_WORKFLOWS, k.REFERENZ_UNTERSTUETZT)
+        for name in apply.REFERENZ_WORKFLOWS:
+            with self.subTest(name=name):
+                text = (SOURCE / ".github" / "workflows" / name).read_text(encoding="utf-8")
+                call = re.search(r"(?ms)^  workflow_call:.*?(?=^\S|^  \w)", text).group(0)
+                self.assertIn("      blueprint_ref:", call)
+                _, _, _, eingaben, secrets = apply._workflow_teile(text)
+                for e, _typ in eingaben:
+                    self.assertIn(f"      {e}:", call)
+                for s in secrets:
+                    self.assertIn(f"      {s}:", call)
+                if ".github/blueprint/" in text.split("\njobs:", 1)[1] and name != "branch-aufraeumen.yml":
+                    self.assertIn("ref: ${{ inputs.blueprint_ref }}", text)
+                    self.assertIn("cp .blueprint-referenz/.github/blueprint/*.py .github/blueprint/", text)
+
+
 class Einzelteile(unittest.TestCase):
     def test_befunde_ausrollen(self):
         import advanced
@@ -2086,6 +2108,46 @@ class Ziel(unittest.TestCase):
         rep2 = apply.Report(False)
         apply.gemeinsame_skills(cfg, self.root, rep2, abruf=quelle.__getitem__)
         self.assertEqual(rep2.done(), [], "unverändert: nichts zu tun")
+
+    def test_workflows_als_referenz(self):
+        """#165: [aktualisieren] workflows_als = "referenz" – dünne Aufrufe statt Kopien, gepinnt auf den Commit;
+        zurück auf «kopie» bringt die Kopien wieder; die Konformität erkennt den Stand."""
+        import apply  # noqa: E402
+        import konformitaet as k  # noqa: E402
+        self.start("web")
+        self.apply()
+        path = self.root / ".github" / "blueprint.toml"
+        path.write_text(start.set_value(path.read_text(encoding="utf-8"), "aktualisieren", "workflows_als", "referenz"),
+                        encoding="utf-8")
+        commit = "c" * 40
+        r = run(PY, str(BP / "apply.py"), "--ziel", str(self.root), "--repo", "test/projekt", "--nur-dateien",
+                "--aktualisieren", env_extra={"BLUEPRINT_REFERENZ_COMMIT": commit})
+        wf = self.root / ".github" / "workflows"
+        status = (wf / "issue-status.yml").read_text(encoding="utf-8")
+        self.assertIn(f"uses: MarkusKeller8200/my-github-blueprint/.github/workflows/issue-status.yml@{commit}", status)
+        self.assertIn(f"blueprint_ref: {commit}", status)
+        self.assertIn("  issues:\n    types: [closed]", status)
+        self.assertIn("  issues: write", status)
+        self.assertNotIn("workflow_call", status)
+        self.assertIn("actions/checkout", (wf / "pruefungen.yml").read_text(encoding="utf-8"), "pruefungen bleibt Kopie")
+        einst = (wf / "einstellungen.yml").read_text(encoding="utf-8")
+        self.assertIn("probelauf: ${{ inputs.probelauf == true }}", einst)
+        self.assertIn("BLUEPRINT_ADMIN_TOKEN: ${{ secrets.BLUEPRINT_ADMIN_TOKEN }}", einst)
+        self.assertNotIn("Konflikt", r.stdout, "unveränderte Kopien werden ersetzt")
+        dateien = (self.root / ".github" / "blueprint" / "DATEIEN").read_text(encoding="utf-8")
+        self.assertIn(apply.pruefsumme(status.encode()) + "  ok  .github/workflows/issue-status.yml", dateien)
+        stand = ["0.13.0", "ccccccc"]
+        ergebnis = k.check_referenz(apply.load_config(path), k.LocalFiles(self.root), stand)
+        self.assertEqual(ergebnis["status"], k.BESTANDEN, ergebnis)
+        ergebnis = k.check_referenz(apply.load_config(path), k.LocalFiles(self.root), ["0.12.0", "ddddddd"])
+        self.assertEqual(ergebnis["status"], k.NICHT)
+        self.assertIn("nicht auf den Stand", ergebnis["hinweis"])
+        # zurück zur Kopie
+        path.write_text(start.set_value(path.read_text(encoding="utf-8"), "aktualisieren", "workflows_als", "kopie"),
+                        encoding="utf-8")
+        self.apply("--aktualisieren")
+        self.assertEqual((wf / "issue-status.yml").read_bytes(), (SOURCE / ".github/workflows/issue-status.yml").read_bytes())
+        self.assertEqual(k.check_referenz(apply.load_config(path), k.LocalFiles(self.root), stand)["status"], k.NA)
 
     def test_agent_team(self):
         self.start("web")

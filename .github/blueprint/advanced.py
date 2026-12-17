@@ -70,6 +70,11 @@ def actions(cfg: dict, repo: str, rep, public: bool, root: Path | None = None) -
         if perm["allowed_actions"] == "selected":
             sel = {"github_owned_allowed": True, "verified_allowed": bool(a.get("verifizierte_erlauben", True)),
                    "patterns_allowed": list(a.get("zusaetzlich_erlaubt", []))}
+            if str(cfg.get("aktualisieren", {}).get("workflows_als", "kopie")).strip().lower() == "referenz":
+                quelle = str(cfg.get("einstellungen", {}).get("blueprint", "") or "").strip() \
+                    or "MarkusKeller8200/my-github-blueprint"           # Workflows als Referenz (#165)
+                sel["patterns_allowed"] += [m for m in (f"{quelle}/.github/workflows/*@*", f"{quelle}/.github/actions/*@*")
+                                            if m not in sel["patterns_allowed"]]
             # Im Probelauf ist «selected» noch nicht gesetzt: dann lässt sich die Richtlinie nicht lesen (409) – nur planen
             cur_sel = None if (rep.dry and cur.get("allowed_actions") != "selected") else _gh(f"repos/{repo}/actions/permissions/selected-actions")
             if cur_sel != sel:

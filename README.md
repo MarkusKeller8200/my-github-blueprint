@@ -119,6 +119,14 @@ angepasste Dateien, und was nicht übernommen wurde (Konflikt, Workflow ohne Rec
 meldet das Projekt dann als teilweise aktualisiert. Bewusst selbst gepflegte Dateien stehen in
 `[aktualisieren] eigene_dateien`; Updates ersetzen sie nicht.
 
+**Workflows als Referenz statt Kopie (#165):** Mit `[aktualisieren] workflows_als = "referenz"` erhält ein Projekt statt
+der Workflow-Kopien je Workflow einen kurzen Aufruf, gepinnt auf den Commit des Blueprints
+(`uses: MarkusKeller8200/my-github-blueprint/.github/workflows/konformitaet.yml@<Commit>`). Der aufgerufene Workflow
+holt die Skripte aus demselben Commit; der Update-PR ändert danach nur noch den Commit. Ausgenommen sind
+`pruefungen.yml` (Pflichtprüfungen hängen am Job-Namen) und `blueprint-aktualisieren.yml`. Eigene Workflows holen die
+Skripte über die Action `MarkusKeller8200/my-github-blueprint/.github/actions/blueprint-skripte@<Commit>`. Die
+Konformität prüft, ob alle Aufrufe auf den Stand in `.github/blueprint/VERSION` zeigen. Zuerst in einem Projekt testen.
+
 **Versionen des Blueprints:** Jede Änderung, die in Projekte kommt oder sie einrichtet, bekommt eine eigene Version
 (Patch für Korrekturen, Minor für neue Regeln und Funktionen): `.github/blueprint/VERSION` erhöhen und die Einträge im
 CHANGELOG unter `## [X.Y.Z] – Datum` führen. Vorabversionen `X.Y.Z-beta.N` erhöhen nur `.github/blueprint/VERSION`; ihre
