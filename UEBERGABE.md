@@ -1,8 +1,8 @@
 # Übergabe an einen neuen Chat – my-github-blueprint
 
-Stand: **2026-12-17 (10:00)** – letzte finale Version 0.12.0, laufender Meilenstein 0.13.0 leer: #163,
-#165–#169 und #176 getestet, abgehakt und geschlossen (Markus, 17.12.). Finale 0.13.0 wartet auf Freigabe. Am Ende jedes Chats bzw. Threads nachführen, in dem alles
-erledigt ist; danach wird er geschlossen.
+Stand: **2026-12-17 (10:15)** – finale Version 0.13.0 (Freigabe Markus 17.12.): #163, #165–#169 und #176 getestet,
+abgehakt und geschlossen. Nach dem Release legt `release.yml` den nächsten Meilenstein an.
+Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach wird er geschlossen.
 
 ## Start nächster Chat
 
@@ -22,7 +22,7 @@ erledigt ist; danach wird er geschlossen.
 | ----- | ----------- | -------- | --------------------------------------------------------------- |
 | #82   | –           | Workflow | «Projekte: Übersicht», öffnet und schliesst der Workflow selbst |
 
-Meilenstein 0.13.0 ist leer. Schliessen erst nach abgehakter Testliste. Finale 0.13.0 nur nach ausdrücklicher Freigabe.
+Schliessen erst nach abgehakter Testliste. Finale 0.13.0 nur nach ausdrücklicher Freigabe.
 
 **Testschritte in den Projekten (17.12.2026, im Browser bei GitHub erledigt):**
 

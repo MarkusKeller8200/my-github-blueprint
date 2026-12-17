@@ -6,6 +6,8 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.13.0] – 2026-12-17
+
 ### Hinzugefügt
 
 - **Vorlage für signierte Images und gemeinsames Basis-Image (#166):** Neu `[container]`. Der Workflow
