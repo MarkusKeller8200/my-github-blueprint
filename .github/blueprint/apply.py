@@ -23,6 +23,7 @@ Für das Blueprint-Repository selbst (nur GitHub-Einstellungen):
 from __future__ import annotations
 
 import argparse
+import base64
 import html
 import difflib
 import hashlib
@@ -132,6 +133,7 @@ FILES = [
     ("tests/test_dokumente.py", "tests/test_dokumente.py", "doku"),
     *((f"agents/{r}.md", f".claude/agents/{r}.md", f"rolle:{r}") for r in TEAM_ROLLEN),
     *((f"skills/{s}/SKILL.md", f".claude/skills/{s}/SKILL.md", f"skill:{s}") for s in TEAM_SKILLS),
+    ("skills/github-ablauf/SKILL.md", ".claude/skills/github-ablauf/SKILL.md", None),   # Abläufe aus AGENTS.md (#167)
     ("copilot-instructions.md", ".github/copilot-instructions.md", None),
     ("devcontainer/devcontainer.json", ".devcontainer/devcontainer.json", "codespaces"),
     ("workflows/pages.yml", ".github/workflows/pages.yml", "pages"),
@@ -355,6 +357,11 @@ def entfallene_agenten(root: Path) -> list[tuple[str, str]]:
     return out
 
 
+def architektur_repo(cfg: dict) -> str:
+    """Architektur-Repository (owner/name, [agenten] architektur_repo, #167); leer = keine Regel."""
+    return str(cfg.get("agenten", {}).get("architektur_repo", "") or "").strip()
+
+
 def features(cfg: dict) -> set[str]:
     """Bedingungen für die Vorlagen in FILES (zusatzvorlagen und Schalter aus der Konfiguration)."""
     p, ag = cfg.get("projekt", {}), cfg.get("agenten", {})
@@ -467,6 +474,9 @@ def context(cfg: dict, repo: str, root: Path | None = None) -> dict[str, str]:
         checks.append(f"Neue bzw. geänderte Oberflächentexte in allen Sprachen ({', '.join(langs)})")
     if tp.get("aktiv", False):
         checks.append(f"Neue Abhängigkeiten in `{tp_file}` eingetragen (Lizenz geprüft)")
+    arch = architektur_repo(cfg)
+    if arch:
+        checks.append(f"Keine Abweichung vom Architekturkonzept – sonst Entscheid im Architektur-Repository `{arch}` verlinkt")
     checks += list(p.get("pr_checkliste", []))
     grundsaetze = list(p.get("sicherheit_grundsaetze", []))
     entwicklung = p.get("entwicklung", "").strip()
@@ -594,6 +604,9 @@ def extra_context(cfg: dict, repo: str, root: Path | None, langs: list[str], tp:
         "contrib_regeln": "".join(f"\n{5 + n}. {c}" for n, c in enumerate(contrib)),
         "fremdkomponenten_regel": f"; neue Komponenten in `{tp_file}` eintragen" if tp.get("aktiv", False) else "",
         "agents_zusatz": ("\n" + "\n".join(agents)) if agents else "",
+        "architektur_regel": ("\n- **Abweichungen vom Konzept** laufen immer über das Architektur-Repository "
+                              f"`{architektur_repo(cfg)}` (Issue bzw. Entscheid dort). Dieses Projekt weicht nie allein ab; "
+                              "bis zum Entscheid gilt das Konzept.") if architektur_repo(cfg) else "",
         "uebersetzung_sprachen": "\n".join(f"        - {x}" for x in [*trans_langs, "anderes"]),
         "uebersetzung_ablage": f" (`{i['uebersetzung_ablage']}`)" if i.get("uebersetzung_ablage") else "",
         "uebergabe_projekt": ("\nKopien im Claude-Projekt: `claude/uebergabe.md` und `claude/projektstand.md` – bei jeder Übergabe beide "
@@ -1443,6 +1456,56 @@ def gh_json(*args: str):
     return json.loads(r.stdout) if r.stdout.strip() else None
 
 
+BLUEPRINT_SKILLS = (*TEAM_SKILLS, "github-ablauf")
+
+
+def gemeinsame_skills(cfg: dict, root: Path, rep: Report, abruf=None) -> None:
+    """Gemeinsame Skills aus einem anderen Repository übernehmen (#167): [agenten] skills_quelle = "owner/name[@ref]"
+    (Skills dort in .claude/skills/<name>/), Auswahl in skills_gemeinsam (leer = alle). Geschrieben wird nur, was sich
+    geändert hat; die Quelle gilt, Änderungen gehören dorthin. Skills mit dem Namen eines Blueprint-Skills bleiben aus,
+    in der Quelle entfernte Skills bleiben liegen (Löschen nur nach Rückfrage)."""
+    ag = cfg.get("agenten", {})
+    quelle = str(ag.get("skills_quelle", "") or "").strip()
+    if not quelle:
+        return
+    repo, _, ref = quelle.partition("@")
+    q = f"?ref={ref}" if ref else ""
+    abruf = abruf or gh_json
+    auswahl = [s for s in ag.get("skills_gemeinsam", []) or [] if s]
+    try:
+        eintraege = abruf(f"repos/{repo}/contents/.claude/skills{q}") or []
+    except RuntimeError as e:
+        rep.warn(f"Gemeinsame Skills aus {quelle} nicht lesbar ({e}) – Zugriff des Tokens auf {repo} prüfen")
+        return
+    namen = [e["name"] for e in eintraege if e.get("type") == "dir"]
+    for fehlt in sorted(set(auswahl) - set(namen)):
+        rep.warn(f"Gemeinsamer Skill «{fehlt}» fehlt in {repo}/.claude/skills")
+    for name in namen:
+        if auswahl and name not in auswahl:
+            continue
+        if name in BLUEPRINT_SKILLS:
+            rep.warn(f"Gemeinsamer Skill «{name}» aus {repo} übersprungen – gleich benannt wie ein Skill des Blueprints")
+            continue
+        offen = [f".claude/skills/{name}"]
+        while offen:
+            pfad = offen.pop()
+            for e in abruf(f"repos/{repo}/contents/{pfad}{q}") or []:
+                if e.get("type") == "dir":
+                    offen.append(e["path"])
+                    continue
+                if e.get("type") != "file":
+                    continue
+                datei = abruf(f"repos/{repo}/contents/{e['path']}{q}") or {}
+                inhalt = base64.b64decode(datei.get("content", "") or "")
+                ziel = root / e["path"]
+                if ziel.exists() and ziel.read_bytes() == inhalt:
+                    continue
+                rep.do(f"Gemeinsamer Skill: {e['path']} {'aktualisiert' if ziel.exists() else 'angelegt'} (aus {repo})")
+                if not rep.dry:
+                    ziel.parent.mkdir(parents=True, exist_ok=True)
+                    ziel.write_bytes(inhalt)
+
+
 ADMIN_TITEL = "Administration: Meilensteine"
 
 
@@ -1662,6 +1725,7 @@ def main() -> int:
             sync_runtime(cfg, root, rep, args.aktualisieren or args.ueberschreiben, gone, args.ueberschreiben)
             apply_files(cfg, root, context(cfg, repo or "OWNER/REPO", root), rep, args.ueberschreiben, gone, args.unterschiede,
                         args.aktualisieren)
+            gemeinsame_skills(cfg, root, rep)
             write_blueprint_version(root, rep)
             write_dateien(root, rep)
             check_gates(cfg, root, rep, gone)
