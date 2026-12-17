@@ -8,6 +8,7 @@ Was GitHub nicht per API anbietet, erscheint als Liste «Von Hand» mit Link.
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 
 # Pull-Request-Profile: solo = eine Person bzw. kleines Team mit direkten Pushes, team = Beiträge über Pull Requests
@@ -24,6 +25,8 @@ PR_PROFILES = {
     },
 }
 BASE = "https://github.com"
+SECRET_ADMIN = "BLUEPRINT_ADMIN_TOKEN"    # nur Namen, nie Werte
+SECRET_MELDEN = "BLUEPRINT_MELDE_TOKEN"
 FUNDING_KEYS = ["github", "buy_me_a_coffee", "ko_fi", "liberapay", "patreon", "open_collective", "polar"]
 
 
@@ -172,12 +175,64 @@ def funding(cfg: dict) -> str:
     return ("# Unterstützungsmöglichkeiten (GitHub-Blueprint, [sponsoring] in .github/blueprint.toml)\n" + "\n".join(lines) + "\n") if lines else ""
 
 
-def manual_steps(cfg: dict, repo: str, public: bool) -> list[str]:
+def secret_namen(repo: str) -> set[str] | None:
+    """Namen der Actions-Secrets im Projekt (GitHub liefert nie Werte); None, wenn nicht lesbar (ohne Admin-Rechte
+    bzw. mit einem Token ohne «Secrets: Read», etwa im Workflow «Einstellungen anwenden»)."""
+    try:
+        data = _gh(f"repos/{repo}/actions/secrets?per_page=100")
+    except RuntimeError:
+        return None
+    return {str(x.get("name", "")) for x in (data or {}).get("secrets", [])}
+
+
+def secrets_eintragen(repo: str, rep, namen: set[str] | None) -> set[str] | None:
+    """Fehlende Blueprint-Secrets aus gleichnamigen Umgebungsvariablen eintragen – nur lokal, Wert nur über stdin an
+    «gh secret set», nie in Ausgabe oder Datei. So muss für ein neues Repository kein neues Token erzeugt werden (#168)."""
+    if namen is None or os.environ.get("GITHUB_ACTIONS") == "true":
+        return namen
+    for name in (SECRET_ADMIN, SECRET_MELDEN):
+        wert = os.environ.get(name, "").strip()
+        if name in namen or not wert:
+            continue
+        rep.do(f"Secret {name} eingetragen (Wert aus der gleichnamigen Umgebungsvariablen)")
+        if rep.dry:
+            continue
+        cmd = ["gh", "secret", "set", name, "--repo", repo]
+        r = subprocess.run(cmd, input=wert, capture_output=True, text=True, encoding="utf-8")
+        if r.returncode != 0:
+            rep.fail(f"Secret {name} nicht eingetragen ({(r.stderr or r.stdout).strip()[:140]})")
+        else:
+            namen = namen | {name}
+    return namen
+
+
+def token_hinweis(repo: str, namen: set[str] | None) -> str:
+    """Hinweis zum Secret BLUEPRINT_ADMIN_TOKEN; leer, wenn es im Projekt eingetragen ist (#168). Das Token selbst
+    entsteht nur einmal und gilt für mehrere Repositorys – darum nie «Token erzeugen» verlangen, wenn nur das Secret
+    im neuen Repository fehlt."""
+    if namen is not None and SECRET_ADMIN in namen:
+        return ""
+    if namen is None and os.environ.get("GITHUB_ACTIONS") == "true":
+        return ""                                      # «Einstellungen anwenden» läuft nur mit dem Secret
+    url = f"{BASE}/{repo}/settings/secrets/actions"
+    wie = (f"das bestehende Token dort als {SECRET_ADMIN} eintragen (kein neues erzeugen) oder vor apply.py die "
+           f"Umgebungsvariable {SECRET_ADMIN} setzen, dann trägt apply.py das Secret selbst ein. Ein neues Token nur, "
+           "wenn keins existiert oder es abgelaufen ist; schliesst es dieses Repository nicht ein, beim Token "
+           "«Repository access» ergänzen – ANLEITUNG-EINSTELLUNGEN.md Teil B")
+    if namen is None:
+        return f"[erledigen] Secret {SECRET_ADMIN} im Projekt prüfen ({url}, Liste nicht lesbar): fehlt es, {wie}"
+    return f"[erledigen] Secret {SECRET_ADMIN} fehlt im Projekt ({url}): {wie}"
+
+
+def manual_steps(cfg: dict, repo: str, public: bool, token: str = "") -> list[str]:
     """Liste «Offen bzw. von Hand» aus von_hand.py (Kennung, Seite, Schalter, Sollwert); erledigte Punkte
-    ([konformitaet] von_hand_erledigt bzw. startseite_geprueft) fehlen. Im eingebauten Browser abarbeitbar."""
+    ([konformitaet] von_hand_erledigt bzw. startseite_geprueft) fehlen. Im eingebauten Browser abarbeitbar.
+    token: Hinweis aus token_hinweis() – leer, wenn das Secret schon im Projekt steht."""
     import von_hand
     steps = [von_hand.zeile(p) for p in von_hand.liste(cfg, repo, public)]
-    steps.append(f"Anleitung mit Empfehlungen (Token, Secret BLUEPRINT_ADMIN_TOKEN, Workflow «Einstellungen anwenden», "
+    if token:
+        steps.append(token)
+    steps.append(f"Anleitung mit Empfehlungen (Secret {SECRET_ADMIN}, Workflow «Einstellungen anwenden», "
                  f"Liste von Hand auch mit Claude im eingebauten Browser): {von_hand.ANLEITUNG}")
     return steps
 
@@ -270,7 +325,9 @@ def apply_settings(cfg: dict, repo: str, rep, change_visibility: bool, root=None
             nicht_verfuegbar.append(f"[nicht verfügbar] GitHub Pages: im privaten Repository mit Gratis-Plan nicht verfügbar "
                                     f"({BASE}/{repo}/settings/pages)")
         todo = advanced.apply_advanced(cfg, repo, rep, public, current, Path(root) if root else Path.cwd(), ohne_pages=gratis_privat)
-    return nicht_verfuegbar + todo + manual_steps(cfg, repo, public)
+    namen = secrets_eintragen(repo, rep, secret_namen(repo)) if admin else None
+    rep.token_hinweis = token_hinweis(repo, namen)
+    return nicht_verfuegbar + todo + manual_steps(cfg, repo, public, rep.token_hinweis)
 
 
 def plan_name(current: dict) -> str:

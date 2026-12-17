@@ -1,8 +1,8 @@
 # Übergabe an einen neuen Chat – my-github-blueprint
 
-Stand: **2026-12-17 (00:45)** – letzte finale Version 0.12.0, laufender Meilenstein 0.13.0 mit Vorabversion
-0.13.0-beta.1 (#163 im Beta-Test). Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach
-wird er geschlossen.
+Stand: **2026-12-17 (01:45)** – letzte finale Version 0.12.0, laufender Meilenstein 0.13.0 mit Vorabversion
+0.13.0-beta.2 (#163 im Beta-Test, #168 nach dem Merge). Am Ende jedes Chats bzw. Threads nachführen, in dem alles
+erledigt ist; danach wird er geschlossen.
 
 ## Start nächster Chat
 
@@ -18,10 +18,11 @@ wird er geschlossen.
 
 **Offene Issues und ihr Status**
 
-| Issue | Meilenstein | Status         | Inhalt                                                              |
-| ----- | ----------- | -------------- | ------------------------------------------------------------------- |
-| #163  | 0.13.0      | `_3 Beta-Test` | Abschluss eines Chats/Threads: Übergabe nachführen, dann schliessen |
-| #82   | –           | Workflow       | «Projekte: Übersicht», öffnet und schliesst der Workflow selbst     |
+| Issue | Meilenstein | Status         | Inhalt                                                               |
+| ----- | ----------- | -------------- | -------------------------------------------------------------------- |
+| #163  | 0.13.0      | `_3 Beta-Test` | Abschluss eines Chats/Threads: Übergabe nachführen, dann schliessen  |
+| #168  | 0.13.0      | PR offen       | Kein neues `BLUEPRINT_ADMIN_TOKEN` verlangen, wenn das Secret da ist |
+| #82   | –           | Workflow       | «Projekte: Übersicht», öffnet und schliesst der Workflow selbst      |
 
 Schliessen erst nach abgehakter Testliste. Finale 0.13.0 nur nach ausdrücklicher Freigabe.
 
@@ -36,6 +37,8 @@ Schliessen erst nach abgehakter Testliste. Finale 0.13.0 nur nach ausdrückliche
 
 ## Entscheide
 
+- Entscheid 2026-12-17: Das Token `BLUEPRINT_ADMIN_TOKEN` entsteht nur einmal und gilt für mehrere Repositorys; beim
+  Einrichten fehlt höchstens das Secret im neuen Repository (#168).
 - Entscheid 2026-12-16: Ist in einem Chat oder Thread alles erledigt, führt die KI die Übergabedatei nach (Stand,
   offene Punkte, Entscheide) und schliesst ihn danach (#163).
 - Entscheid 2026-12-16: Einstellungen ohne API setzt die KI auf Rückfrage im eingebauten Browser (#159).

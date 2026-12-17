@@ -1661,8 +1661,14 @@ def main() -> int:
             print("Nur Dateien: Labels, Meilensteine, Admin-Issue und Repository-Einstellungen fehlen noch – lokal "
                   f"«apply.py --ziel {args.ziel} --nur-github» oder im Projekt den Workflow «Einstellungen anwenden» (#92).")
         if manifest.BEDINGUNGEN["einstellungen"](cfg):
-            print("Dann Einstellungen per Action einrichten (Token, Secret BLUEPRINT_ADMIN_TOKEN, Workflow «Einstellungen "
-                  "anwenden» mit Probelauf, Liste «Von Hand»): ANLEITUNG-EINSTELLUNGEN.md im Blueprint")
+            hinweis = getattr(rep, "token_hinweis", None)
+            if hinweis == "":
+                print("Secret BLUEPRINT_ADMIN_TOKEN ist im Projekt eingetragen – nach dem Push den Workflow «Einstellungen "
+                      "anwenden» mit Probelauf starten, dann die Liste «Von Hand»: ANLEITUNG-EINSTELLUNGEN.md im Blueprint")
+            else:
+                print("Dann Einstellungen per Action einrichten (bestehendes Token als Secret BLUEPRINT_ADMIN_TOKEN im "
+                      "Projekt, kein neues Token; Workflow «Einstellungen anwenden» mit Probelauf, Liste «Von Hand»): "
+                      "ANLEITUNG-EINSTELLUNGEN.md im Blueprint, Teil B und C")
     if getattr(rep, "visibility_risk", False):
         print("✗ Sichtbarkeit stimmt nicht: das Repository ist öffentlich, konfiguriert ist «privat». Vor dem nächsten Push von Hand "
               "umstellen: Settings → General → Danger Zone → Change visibility → Make private (oder apply.py … --sichtbarkeit).")
