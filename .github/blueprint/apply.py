@@ -1470,7 +1470,15 @@ def gemeinsame_skills(cfg: dict, root: Path, rep: Report, abruf=None) -> None:
         return
     repo, _, ref = quelle.partition("@")
     q = f"?ref={ref}" if ref else ""
-    abruf = abruf or gh_json
+    if abruf is None:
+        token = os.environ.get("BLUEPRINT_SKILLS_TOKEN", "")    # aus «Blueprint aktualisieren»; sonst gh-Anmeldung
+        umgebung = {**os.environ, "GH_TOKEN": token} if token else None
+
+        def abruf(pfad: str):
+            r = subprocess.run(["gh", "api", pfad], capture_output=True, text=True, encoding="utf-8", env=umgebung)
+            if r.returncode != 0:
+                raise RuntimeError(f"gh api {pfad}: {r.stderr.strip() or r.stdout.strip()}")
+            return json.loads(r.stdout) if r.stdout.strip() else None
     auswahl = [s for s in ag.get("skills_gemeinsam", []) or [] if s]
     try:
         eintraege = abruf(f"repos/{repo}/contents/.claude/skills{q}") or []
@@ -1480,6 +1488,13 @@ def gemeinsame_skills(cfg: dict, root: Path, rep: Report, abruf=None) -> None:
     namen = [e["name"] for e in eintraege if e.get("type") == "dir"]
     for fehlt in sorted(set(auswahl) - set(namen)):
         rep.warn(f"Gemeinsamer Skill «{fehlt}» fehlt in {repo}/.claude/skills")
+    try:
+        _skills_schreiben(repo, q, namen, auswahl, root, rep, abruf)
+    except RuntimeError as e:
+        rep.warn(f"Gemeinsame Skills aus {quelle} unvollständig ({e})")
+
+
+def _skills_schreiben(repo: str, q: str, namen: list[str], auswahl: list[str], root: Path, rep: Report, abruf) -> None:
     for name in namen:
         if auswahl and name not in auswahl:
             continue
