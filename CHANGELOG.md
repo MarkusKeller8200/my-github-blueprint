@@ -19,7 +19,7 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   zwischen den Marken `blueprint:arbeitsweise` die Grundsätze in fester Reihenfolge (Konzepte, Datenschutz,
   Bedienbarkeit, Geschwindigkeit, Wartbarkeit) und die Regeln zur Zusammenarbeit: Schweizer Schreibweise, Tokenkosten
   mitdenken, Fragen und Entscheide als Kachel mit Empfehlung und der Option «Eigener Text» (auch für Mergen, Abhaken
-  im Test und Schliessen), Issues und PRs in Kacheln immer mit Link, neue Issues mit `triage`. Mit `architektur_repo` nennt der Abschnitt das
+  im Test und Schliessen), Issues und PRs in Kacheln immer mit Link, neue Issues mit `triage`, Dokumente mit Status je Punkt (Offen, In Arbeit, Im Test, Erledigt). Mit `architektur_repo` nennt der Abschnitt das
   Architektur-Repository. `apply.py` bzw. der Update-PR führt den Abschnitt auch in bestehenden, angepassten
   CLAUDE.md nach; der übrige Text bleibt. Der Blueprint selbst hat neu eine `CLAUDE.md`
 - **Workflows als Referenz statt Kopie (#165):** Neu `[aktualisieren] workflows_als = "referenz"`. Statt der Kopien
