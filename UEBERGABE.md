@@ -1,34 +1,21 @@
 # Übergabe an einen neuen Chat – my-github-blueprint
 
-Stand: **2026-12-17 (10:15)** – finale Version 0.13.0 (Freigabe Markus 17.12.): #163, #165–#169 und #176 getestet,
-abgehakt und geschlossen. Nach dem Release legt `release.yml` den nächsten Meilenstein an.
+Stand: **2026-12-17 (19:00)** – finale Version 0.14.0 (Freigabe Markus 17.12.): #185, #187, #188 und #190–#195
+getestet, abgehakt und geschlossen. Nach dem Release legt `release.yml` den nächsten Meilenstein an.
 Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach wird er geschlossen.
 
-## Nachtrag 17.12.2026 (19:15) – 0.14.0-beta.2 (#185, #187, #190–#195)
+## Nachtrag 17.12.2026 (19:00) – Version 0.14.0
 
-- Markus nahm #185, #188 und #190 zusätzlich in Meilenstein 0.14.0 auf, damit nicht gleich wieder eine Version nötig
-  ist. Status: Erledigt.
-- #187: `issue-status.yml` führt Status-Labels nach Pull Requests nach (`Refs #n` geöffnet: `_1 bereit` →
-  `_2 in Arbeit`; gemergt: `_2 in Arbeit` → `_3 Beta-Test`; `Teil von #n` bleibt; `triage` und Forks unberührt).
-  Status: Im Test (Entwurfs-PR).
-- #185: Gemeinsame Skills aus `skills_quelle` bleiben nur aus, wenn der Blueprint einen gleichnamigen Skill im Projekt
-  anlegt; Hinweis bei fehlendem `BLUEPRINT_SKILLS_TOKEN`. Status: Im Test (Entwurfs-PR).
-- #190: `release.py` zählt offene Issues im Meilenstein selbst statt `open_issues` von GitHub. Status: Im Test
-  (Entwurfs-PR).
-- #191 (`release.py set` führt package-lock.json nach), #192 (`ordner` je Paket), #193 (`[[variablen]]` nachführen,
-  geheime Namen abgelehnt), #194 (Konformität: Jobs ohne `timeout-minutes`), #195 (nur gelesener Abschnitt,
-  peerDependencies bleiben – Entscheid KI, änderbar): auf Markus' Wunsch gleich mit umgesetzt. Status: Im Test
-  (Entwurfs-PR #196).
-- Nach dem Merge alle Issues des Meilensteins 0.14.0 auf `_3 Beta-Test` setzen (Wunsch Markus). Status: Offen.
-- Finale 0.14.0 erst nach Test und ausdrücklicher Freigabe. Status: Offen.
-
-## Nachtrag 17.12.2026 (18:15) – Pakete aus Releases und npm (#188)
-
-- `paket_releases.py` erkennt neu auch Pakete der Liste, die über npm bezogen werden (`angabe_lesen`, `neue_angabe`,
-  `auf_npm`); `apply.py` nimmt sie im npm-Block von Dependabot aus. Status: Im Test (Entwurfs-PR).
-- Anlass: `@eduksx/ui` liegt auf npm (EduKSX-UI #223). EduKSX-Registry PR 374 und EduKSX-Glossary PR 710 warten auf
-  den Update-PR mit diesem Stand. Status: Offen.
-- Neue Blueprint-Version dafür: nur nach Freigabe der projektverantwortlichen Person. Status: Offen.
+- Inhalt (alle Status: Erledigt): #187 `issue-status.yml` führt Status-Labels nach Pull Requests nach (`Refs #n`
+  geöffnet: `_1 bereit` → `_2 in Arbeit`; gemergt: `_2 in Arbeit` → `_3 Beta-Test`; `Teil von #n` bleibt; `triage`
+  und Forks unberührt). #185 gemeinsame Skills nur bei gleichnamigem Blueprint-Skill im Projekt übersprungen. #188
+  Pakete über npm. #190 `release.py` zählt offene Issues im Meilenstein selbst. #191 `release.py set` führt
+  package-lock.json nach. #192 `ordner` je Paket. #193 `[[variablen]]` nachführen, geheime Namen abgelehnt. #194
+  Konformität: Jobs ohne `timeout-minutes`. #195 nur gelesener Abschnitt, peerDependencies bleiben.
+- Markus nahm #185, #188 und #190–#195 zusätzlich in 0.14.0 auf, damit nicht gleich wieder eine Version nötig ist.
+  Wunsch: Nach erledigter Arbeit Issues immer selbst auf `_3 Beta-Test` stellen. Status: Erledigt.
+- Erster echter Lauf der Label-Wechsel aus #187 beim nächsten PR mit `Refs #n` beobachten. Status: Offen.
+- EduKSX-Registry PR 374 und EduKSX-Glossary PR 710 warten auf den Update-PR mit 0.14.0 (#188). Status: Offen.
 
 ## Start nächster Chat
 
@@ -48,7 +35,7 @@ Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach 
 | ----- | ----------- | -------- | --------------------------------------------------------------- |
 | #82   | –           | Workflow | «Projekte: Übersicht», öffnet und schliesst der Workflow selbst |
 
-Schliessen erst nach abgehakter Testliste. Finale 0.13.0 nur nach ausdrücklicher Freigabe.
+Schliessen erst nach abgehakter Testliste. Finale Versionen nur nach ausdrücklicher Freigabe.
 
 **Testschritte in den Projekten (17.12.2026, im Browser bei GitHub erledigt):**
 
@@ -76,6 +63,8 @@ Schliessen erst nach abgehakter Testliste. Finale 0.13.0 nur nach ausdrückliche
 
 ## Entscheide
 
+- Entscheid 2026-12-17 (#195, KI): «Pakete aus Releases» ändert nur den Abschnitt, aus dem die Angabe gelesen wurde;
+  `peerDependencies` bleiben (Verträglichkeitsbereich).
 - Entscheid 2026-12-17 (#187): Variante A – Status-Label wechselt beim Merge auf `_3 Beta-Test`, Ausnahme für
   Teil-PRs heisst `Teil von #n`, beim Öffnen eines PR wechselt `_1 bereit` automatisch auf `_2 in Arbeit`.
 
