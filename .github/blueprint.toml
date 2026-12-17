@@ -300,6 +300,10 @@ startseite_geprueft = false
 # Erledigte Einstellungen «von Hand» (Kennungen aus .github/blueprint/von_hand.py, z. B. ["release_immutability",
 # "push_limit"]). Auch durch einen KI-Agenten im eingebauten Browser – nur mit Zustimmung der verantwortlichen Person.
 von_hand_erledigt = []
+# Bewusste Abweichungen mit Begründung (#169): Kennung aus von_hand.py oder Einstellung «abschnitt.schluessel» →
+# Begründung. Erscheinen auf der Seite «Repository-Einstellungen» als bewusste Ausnahme; ein Schalter «von Hand» gilt
+# dann nicht mehr als offen. Z. B. { release_immutability = "Beta-Installer werden ersetzt", "actions.sha_pinning" = "…" }
+abweichungen = {}
 
 [einstellungen]
 # Workflow «Einstellungen anwenden»: setzt die Repository-Einstellungen dieser Datei auf GitHub, sobald sie auf main
@@ -354,6 +358,10 @@ oidc_claims = []                  # leer = Standard-Subject; z. B. ["repo", "con
 # Projektseite an. Achtung: auch die Seite eines privaten Repositorys ist öffentlich.
 aktiv = true                      # GitHub Pages über Workflow pages.yml
 ordner = "site"                   # nicht «docs»: dort liegen Übergabe, Projektstand und Datenschutz (würden öffentlich)
+# Unterseite «Repository-Einstellungen» (einstellungen.html, #169): Einstellungen nach den Blueprint-Vorgaben, bewusste
+# Ausnahmen und offene Abweichungen; pages.yml erzeugt sie bei jedem Deploy, nach Änderungen an dieser Datei bzw. einem
+# Update und monatlich. Die Seite ist öffentlich, auch bei privaten Repositorys. false = keine Seite.
+einstellungen = true
 
 [sicherheit]
 dependabot_warnungen = true

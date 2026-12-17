@@ -48,7 +48,9 @@ Hinweis.
 
 Diese Regeln gelten in jedem Repository, das mit dem Blueprint eingerichtet ist – öffentlich wie privat. `start.py`
 fragt sie ab, `apply.py` setzt sie um, und der Workflow **Konformität prüfen** kontrolliert sie monatlich im Projekt
-(Abweichungen kommen in ein Issue, das sich schliesst, sobald alles erfüllt ist).
+(Abweichungen kommen in ein Issue, das sich schliesst, sobald alles erfüllt ist). Die Pages-Unterseite
+**Repository-Einstellungen** (`einstellungen.html`) zeigt dasselbe öffentlich: offene Abweichungen, bewusste Ausnahmen
+mit Begründung (`[konformitaet] abweichungen`) und die wichtigsten Einstellungen mit der Vorgabe des Blueprints.
 
 | Regel                       | Umsetzung                                                                                                                                                                                                                                                                                                                                          |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
