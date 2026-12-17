@@ -653,6 +653,8 @@ def arbeitsweise_section(cfg: dict) -> str:
         "- Fragen und Entscheide immer als Kachel stellen (Entscheidkarte zum Antippen), mit möglichst vielen "
         "sinnvollen Optionen (bis vier) und immer einer markierten Empfehlung. Das gilt auch für: PR mergen, Issue "
         "im Test abhaken, Issue schliessen.",
+        "- Geht eine Kachel um ein Issue oder einen PR, steht der vollständige Link dazu in der Nachricht direkt "
+        "vor der Kachel.",
         f"- Jede Kachel enthält die Option «Eigener Text» (eine der vier Optionen dafür reservieren). Wählt {wer} "
         "sie, nicht nachfragen, sondern auf die Antwort warten; eine Antwort unter einer Kachel gilt für genau "
         "diese Frage.",
