@@ -6,6 +6,13 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+### Geändert
+
+- **Abschluss eines Chats oder Threads (#163):** Ist alles erledigt, führt der Agent die Übergabedatei
+  `docs/UEBERGABE.md` nach (Stand, offene Punkte, Entscheide) und schliesst den Chat bzw. Thread danach; bleibt etwas
+  offen, bleibt er offen. Steht in der AGENTS.md-Vorlage, in `docs/UEBERGABE.md`, im Skill `doku-nachfuehren`, in
+  `docs/GITHUB-ABLAUF.md` und als Schlussschritt in den KI-Anweisungen der Webseite
+
 ## [0.12.0] – 2026-12-16
 
 ### Hinzugefügt

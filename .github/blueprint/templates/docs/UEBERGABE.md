@@ -2,7 +2,8 @@
 
 Stand: **JJJJ-MM-TT (hh:mm)** – ein Satz zum Stand (letztes Release, laufender Meilenstein, was im Beta-Test ist).
 [PROJEKTSTAND.md](PROJEKTSTAND.md) (aktuell), [PROJEKTSTAND-ARCHIV.md](PROJEKTSTAND-ARCHIV.md) (Verlauf), Konzepte in
-`docs/KONZEPT-*.md`. Bei jeder Übergabe nachführen.{{uebergabe_projekt}}
+`docs/KONZEPT-*.md`. Bei jeder Übergabe nachführen, spätestens wenn in einem Chat oder Thread alles erledigt ist –
+danach wird er geschlossen.{{uebergabe_projekt}}
 
 ## Start nächster Chat (Übergabe JJJJ-MM-TT, hh:mm)
 

@@ -30,6 +30,11 @@ Aus dem GitHub-Blueprint, Details in `docs/GITHUB-ABLAUF.md`.
   **nie selbst** an (kein `gh release`, kein API-Aufruf; in Cloud-Sitzungen ohnehin gesperrt). Vor dem Release muss die CI
   auf `main` grün sein; nach einzelnen Pushes muss nicht auf die CI gewartet werden – den letzten Lauf zu Beginn der
   nächsten Arbeit prüfen.
+- **Abschluss eines Chats oder Threads:** Ist alles erledigt, was im Chat bzw. im Thread (z. B. in einem
+  Claude-Projekt mit mehreren Threads) besprochen wurde, führt der Agent zuerst die Übergabedatei
+  `docs/UEBERGABE.md` nach (Stand, offene Punkte mit Issue und Status, Entscheide mit Datum; dazu
+  `docs/PROJEKTSTAND.md`), per Commit bzw. PR mit `Refs #n`, und schliesst den Chat bzw. Thread danach. Bleibt etwas
+  offen (Antwort, Test, Merge), bleibt er offen.
 - Meilensteine per REST-API oder Kommentar `/milestone …` auf dem Admin-Issue (`.github/blueprint/MILESTONE-ADMIN.md`);
   kein eigenes Planungs-Issue je Meilenstein.
 
