@@ -161,8 +161,10 @@ class Referenz(unittest.TestCase):
                 for s in secrets:
                     self.assertIn(f"      {s}:", call)
                 if ".github/blueprint/" in text.split("\njobs:", 1)[1] and name != "branch-aufraeumen.yml":
-                    self.assertIn("ref: ${{ inputs.blueprint_ref }}", text)
-                    self.assertIn("cp .blueprint-referenz/.github/blueprint/*.py .github/blueprint/", text)
+                    self.assertIn("REF: ${{ inputs.blueprint_ref }}", text)
+                    self.assertIn("grep -Eqx '[0-9a-f]{40}'", text, "nur ein voller Commit")
+                    self.assertIn('cp "$RUNNER_TEMP"/blueprint-referenz/.github/blueprint/*.py .github/blueprint/', text)
+                    self.assertNotIn("ref: ${{ inputs.blueprint_ref", text, "kein actions/checkout mit Eingabe (CodeQL)")
 
 
 class Einzelteile(unittest.TestCase):
