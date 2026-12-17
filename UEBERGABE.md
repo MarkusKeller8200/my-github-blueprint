@@ -1,7 +1,7 @@
 # Übergabe an einen neuen Chat – my-github-blueprint
 
-Stand: **2026-12-17 (01:30)** – letzte finale Version 0.12.0, laufender Meilenstein 0.13.0 mit Vorabversion
-0.13.0-beta.3 (#163, #168 und #169 im Beta-Test). Am Ende jedes Chats bzw. Threads nachführen, in dem alles
+Stand: **2026-12-17 (02:00)** – letzte finale Version 0.12.0, laufender Meilenstein 0.13.0 mit Vorabversion
+0.13.0-beta.6 (#163, #165–#169 im Beta-Test). Am Ende jedes Chats bzw. Threads nachführen, in dem alles
 erledigt ist; danach wird er geschlossen.
 
 ## Start nächster Chat
@@ -23,9 +23,17 @@ erledigt ist; danach wird er geschlossen.
 | #163  | 0.13.0      | `_3 Beta-Test` | Abschluss eines Chats/Threads: Übergabe nachführen, dann schliessen     |
 | #168  | 0.13.0      | `_3 Beta-Test` | Kein neues `BLUEPRINT_ADMIN_TOKEN` verlangen, wenn das Secret da ist    |
 | #169  | 0.13.0      | `_3 Beta-Test` | Pages-Unterseite «Repository-Einstellungen» mit Ausnahmen, Abweichungen |
+| #165  | 0.13.0      | `_3 Beta-Test` | Workflows als Referenz (`workflows_als = "referenz"`), erst ein Repo    |
+| #166  | 0.13.0      | `_3 Beta-Test` | `[container]`: signierte Images, Basis-Image; Glossary/Registry stellen |
+| #167  | 0.13.0      | `_3 Beta-Test` | AGENTS-Block kürzer, Skill `github-ablauf`, Architektur-Regel, Skills   |
 | #82   | –           | Workflow       | «Projekte: Übersicht», öffnet und schliesst der Workflow selbst         |
 
 Schliessen erst nach abgehakter Testliste. Finale 0.13.0 nur nach ausdrücklicher Freigabe.
+
+**Nächste Schritte in den Projekten (macht Markus dort):** #165 in einem Repo `[aktualisieren] workflows_als =
+"referenz"` setzen und den Update-PR prüfen (Actions-Richtlinie erlaubt den Blueprint erst nach «Einstellungen
+anwenden»); #166 in Glossary und Registry `[container]` eintragen und die Dockerfiles auf das Basis-Image setzen;
+#167 in den EduKSX-Projekten `[agenten] architektur_repo` und `skills_quelle` (Registry) eintragen.
 
 **Arbeitsregeln**
 
@@ -38,6 +46,9 @@ Schliessen erst nach abgehakter Testliste. Finale 0.13.0 nur nach ausdrückliche
 
 ## Entscheide
 
+- Entscheid 2026-12-17: Die Issues aus dem Meilenstein «Referenz statt Kopie» (#165–#167) gehören in 0.13.0 und
+  sind umgesetzt. Workflows als Referenz bleiben freiwillig (Standard «kopie»); `pruefungen.yml` und
+  `blueprint-aktualisieren.yml` bleiben Kopien. Konzept «ein Image je Modul» bleibt, gemeinsam ist das Basis-Image.
 - Entscheid 2026-12-17: Jedes Projekt mit Pages zeigt `einstellungen.html` mit allen Details, auch private
   Repositorys (die Seite ist öffentlich). Bewusste Ausnahmen mit Begründung in `[konformitaet] abweichungen`;
   abschalten mit `[pages] einstellungen = false` (#169).
