@@ -2195,6 +2195,7 @@ class Ziel(unittest.TestCase):
         text = claude.read_text(encoding="utf-8")
         self.assertIn("<!-- blueprint:arbeitsweise -->", text)
         self.assertIn("«Eigener Text»", text)
+        self.assertIn("Status: Offen, In Arbeit, Im Test, Erledigt", text)
         self.assertIn("Jede Umsetzung folgt einem geprüften Konzept.", text)
         self.assertNotIn("{{", text)
         # bestehende CLAUDE.md ohne Abschnitt: wird ergänzt, eigener Text bleibt
