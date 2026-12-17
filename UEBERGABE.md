@@ -4,6 +4,14 @@ Stand: **2026-12-17 (10:15)** – finale Version 0.13.0 (Freigabe Markus 17.12.)
 abgehakt und geschlossen. Nach dem Release legt `release.yml` den nächsten Meilenstein an.
 Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach wird er geschlossen.
 
+## Nachtrag 17.12.2026 (18:15) – Pakete aus Releases und npm (#188)
+
+- `paket_releases.py` erkennt neu auch Pakete der Liste, die über npm bezogen werden (`angabe_lesen`, `neue_angabe`,
+  `auf_npm`); `apply.py` nimmt sie im npm-Block von Dependabot aus. Status: Im Test (Entwurfs-PR).
+- Anlass: `@eduksx/ui` liegt auf npm (EduKSX-UI #223). EduKSX-Registry PR 374 und EduKSX-Glossary PR 710 warten auf
+  den Update-PR mit diesem Stand. Status: Offen.
+- Neue Blueprint-Version dafür: nur nach Freigabe der projektverantwortlichen Person. Status: Offen.
+
 ## Start nächster Chat
 
 **Zuerst lesen:** [README.md](README.md) → dieser Abschnitt → [CHANGELOG.md](CHANGELOG.md) (Abschnitt

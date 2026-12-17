@@ -203,6 +203,9 @@ def dependabot_yml(cfg: dict, root: Path | None = None, rep=None) -> str:
         if d.get("commit_praefix"):
             lines += ["    commit-message:", f'      prefix: "{d["commit_praefix"]}"']
         intern = renovate_pakete(cfg)
+        if eco == "npm":                                 # «Pakete aus Releases» schlägt diese Pakete vor (#188)
+            intern = intern + [p["name"] for p in cfg.get("paket_releases", {}).get("pakete", [])
+                               if p.get("name") and p["name"] not in intern]
         if intern and eco != "github-actions":           # Renovate übernimmt diese Pakete (#129)
             lines += ["    ignore:", *[f'      - dependency-name: "{p}"' for p in intern]]
     return "\n".join(lines) + "\n"
