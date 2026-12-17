@@ -1,7 +1,7 @@
 # Übergabe an einen neuen Chat – my-github-blueprint
 
-Stand: **2026-12-17 (01:45)** – letzte finale Version 0.12.0, laufender Meilenstein 0.13.0 mit Vorabversion
-0.13.0-beta.2 (#163 im Beta-Test, #168 nach dem Merge). Am Ende jedes Chats bzw. Threads nachführen, in dem alles
+Stand: **2026-12-17 (01:30)** – letzte finale Version 0.12.0, laufender Meilenstein 0.13.0 mit Vorabversion
+0.13.0-beta.3 (#163, #168 und #169 im Beta-Test). Am Ende jedes Chats bzw. Threads nachführen, in dem alles
 erledigt ist; danach wird er geschlossen.
 
 ## Start nächster Chat
@@ -18,11 +18,12 @@ erledigt ist; danach wird er geschlossen.
 
 **Offene Issues und ihr Status**
 
-| Issue | Meilenstein | Status         | Inhalt                                                               |
-| ----- | ----------- | -------------- | -------------------------------------------------------------------- |
-| #163  | 0.13.0      | `_3 Beta-Test` | Abschluss eines Chats/Threads: Übergabe nachführen, dann schliessen  |
-| #168  | 0.13.0      | PR offen       | Kein neues `BLUEPRINT_ADMIN_TOKEN` verlangen, wenn das Secret da ist |
-| #82   | –           | Workflow       | «Projekte: Übersicht», öffnet und schliesst der Workflow selbst      |
+| Issue | Meilenstein | Status         | Inhalt                                                                  |
+| ----- | ----------- | -------------- | ----------------------------------------------------------------------- |
+| #163  | 0.13.0      | `_3 Beta-Test` | Abschluss eines Chats/Threads: Übergabe nachführen, dann schliessen     |
+| #168  | 0.13.0      | `_3 Beta-Test` | Kein neues `BLUEPRINT_ADMIN_TOKEN` verlangen, wenn das Secret da ist    |
+| #169  | 0.13.0      | `_3 Beta-Test` | Pages-Unterseite «Repository-Einstellungen» mit Ausnahmen, Abweichungen |
+| #82   | –           | Workflow       | «Projekte: Übersicht», öffnet und schliesst der Workflow selbst         |
 
 Schliessen erst nach abgehakter Testliste. Finale 0.13.0 nur nach ausdrücklicher Freigabe.
 
@@ -36,6 +37,10 @@ Schliessen erst nach abgehakter Testliste. Finale 0.13.0 nur nach ausdrückliche
   bei geändertem Ablauf die KI-Anweisungen (`ki-anweisungen.html`).
 
 ## Entscheide
+
+- Entscheid 2026-12-17: Jedes Projekt mit Pages zeigt `einstellungen.html` mit allen Details, auch private
+  Repositorys (die Seite ist öffentlich). Bewusste Ausnahmen mit Begründung in `[konformitaet] abweichungen`;
+  abschalten mit `[pages] einstellungen = false` (#169).
 
 - Entscheid 2026-12-17: Das Token `BLUEPRINT_ADMIN_TOKEN` entsteht nur einmal und gilt für mehrere Repositorys; beim
   Einrichten fehlt höchstens das Secret im neuen Repository (#168).

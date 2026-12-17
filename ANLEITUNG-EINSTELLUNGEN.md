@@ -135,6 +135,11 @@ angemeldet ist:
 
 Punkte «nach Bedarf» und «nichts tun» setzt der Agent nur auf ausdrücklichen Wunsch.
 
+Soll ein Punkt bewusst **nicht** gesetzt werden (z. B. Release-Unveränderlichkeit, weil Beta-Installer ersetzt
+werden), kommt er mit Begründung in `[konformitaet] abweichungen`, z. B.
+`abweichungen = { release_immutability = "Beta-Installer werden ersetzt" }`. Er gilt dann nicht mehr als offen und
+erscheint auf der Pages-Unterseite «Repository-Einstellungen» als bewusste Ausnahme (#169).
+
 ## E · Danach
 
 - **Einstellungen ändern:** Wert in `.github/blueprint.toml` anpassen → PR → Merge. Der Workflow läuft beim Push auf

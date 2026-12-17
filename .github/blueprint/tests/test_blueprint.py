@@ -952,6 +952,47 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(st["Issues: «Auto-close issues with merged linked pull requests»"], k.OFFEN)
         self.assertEqual(k.check_startseite(cfg, "o/r")["status"], k.BESTANDEN)
 
+    def test_einstellungen_seite(self):
+        """#169: Seite «Repository-Einstellungen» – Abweichungen zuerst, bewusste Ausnahmen mit Begründung."""
+        import konformitaet as k
+        cfg = {"projekt": {"name": "Test <App>", "art": "web"},
+               "repository": {"branch_schutz": False, "branch_schutz_ohne": "nur Doku"},
+               "release_dateien": {"sbom": False},
+               "betrieb": {"umgebungen": []},
+               "konformitaet": {"abweichungen": {"release_immutability": "Beta-Installer werden ersetzt",
+                                                 "release_dateien.sbom": "kein Abhängigkeitsgraph"}}}
+        st = {r["regel"]: r for r in k.check_von_hand(cfg, "o/r", True)}
+        self.assertEqual(st["Releases: «Enable release immutability»"]["status"], k.NA)
+        self.assertIn("Beta-Installer", st["Releases: «Enable release immutability»"]["hinweis"])
+        zeilen = {z["schluessel"]: z for z in k.einstellungen_liste(cfg, True)}
+        self.assertTrue(zeilen["repository.branch_schutz"]["abweichend"])
+        self.assertEqual(zeilen["repository.branch_schutz"]["begruendung"], "nur Doku")
+        self.assertEqual(zeilen["release_dateien.sbom"]["begruendung"], "kein Abhängigkeitsgraph")
+        self.assertFalse(zeilen["sicherheit.dependabot_warnungen"]["abweichend"])
+        self.assertTrue(zeilen["actions.sha_pinning"]["abweichend"] is False)          # auto, öffentlich → an
+        self.assertFalse(k.einstellungen_liste({}, False)[1]["abweichend"])            # privat: solo ist Vorgabe
+        results = [k._result("Dokumente", "README", k.NICHT, "README.md fehlt"),
+                   k._result("Umgebungen", "DEV/TEST/PROD", k.NA, "bewusst keine Umgebungen")]
+        html = k.seite_html(results, "o/r", cfg, True, "0.13.0", "2026-12-17 00:00 UTC")
+        self.assertIn("Test &lt;App&gt;", html)
+        self.assertNotIn("<App>", html)
+        self.assertNotIn("<script", html)
+        self.assertLess(html.index("Offene Abweichungen"), html.index("Einstellungen im Überblick"))
+        self.assertIn("README.md fehlt", html)
+        self.assertIn("Begründung: Beta-Installer werden ersetzt", html)
+        self.assertIn("bewusst keine Umgebungen", html)
+        self.assertIn("Blueprint 0.13.0", html)
+        with tempfile.TemporaryDirectory() as tmp:
+            ziel = Path(tmp) / "site" / "einstellungen.html"
+            files = k.LocalFiles(Path(tmp))
+            (Path(tmp) / ".github").mkdir()
+            (Path(tmp) / ".github" / "blueprint.toml").write_text("[pages]\neinstellungen = false\n", encoding="utf-8")
+            self.assertEqual(k.seite_schreiben(ziel, files, "", "", use_github=False), 0)
+            self.assertFalse(ziel.exists())
+            (Path(tmp) / ".github" / "blueprint.toml").write_text("[projekt]\nname = \"X\"\n", encoding="utf-8")
+            k.seite_schreiben(ziel, files, "", "", use_github=False)
+            self.assertIn("Repository-Einstellungen", ziel.read_text(encoding="utf-8"))
+
     def test_subprocess_immer_utf8(self):
         for py in BP.glob("*.py"):
             for line in py.read_text(encoding="utf-8").splitlines():
@@ -1708,6 +1749,33 @@ class Ziel(unittest.TestCase):
         (self.root / "site" / "index.html").write_text("eigene Seite", encoding="utf-8")
         self.apply()
         self.assertEqual((self.root / "site" / "index.html").read_text(encoding="utf-8"), "eigene Seite")
+
+    def test_einstellungen_seite_und_update(self):
+        """#169: Projektseite verlinkt «Repository-Einstellungen», pages.yml erzeugt sie; eine unveränderte alte
+        Projektseite und ein unveränderter alter pages.yml werden beim Update nachgeführt, eigene bleiben."""
+        self.start("web")
+        self.apply()
+        seite = self.root / "site" / "index.html"
+        pages = self.root / ".github" / "workflows" / "pages.yml"
+        self.assertIn('href="einstellungen.html"', seite.read_text(encoding="utf-8"))
+        wf = pages.read_text(encoding="utf-8")
+        self.assertIn('konformitaet.py --seite "site/einstellungen.html"', wf)
+        self.assertIn("issues: read", wf)
+        # Stand vor #169: Link fehlt, pages.yml wie früher erzeugt
+        alt = re.sub(r"    <li><a href=\"einstellungen.html\">.*?</li>\n", "", seite.read_text(encoding="utf-8"))
+        seite.write_text(alt, encoding="utf-8")
+        sys.path.insert(0, str(BP))
+        import apply as ap
+        ctx = ap.context(config(self.root), "test/projekt", self.root)
+        frueher = ap.fruehere_vorlagen("workflows/pages.yml", ctx, ".github/workflows/pages.yml")
+        self.assertTrue(frueher)
+        pages.write_text(frueher[0], encoding="utf-8")
+        self.apply("--aktualisieren")
+        self.assertIn('href="einstellungen.html"', seite.read_text(encoding="utf-8"))
+        self.assertIn("--seite", pages.read_text(encoding="utf-8"))
+        pages.write_text(frueher[0] + "# eigene Anpassung\n", encoding="utf-8")
+        self.apply("--aktualisieren")
+        self.assertIn("# eigene Anpassung", pages.read_text(encoding="utf-8"))
 
     def test_sponsor_pflicht_in_start_checkliste(self):
         answers = Path(self.tmp.name) / "antworten.toml"

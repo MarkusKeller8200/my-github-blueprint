@@ -140,6 +140,10 @@ FILES = [
     ("docs/unterstuetzen-github-sponsors.svg", "docs/unterstuetzen-github-sponsors.svg", "sponsor:github"),
     ("docs/unterstuetzen-ko-fi.svg", "docs/unterstuetzen-ko-fi.svg", "sponsor:ko_fi"),
 ]
+# Projektseite (#169): Link zur Unterseite «Repository-Einstellungen», die pages.yml bei jedem Deploy erzeugt
+SEITE_ANKER = '/blob/main/CHANGELOG.md">Änderungen<small>CHANGELOG</small></a></li>\n'
+SEITE_EINSTELLUNGEN_LINK = ('    <li><a href="einstellungen.html">Repository-Einstellungen<small>Vorgaben des Blueprints, '
+                            'Ausnahmen und Abweichungen</small></a></li>\n')
 # Knöpfe «Unterstützen» (#59): eigene SVGs ohne Skripte und ohne Nachladen fremder Server
 KNOEPFE = (("github", "unterstuetzen-github-sponsors.svg", "GitHub Sponsors", "https://github.com/sponsors/{}"),
            ("ko_fi", "unterstuetzen-ko-fi.svg", "Unterstützen auf Ko-fi", "https://ko-fi.com/{}"))
@@ -499,6 +503,7 @@ def context(cfg: dict, repo: str, root: Path | None = None) -> dict[str, str]:
         "readme_unterstuetzen": ("\n\n## Unterstützen\n\n" + knoepfe(cfg, "docs/") + "\n\nWeitere Wege, auch ohne Geld: "
                                  "[docs/UNTERSTUETZEN.md](docs/UNTERSTUETZEN.md)") if settings.funding(cfg) else "",
         "seite_knoepfe": knoepfe(cfg, html=True) or f'<a href="https://github.com/{repo}">Stern auf GitHub geben</a>',
+        "seite_einstellungen": SEITE_EINSTELLUNGEN_LINK if cfg.get("pages", {}).get("einstellungen", True) else "",
         "name_html": html.escape(p.get("name", "Projekt")),
         "beschreibung_html": html.escape(cfg.get("repository", {}).get("beschreibung", "").strip() or "(Beschreibung folgt)"),
         "jahr": str(__import__("datetime").date.today().year),
@@ -800,6 +805,19 @@ def workflows_schreibbar() -> bool:
     return not os.environ.get("GITHUB_ACTIONS") or os.environ.get("BLUEPRINT_WORKFLOWS_SCHREIBEN") == "1"
 
 
+def fruehere_vorlagen(src: str, ctx: dict[str, str], dst: str) -> list[str]:
+    """Erzeugte Workflows früherer Blueprint-Stände (templates/frueher/<src>*, #169), wie apply.py sie geschrieben hätte.
+    Gleicht eine Projektdatei einer davon, wurde sie nicht angepasst und darf beim Update ersetzt werden."""
+    ordner = TEMPLATES / "frueher" / Path(src).parent
+    out = []
+    for f in sorted(ordner.glob(Path(src).stem + "*" + Path(src).suffix)) if ordner.is_dir() else []:
+        try:
+            out.append(formatieren.datei(dst, pins_einsetzen(render(f.read_text(encoding="utf-8"), ctx))))
+        except KeyError:
+            continue
+    return out
+
+
 def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: bool, gone: set[str] | None = None,
                 diff: bool = False, update: bool = False) -> None:
     """Dateien aus den Vorlagen erzeugen. «gone» = Pfade, die gerade als Ballast entfernt werden (gelten als fehlend)."""
@@ -842,6 +860,11 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
                         target.write_text(neu, encoding="utf-8")
                 if neu == content:
                     continue
+                if neu in fruehere_vorlagen(src, ctx, dst):    # unverändert aus einem früheren Stand (#169): ersetzen
+                    rep.do(f"Datei {dst} auf die neue Vorlage gebracht (war unverändert)")
+                    if not rep.dry:
+                        target.write_text(content, encoding="utf-8")
+                    continue
             if not force:
                 hint = " – Abschnitt «## [Unveröffentlicht]» fehlt" if dst == "CHANGELOG.md" and "## [Unveröffentlicht]" not in target.read_text(encoding="utf-8") else ""
                 zahl, text = unterschied(target.read_text(encoding="utf-8"), content, dst, diff)
@@ -862,8 +885,15 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
             if not exists(f"{ordner}/index.html") else []
         seite += [(f"{ordner}/{svg}", (TEMPLATES / "docs" / svg).read_text(encoding="utf-8")) for key, svg, *_ in KNOEPFE
                   if f"sponsor:{key}" in features(cfg) and not exists(f"{ordner}/{svg}")]
+        # Link zur Unterseite «Repository-Einstellungen» (#169) in eine unveränderte Blueprint-Projektseite nachtragen
+        index = root / ordner / "index.html"
+        if cfg.get("pages", {}).get("einstellungen", True) and exists(f"{ordner}/index.html"):
+            alt = index.read_text(encoding="utf-8")
+            if "Projektseite aus dem GitHub-Blueprint" in alt and "einstellungen.html" not in alt and SEITE_ANKER in alt:
+                seite.append((f"{ordner}/index.html", alt.replace(SEITE_ANKER, SEITE_ANKER + SEITE_EINSTELLUNGEN_LINK, 1)))
         for dst, content in seite:
-            rep.do(f"Datei {dst} angelegt (Projektseite für GitHub Pages)")
+            rep.do(f"Datei {dst} {'ergänzt (Link «Repository-Einstellungen»)' if exists(dst) else 'angelegt'} "
+                   "(Projektseite für GitHub Pages)")
             if not rep.dry:
                 (root / dst).parent.mkdir(parents=True, exist_ok=True)
                 (root / dst).write_text(content, encoding="utf-8")

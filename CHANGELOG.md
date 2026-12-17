@@ -6,6 +6,18 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+
+- **Pages-Unterseite «Repository-Einstellungen» (#169):** Jedes Projekt mit GitHub Pages erhält `einstellungen.html`,
+  erzeugt von `konformitaet.py --seite` bei jedem Deploy (`pages.yml`), nach Änderungen an `blueprint.toml` bzw. einem
+  Update und monatlich. Zuerst die Abweichungen: offene Befunde, bewusste Ausnahmen mit Begründung und weitere
+  Abweichungen von der Vorgabe; danach die wichtigsten Einstellungen (Vorgabe des Blueprints und Wert im Projekt) und
+  alle geprüften Regeln. Neu `[konformitaet] abweichungen = { kennung = "Begründung" }` für bewusste Ausnahmen, auch
+  für Schalter «von Hand» (z. B. `release_immutability`), die dann nicht mehr als offen gelten. Die Projektseite
+  verlinkt die Unterseite (bei unveränderter Blueprint-Startseite auch nachträglich). Ein unverändert erzeugter
+  `pages.yml` wird beim Update ersetzt (`templates/frueher/`). Ausschalten: `[pages] einstellungen = false`. Die Seite
+  ist öffentlich, auch bei privaten Repositorys
+
 ### Behoben
 
 - **Kein neues `BLUEPRINT_ADMIN_TOKEN` beim Einrichten jedes Repositorys (#168):** `apply.py` prüft als
