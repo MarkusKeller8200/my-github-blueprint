@@ -137,6 +137,10 @@ FILES = [
     ("devcontainer/devcontainer.json", ".devcontainer/devcontainer.json", "codespaces"),
     ("workflows/pages.yml", ".github/workflows/pages.yml", "pages"),
     ("workflows/installer.yml", ".github/workflows/installer.yml", "installer"),
+    ("workflows/container.yml", ".github/workflows/container.yml", "container"),        # Images signiert (#166)
+    ("docker/basis/Dockerfile", "docker/basis/Dockerfile", "container_basis"),
+    ("docker/basis/entrypoint.sh", "docker/basis/entrypoint.sh", "container_basis"),
+    ("docker/basis/healthcheck.sh", "docker/basis/healthcheck.sh", "container_basis"),
     ("README.md", "README.md", None),
     ("docs/unterstuetzen-github-sponsors.svg", "docs/unterstuetzen-github-sponsors.svg", "sponsor:github"),
     ("docs/unterstuetzen-ko-fi.svg", "docs/unterstuetzen-ko-fi.svg", "sponsor:ko_fi"),
@@ -383,6 +387,10 @@ def features(cfg: dict) -> set[str]:
             on.add("agent_team")
     if manifest.BEDINGUNGEN["installer"](cfg):
         on.add("installer")
+    if cfg.get("container", {}).get("aktiv", False):
+        on.add("container")
+        if cfg.get("container", {}).get("basis", False):
+            on.add("container_basis")
     if personendaten(cfg):
         on.add("datenschutz")
     if p.get("nur_doku", False):

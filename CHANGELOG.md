@@ -8,6 +8,13 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ### Hinzugefügt
 
+- **Vorlage für signierte Images und gemeinsames Basis-Image (#166):** Neu `[container]`. Der Workflow
+  `container.yml` baut je Modul ein Image (`images`), pusht es nach ghcr.io, signiert es mit cosign ohne Schlüssel
+  (OIDC/Sigstore) und hängt einen Herkunftsnachweis an; Pull Requests bauen nur. Jeder Lauf prüft, dass das Image
+  nicht als root läuft. Mit `basis = true` legt `apply.py` das gemeinsame Basis-Image `docker/basis/` an: eigener
+  Benutzer «app», Healthcheck (Web über `HEALTH_URL`, Worker und Scheduler über eine Herzschlag-Datei) und ein
+  Entrypoint für die Rollen web, worker und scheduler (`WEB_BEFEHL`, `WORKER_BEFEHL`, `SCHEDULER_BEFEHL`). Das Konzept
+  «ein Image je Modul» bleibt; die Module bauen mit `FROM …-basis@sha256:…` darauf auf
 - **Workflows als Referenz statt Kopie (#165):** Neu `[aktualisieren] workflows_als = "referenz"`. Statt der Kopien
   erhält das Projekt je Workflow einen kurzen Aufruf (`workflow_call`), gepinnt auf den Commit des Blueprints, mit
   denselben Auslösern und Rechten; der aufgerufene Workflow holt die Skripte aus demselben Commit. Der Update-PR ändert
