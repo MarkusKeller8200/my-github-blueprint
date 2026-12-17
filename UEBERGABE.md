@@ -18,10 +18,9 @@ Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach 
 
 **Offene Issues und ihr Status**
 
-| Issue | Meilenstein | Status   | Inhalt                                                           |
-| ----- | ----------- | -------- | ---------------------------------------------------------------- |
-| #82   | –           | Workflow | «Projekte: Übersicht», öffnet und schliesst der Workflow selbst  |
-| #182  | –           | Im Test  | KI-Anweisungen «Update im Projekt / in allen Projekten auslösen» |
+| Issue | Meilenstein | Status   | Inhalt                                                          |
+| ----- | ----------- | -------- | --------------------------------------------------------------- |
+| #82   | –           | Workflow | «Projekte: Übersicht», öffnet und schliesst der Workflow selbst |
 
 Schliessen erst nach abgehakter Testliste. Finale 0.13.0 nur nach ausdrücklicher Freigabe.
 
@@ -50,6 +49,10 @@ Schliessen erst nach abgehakter Testliste. Finale 0.13.0 nur nach ausdrückliche
   bei geändertem Ablauf die KI-Anweisungen (`ki-anweisungen.html`).
 
 ## Entscheide
+
+- Entscheid 2026-12-17 (#182): Auf der Seite KI-Anweisungen gibt es «Update im Projekt auslösen» und «Update in
+  allen Projekten auslösen» (Workflow «Blueprint aktualisieren» sofort starten, Merge nur nach Freigabe). Getestet
+  und geschlossen.
 
 - Entscheid 2026-12-17: Die Issues aus dem Meilenstein «Referenz statt Kopie» (#165–#167) gehören in 0.13.0 und
   sind umgesetzt. Workflows als Referenz bleiben freiwillig (Standard «kopie»); `pruefungen.yml` und
