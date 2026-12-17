@@ -25,6 +25,42 @@
   </section>
 
   <section>
+    <h2>Update im Projekt auslösen</h2>
+    <p>Für ein eingerichtetes Projekt mit dem Workflow «Blueprint aktualisieren», wenn der neue Stand nicht bis zum
+      Montag warten soll. Der Agent startet den Workflow, prüft den Update-PR mit dir und merged erst nach deiner
+      Freigabe. Fehlt der Workflow, gilt die Anweisung «Projekt auf den aktuellen Blueprint nachziehen».</p>
+    <div class="anweisung"><button type="button">Kopieren</button><pre>Löse in diesem Repository das Update auf den aktuellen Stand von my-github-blueprint aus.
+
+1. Lies den Stand dieses Projekts in .github/blueprint/VERSION und in .github/blueprint.toml den Abschnitt [aktualisieren] (kanal, workflow). Den neuesten Stand liefert gh api repos/MarkusKeller8200/my-github-blueprint/releases (Standard: nur finale vX.Y.Z; mit kanal = "beta" auch vX.Y.Z-beta.N). Ist das Projekt schon aktuell, sag es mir und hör auf.
+2. Fehlt .github/workflows/blueprint-aktualisieren.yml oder steht [aktualisieren] workflow = false, hör auf und sag mir, dass die Anweisung «Projekt auf den aktuellen Blueprint nachziehen» nötig ist.
+3. Gibt es schon einen offenen Pull Request «Blueprint X.Y.Z übernehmen» (Branch blueprint/X.Y.Z), nimm diesen und mach bei Schritt 6 weiter.
+4. Starte den Workflow auf dem Standard-Branch: gh workflow run blueprint-aktualisieren.yml. Warte auf den Lauf (gh run watch) und lies seine Zusammenfassung.
+5. Meldet der Lauf, dass ohne Secret BLUEPRINT_ADMIN_TOKEN kein Pull Request entsteht, gib mir den Link zu Settings › Secrets and variables › Actions dieses Repositorys und starte den Workflow danach neu. Das Token gibt es schon und es gilt für mehrere Repositorys: verlange kein neues, ausser ich sage, dass keins existiert oder es abgelaufen ist. Bricht apply.py ab, zeig mir die Ausgabe.
+6. Zeig mir zum Pull Request: Link, alten und neuen Stand, neue und geänderte Dateien, Konflikte (im Projekt angepasste Dateien, die nicht überschrieben wurden) und neue Einstellungen für .github/blueprint.toml. Lies dafür im CHANGELOG.md des Blueprints alle Abschnitte zwischen den beiden Ständen.
+7. Konflikte und fehlende Antworten aus der Start-Checkliste (Werte, die es beim Einrichten noch nicht gab) frag mich mit Antworten zum Anklicken. Erfinde keine Werte. Änderungen dazu kommen auf den Branch des Pull Requests.
+8. Warte, bis alle Prüfungen im Pull Request grün sind. Rotes untersuchst du und meldest es mir. Gemergt wird nur nach meiner Freigabe, als Squash.
+9. Nach dem Merge: Prüfe, dass «Einstellungen anwenden» grün gelaufen ist. Neue Punkte ohne API liest du vom Blueprint aus (geklont neben diesem Repository) mit python3 .github/blueprint/von_hand.py --ziel ../DIESES-REPO --json; zeig sie mir und frag mit Antworten zum Anklicken, ob du sie im eingebauten Browser direkt bei GitHub setzt. Bestätigungen (Passkey, Passwort) mache ich selbst. Zum Schluss die Konformität prüfen (python3 .github/blueprint/konformitaet.py --ziel ../DIESES-REPO) und offene Regeln melden.
+10. Wenn alles erledigt ist: Übergabedatei docs/UEBERGABE.md nachführen (Stand, offene Punkte, Entscheide) und den Chat bzw. Thread danach schliessen. Bleibt etwas offen, bleibt er offen.</pre></div>
+  </section>
+
+  <section>
+    <h2>Update in allen Projekten auslösen</h2>
+    <p>Im Blueprint-Repository geben. Der Agent sucht alle eingerichteten Projekte, zeigt ihren Stand und startet
+      «Blueprint aktualisieren» in denen, die du auswählst. Gemergt wird je Projekt erst nach deiner Freigabe.</p>
+    <div class="anweisung"><button type="button">Kopieren</button><pre>Löse in allen Projekten, die mit my-github-blueprint eingerichtet sind, das Update auf den aktuellen Stand aus.
+
+1. Neuester Stand: .github/blueprint/VERSION in diesem Repository und gh api repos/MarkusKeller8200/my-github-blueprint/releases.
+2. Liste meine Repositorys (gh repo list MarkusKeller8200 --no-archived --limit 200) und nimm die, die .github/blueprint/VERSION haben. Lies je Repository den Stand, in .github/blueprint.toml den Abschnitt [aktualisieren] (kanal, workflow), ob .github/workflows/blueprint-aktualisieren.yml existiert und ob schon ein offener Pull Request «Blueprint X.Y.Z übernehmen» da ist.
+3. Zeig mir eine Tabelle: Repository, Stand, Kanal, Update-PR, Hinweis. Projekte ohne Workflow oder mit workflow = false führst du als «nachziehen nötig» auf (dafür gilt die Anweisung «Projekt auf den aktuellen Blueprint nachziehen»). Beta-Stände nur für Projekte mit kanal = "beta".
+4. Frag mich mit Antworten zum Anklicken, wo du das Update auslöst (alle veralteten, eine Auswahl, nur Probelauf). Erfinde nichts.
+5. Starte für die gewählten Projekte gh workflow run blueprint-aktualisieren.yml -R MarkusKeller8200/REPO (Probelauf: -f probelauf=true) und warte auf die Läufe.
+6. Zeig mir das Ergebnis als Tabelle: Repository, alter und neuer Stand, Link zum Pull Request, Konflikte, Prüfungen. Fehlt das Secret BLUEPRINT_ADMIN_TOKEN, gib mir den Link zu Settings › Secrets and variables › Actions des Repositorys; verlange kein neues Token, ausser ich sage, dass keins existiert oder es abgelaufen ist.
+7. Rote Prüfungen untersuchst du und meldest sie mir. Gemergt wird nur nach meiner Freigabe, je Pull Request oder gesammelt für alle grünen, als Squash. Konflikte und neue Einstellungen klärst du mit mir, bevor du mergst.
+8. Nach den Merges: Prüfe, dass «Einstellungen anwenden» in jedem Projekt grün gelaufen ist, und melde offene Punkte ohne API (Projekt neben diesen Blueprint klonen, dann python3 .github/blueprint/von_hand.py --ziel ../REPO --json) als Liste.
+9. Wenn alles erledigt ist: UEBERGABE.md in diesem Repository nachführen (welche Projekte auf welchem Stand, offene Punkte) und den Chat bzw. Thread danach schliessen. Bleibt etwas offen, bleibt er offen.</pre></div>
+  </section>
+
+  <section>
     <h2>Projekt auf den aktuellen Blueprint nachziehen</h2>
     <p>Für ein Projekt, das schon mit dem Blueprint eingerichtet ist, aber einen älteren Stand hat – besonders, wenn
       der Workflow «Blueprint aktualisieren» dort noch fehlt und darum kein Update-PR kommt.</p>
