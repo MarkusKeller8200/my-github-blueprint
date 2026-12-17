@@ -1,6 +1,6 @@
 # Übergabe an einen neuen Chat – my-github-blueprint
 
-Stand: **2026-12-17 (02:00)** – letzte finale Version 0.12.0, laufender Meilenstein 0.13.0 mit Vorabversion
+Stand: **2026-12-17 (02:45)** – letzte finale Version 0.12.0, laufender Meilenstein 0.13.0 mit Vorabversion
 0.13.0-beta.6 (#163, #165–#169 im Beta-Test). Am Ende jedes Chats bzw. Threads nachführen, in dem alles
 erledigt ist; danach wird er geschlossen.
 
@@ -30,10 +30,20 @@ erledigt ist; danach wird er geschlossen.
 
 Schliessen erst nach abgehakter Testliste. Finale 0.13.0 nur nach ausdrücklicher Freigabe.
 
-**Nächste Schritte in den Projekten (macht Markus dort):** #165 in einem Repo `[aktualisieren] workflows_als =
-"referenz"` setzen und den Update-PR prüfen (Actions-Richtlinie erlaubt den Blueprint erst nach «Einstellungen
-anwenden»); #166 in Glossary und Registry `[container]` eintragen und die Dockerfiles auf das Basis-Image setzen;
-#167 in den EduKSX-Projekten `[agenten] architektur_repo` und `skills_quelle` (Registry) eintragen.
+**Testschritte in den Projekten (17.12.2026, im Browser bei GitHub erledigt):**
+
+- #165: EduKSX-Prototyp ist das Testprojekt (`kanal = "beta"`, `workflows_als = "referenz"`, Prototyp #151). Update-PR
+  Prototyp #152 auf 0.13.0-beta.7 gemergt: 9 Workflows sind Aufrufe auf den Blueprint-Commit, alle Läufe grün,
+  Konformität «Workflows als Referenz auf dem Blueprint-Stand» bestanden. Beide Testpunkte von #165 erfüllt.
+- #166: Glossary und Registry haben `[container]` mit `aktiv = false` (Glossary #687, Registry #354). Dockerfiles
+  bleiben, bis ein Basis-Image gebaut ist; Umstellung in Glossary #688 und Registry #355 (Port 8080, Benutzer `app`
+  statt `www-data`, Volumes, `image.yml` und `container.yml` zusammenführen). Die Testpunkte von #166 sind offen.
+- #167: In allen EduKSX-Repos `architektur_repo = "MarkusKeller8200/EduKSX-Architektur"` und
+  `skills_quelle = "MarkusKeller8200/EduKSX-Registry"` (Architektur ohne `architektur_repo`, Registry ohne
+  `skills_quelle`). Wirkt erst mit finaler 0.13.0, ausser in Prototyp. Befunde: Im ersten Update-PR fehlte das Token
+  für die Skills (altes `aktualisieren.py` im Projekt gibt `BLUEPRINT_SKILLS_TOKEN` noch nicht weiter); die Registry
+  hat nur Skills mit den Namen der Blueprint-Skills, die übersprungen werden – gemeinsame Skills kommen so keine an.
+- Vorbestehend rot: Glossary «ci» auf main.
 
 **Arbeitsregeln**
 
