@@ -17,6 +17,20 @@ Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach 
 - Erster echter Lauf der Label-Wechsel aus #187 beim nächsten PR mit `Refs #n` beobachten. Status: Offen.
 - EduKSX-Registry PR 374 und EduKSX-Glossary PR 710 warten auf den Update-PR mit 0.14.0 (#188). Status: Offen.
 
+## Nachtrag 18.12.2026 – CI-Verbrauch (Messung und Sparplan)
+
+- Messung 04.–18.12.2026 über 10 Repos, Vollständiger Bericht im Projektordner (`ci-verbrauch/ci-verbrauch-vorschlag.md`), hier die Kurzfassung. Status: Erledigt.
+- Befund: 9 von 10 Repos sind öffentlich, GitHub-Läufe dort ohne Minuten; nur MarKusSX-Operation ist privat (ca. 700
+  abgerechnete Min, unter 2000). Gesamt rund 11 900 Min. Teuer: doppelte push+PR-Läufe (~2100 Min), CodeQL (~2100 Min),
+  Registry `image` wiederholt `ci`. Status: Erledigt.
+- Entscheid Markus 18.12.2026 (Kachel): «Sparen auf GitHub, in Stufen». Reihenfolge: wiederverwendbare Workflows im
+  Blueprint, Pilot Registry und Core mit Messung nach 3 Tagen, dann übrige Repos. Lokaler Runner vorerst nicht
+  (Fremd-PRs und Deploys dürften nie lokal laufen). Status: Offen.
+- Wichtigste Sparhebel (Schätzung 40–55 %): Push nur auf main (~2100 Min), CodeQL nur bei Code, auf main und wöchentlich
+  (~1200–1500), Doku-Pfadfilter, Entwürfe nur schnelle Tests, `image` ohne zweites `ci`, concurrency. Ident hat 105
+  `startup_failure`. Status: Offen.
+- Umsetzung braucht Issues mit `triage` und je eine Version für Änderungen, die in Projekte kommen. Status: Offen.
+
 ## Start nächster Chat
 
 **Zuerst lesen:** [README.md](README.md) → dieser Abschnitt → [CHANGELOG.md](CHANGELOG.md) (Abschnitt
