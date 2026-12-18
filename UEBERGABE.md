@@ -17,6 +17,13 @@ Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach 
 - Erster echter Lauf der Label-Wechsel aus #187 beim nächsten PR mit `Refs #n` beobachten. Status: Offen.
 - EduKSX-Registry PR 374 und EduKSX-Glossary PR 710 warten auf den Update-PR mit 0.14.0 (#188). Status: Offen.
 
+## Nachtrag 18.12.2026 – CI sparsam, Stufe 1 (#201)
+
+- Messung und Sparplan: `CI-VERBRAUCH.md` (PR #200). Entscheid Markus 18.12.: «Sparen auf GitHub, in Stufen»;
+  Stufe 1 #201 (Blueprint), Stufe 2 #202 (Pilot Registry und Core), Stufe 3 #203 (übrige Repos, Ident, Operation).
+- 0.15.0-beta.1: Entwürfe prüfen schnell, CodeQL nur bei Code, Baustein `nur-doku` mit `voll`, Konformitäts-Hinweis
+  zu Push und `concurrency`. Status: Im Test (Testliste in #201).
+
 ## Start nächster Chat
 
 **Zuerst lesen:** [README.md](README.md) → dieser Abschnitt → [CHANGELOG.md](CHANGELOG.md) (Abschnitt

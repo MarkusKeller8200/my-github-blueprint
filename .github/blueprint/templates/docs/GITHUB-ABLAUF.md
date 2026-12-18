@@ -247,19 +247,46 @@ Der Pages-Ordner (`[pages] ordner`, z. B. `site/**`) zählt ebenfalls als Doku, 
 und der Grund steht in der Zusammenfassung. Ein übersprungener Job zählt für die Pflichtprüfung als erfolgreich.
 Zeitplan und «Run workflow» prüfen immer alles. Fehlt der Schritt, meldet «Konformität prüfen» einen Hinweis.
 
+**Regeln – CI sparsam (#201):** Gleiche Qualität vor dem Merge, aber keine doppelten oder überholten Läufe.
+
+| Regel                                     | Umsetzung                                                                                                                                                                                                                                                                                                                                       |
+| ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Push nur auf `main`                       | `push: branches: [main]`; Feature-Branches prüft der Pull Request. Sonst läuft derselbe Stand zweimal.                                                                                                                                                                                                                                          |
+| Neuer Push bricht den alten Lauf ab       | `concurrency` mit `group: <workflow>-${{ github.ref }}` und `cancel-in-progress: ${{ github.event_name == 'pull_request' }}`; auf `main`, bei Release und Deploy wird nie abgebrochen.                                                                                                                                                          |
+| Reine Doku ohne Tests                     | Job `plan` mit `ci_plan.py nur-doku` (siehe unten), nie `paths-ignore` bei Pflichtprüfungen.                                                                                                                                                                                                                                                    |
+| Entwurf: nur schnelle Tests               | `pull_request: types: [opened, synchronize, reopened, ready_for_review]`; langsame Jobs (Datenbank, Barrierefreiheit, Bildvergleich, Mutation) mit `if: needs.plan.outputs.voll == 'true'`. Beim Wechsel auf «Bereit zur Prüfung» läuft alles. Fehlt `ready_for_review` im Workflow, prüft `ci_plan.py` auch Entwürfe vollständig (Sicherheit). |
+| CodeQL nur bei Code                       | «CodeQL erweitert» analysiert im PR nur, wenn Code oder Workflows geändert sind, Entwürfe erst bei «Bereit zur Prüfung»; dazu immer auf `main` und wöchentlich. Schalter `[codeql] nur_bei_code`, `entwurf_ueberspringen`.                                                                                                                      |
+| Nachfolgende Workflows wiederholen nichts | Ein Bild- oder Release-Workflow (z. B. `image`) startet die Tests nicht noch einmal, sondern wartet auf den grünen Lauf desselben Commits (`workflow_run` oder Pflichtprüfung).                                                                                                                                                                 |
+
+«Konformität prüfen» nennt Workflows mit Push auf allen Branches bzw. Pull-Request-Workflows ohne `concurrency` als
+Hinweis. `pruefungen` hält sich selbst an die Regeln: Im Entwurf läuft nur das erste Betriebssystem, mit
+`[ci] befehl_entwurf` ein schnellerer Befehl; Schalter `[ci] entwurf_schnell`.
+
 **Regel – Zeitlimit je Job:** Jeder Job hat `timeout-minutes` (z. B. 15 für Tests, 5 für kleine Aufgaben). Ohne
 Zeitlimit bricht GitHub einen hängenden Schritt erst nach 6 Stunden ab und blockiert so Runner und Merge. «Konformität
 prüfen» nennt Jobs ohne Zeitlimit als Hinweis; Aufrufe wiederverwendbarer Workflows (`uses:` auf Job-Ebene) sind
 ausgenommen.
 
 ```yaml
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   plan:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     permissions:
       contents: read
     outputs:
       nur_doku: ${{ steps.doku.outputs.nur_doku }}
+      voll: ${{ steps.doku.outputs.voll }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -273,9 +300,21 @@ jobs:
     needs: plan
     if: ${{ needs.plan.outputs.nur_doku != 'true' }}
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
-      - run: echo "eigene Tests"
+      - run: echo "schnelle Tests"
+
+  langsam: # Datenbank, Barrierefreiheit, Bildvergleich, Mutation – nicht im Entwurf
+    needs: plan
+    if: ${{ needs.plan.outputs.voll == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - run: echo "langsame Tests"
 ```
+
+Ausgaben von `ci_plan.py nur-doku`: `nur_doku` (nur Doku geändert), `entwurf` (Entwurfs-PR mit Regel «nur schnelle
+Tests») und `voll` (weder noch: alles prüfen).
 
 **Desktop und Web** (`projekt.art`):
 
