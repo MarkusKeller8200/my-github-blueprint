@@ -8,6 +8,20 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ### Hinzugefügt
 
+- **Register der Datenschutz-Auflagen (#199):** Ab Personendaten (`[datenschutz] daten`) legt der Blueprint
+  `docs/DATENSCHUTZ-AUFLAGEN.md` an: Tabellen «Prüfungen» und «Auflagen» mit Nummer, Prüfung, Schwere, Kurztext,
+  Fundstelle und Status (Offen, In Arbeit, Im Test, 🟢 Erledigt), nach dem Register in EduKSX-Glossary. Ab «besonders
+  schützenswert» steht die Beta-Regel darin (mergen als Beta nur mit Auflagen «vor dem Echtbetrieb» offen; vor dem
+  Echtbetrieb alle Einwände erneut aufnehmen). Führt `docs/DATENSCHUTZ.md` schon einen Abschnitt «Register der
+  Datenschutz-Auflagen» (z. B. Registry), bleibt das Register dort und keine zweite Datei entsteht; Pfad wählbar mit
+  `[datenschutz] register`. `privacy-reviewer` und Skill `idg-zh-datenschutz` nennen das Register; Regel in
+  `docs/GITHUB-ABLAUF.md` (Entscheid EduKSX-Architektur #137, gestuft). Vorabversion 0.15.0-beta.3.
+- **Konformität: «Sitemap vorhanden» im Profil `eduksx-modul` (#198):** Neu `[konformitaet] profil` («auto»:
+  `eduksx-modul`, wenn `[agenten] architektur_repo` auf EduKSX-Architektur zeigt). Im Profil verlangt die Prüfung bei
+  Modulen mit Oberfläche (`routes/web.php`) die Seite `/sitemap` in `routes/*.php` (S1) und einen Vollständigkeitstest
+  unter `tests/` mit «sitemap» im Dateinamen, der alle GET-Routen durchgeht (S7). Module ohne `routes/web.php` (z. B.
+  Core) sind ausgenommen, sonst Ausnahme mit Begründung in `[konformitaet] abweichungen { sitemap = "…" }`. Regel S1–S7
+  in EduKSX-Architektur `docs/KONZEPT-MODULVORLAGE.md` §4.5 (beschlossen 18.12.2026)
 - **CI-Verbrauch, Vollbericht (#201):** `CI-VERBRAUCH.md` legt die Messung vom 04.–18.12.2026 und den Sparplan S1–S9 mit dem Stand der Umsetzung ab (nur im Blueprint, Manifest-Eintrag `blueprint`). Vorabversion 0.15.0-beta.2.
 - **CI sparsam, Stufe 1 (#201):** Gleiche Prüfungen vor dem Merge, aber keine doppelten oder überholten Läufe
   (Messung 04.–18.12.2026 in EduKSX: rund 11 900 Minuten in 14 Tagen).
@@ -22,6 +36,13 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   - «Konformität prüfen» nennt Workflows mit Push auf allen Branches und Pull-Request-Workflows ohne `concurrency`
     als Hinweis
   - Regeln mit Beispiel in `docs/GITHUB-ABLAUF.md` §6
+
+### Geändert
+
+- **Wertliste «vermarkten» (#199):** `third_party.py` führt `frei`, `bedingungen` und `klaeren` (dazu `nein` für
+  ausgeschlossene Nutzung); `docs/LIZENZEN.md` zeigt «✅ frei», «🔶 mit Bedingungen», «❔ klären». Frühere Werte `ja`
+  und `prüfen` werden weiter gelesen und als `frei` bzw. `klaeren` geführt. Bestehende Lizenzübersichten gelten danach
+  als veraltet und werden mit `third_party.py --lizenzen` neu erzeugt (Entscheid EduKSX-Architektur #139)
 
 ## [0.14.0] – 2026-12-17
 

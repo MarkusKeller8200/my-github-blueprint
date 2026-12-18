@@ -799,6 +799,56 @@ def check_referenz(cfg: dict, files, stand: list[str]) -> dict:
     return _result("Blueprint", regel, BESTANDEN, f"{len(aufrufe)} Workflows als Referenz auf {commit}")
 
 
+def profil(cfg: dict) -> str:
+    """Prüfprofil ([konformitaet] profil, #198). «auto»: «eduksx-modul», wenn [agenten] architektur_repo auf
+    EduKSX-Architektur zeigt; sonst kein Profil. Leer = kein Profil."""
+    wert = str(cfg.get("konformitaet", {}).get("profil", "auto") or "").strip().lower()
+    if wert != "auto":
+        return wert
+    arch = str(cfg.get("agenten", {}).get("architektur_repo", "") or "").strip().lower()
+    return "eduksx-modul" if arch.endswith("/eduksx-architektur") else ""
+
+
+SITEMAP_ROUTE = re.compile(r"""Route::(?:get|view|inertia)\(\s*['"]/?sitemap['"]""")
+
+
+def check_sitemap(cfg: dict, files) -> list[dict]:
+    """Sitemap vorhanden (#198, EduKSX-Architektur KONZEPT-MODULVORLAGE §4.5, S1 und S7): Module mit Oberfläche
+    haben die Seite /sitemap und einen Test, der alle GET-Routen gegen die Sitemap prüft. Nur im Profil
+    «eduksx-modul»; ohne routes/web.php (reiner Dienst wie Core) bzw. mit Begründung in [konformitaet] abweichungen
+    (Kennung «sitemap») nicht anwendbar."""
+    if profil(cfg) != "eduksx-modul":
+        return []
+    regel = "Sitemap vorhanden (Profil eduksx-modul)"
+    g = "Profil eduksx-modul"
+    routen = [n for n in files.listdir("routes") if n.endswith(".php")]
+    if "web.php" not in routen:
+        return [_result(g, regel, NA, "ausgenommen: keine eigene Oberfläche (routes/web.php fehlt)")]
+    grund = abweichungen(cfg).get("sitemap")
+    if grund:
+        return [_result(g, regel, NA, f"bewusst ohne Sitemap: {grund}")]
+    seite = any(SITEMAP_ROUTE.search(files.read(f"routes/{n}") or "") for n in routen)
+    test = ""
+    for ordner in ("tests/Feature", "tests/Browser", "tests"):
+        for name in files.listdir(ordner):
+            if "sitemap" in name.lower() and "getRoutes" in (files.read(f"{ordner}/{name}") or ""):
+                test = f"{ordner}/{name}"
+                break
+        if test:
+            break
+    befunde = []
+    if not seite:
+        befunde.append("Seite /sitemap fehlt in routes/*.php (S1)")
+    if not test:
+        befunde.append("Vollständigkeitstest fehlt (S7: ein Test mit «sitemap» im Dateinamen unter tests/Feature, der "
+                       "alle GET-Routen durchgeht, z. B. tests/Feature/SitemapTest.php)")
+    if befunde:
+        return [_result(g, regel, NICHT, "; ".join(befunde) + " – Regel S1–S7 in EduKSX-Architektur "
+                        "docs/KONZEPT-MODULVORLAGE.md §4.5; Ausnahme mit Begründung: [konformitaet] abweichungen "
+                        "{ sitemap = \"…\" }")]
+    return [_result(g, regel, BESTANDEN, f"/sitemap und {test}")]
+
+
 def check_blueprint(cfg: dict | None, files, public: bool, blueprint_version: str) -> list[dict]:
     g = "Blueprint"
     if cfg is None:
@@ -871,7 +921,8 @@ def run_checks(files, repo: str, blueprint_version: str = "", use_github: bool =
     cfg = cfg or {}
     return (check_about(cfg, info, repo) + check_documents(cfg, files, public, info) + check_issues(cfg, files, gh_)
             + check_versioning(cfg, files) + check_renovate(cfg, files) + check_releases(files, info, gh_) + check_environments(cfg, gh_) + check_schutz(cfg, gh_)
-            + check_pages(cfg, info, gh_) + check_von_hand(cfg, repo, public) + check_handover(cfg, files) + base)
+            + check_pages(cfg, info, gh_) + check_von_hand(cfg, repo, public) + check_handover(cfg, files)
+            + check_sitemap(cfg, files) + base)
 
 
 # --- Bericht -------------------------------------------------------------------------------------------------

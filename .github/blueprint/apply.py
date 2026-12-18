@@ -129,6 +129,7 @@ FILES = [
     ("docs/PROJEKTSTAND-ARCHIV.md", "docs/PROJEKTSTAND-ARCHIV.md", "uebergabe"),
     ("docs/KONZEPT-VORLAGE.md", "docs/KONZEPT-VORLAGE.md", "konzepte"),
     ("docs/DATENSCHUTZ.md", "docs/DATENSCHUTZ.md", "datenschutz"),
+    ("docs/DATENSCHUTZ-AUFLAGEN.md", "docs/DATENSCHUTZ-AUFLAGEN.md", "datenschutz"),   # Auflagen-Register (#199)
     ("tests/test_dokumente.py", "tests/test_dokumente.py", "doku"),
     *((f"agents/{r}.md", f".claude/agents/{r}.md", f"rolle:{r}") for r in TEAM_ROLLEN),
     *((f"skills/{s}/SKILL.md", f".claude/skills/{s}/SKILL.md", f"skill:{s}") for s in TEAM_SKILLS),
@@ -429,6 +430,25 @@ def personendaten(cfg: dict) -> bool:
     return cfg.get("datenschutz", {}).get("daten", "") in PERSONENDATEN
 
 
+REGISTER_DATEI = "docs/DATENSCHUTZ-AUFLAGEN.md"
+REGISTER_TITEL = "Register der Datenschutz-Auflagen"
+
+
+def register_pfad(cfg: dict, root: Path | None = None) -> str:
+    """Wo das Register der Datenschutz-Auflagen steht (#199, EduKSX-Architektur #137: ab Personendaten).
+    [datenschutz] register: Pfad oder «auto» – führt docs/DATENSCHUTZ.md das Register schon als Abschnitt, bleibt es
+    dort, sonst docs/DATENSCHUTZ-AUFLAGEN.md. Ohne Personendaten: kein Register (leer)."""
+    if not personendaten(cfg):
+        return ""
+    wert = str(cfg.get("datenschutz", {}).get("register", "auto") or "auto").strip()
+    if wert != "auto":
+        return wert
+    ds = root / "docs" / "DATENSCHUTZ.md" if root else None
+    if ds and ds.is_file() and REGISTER_TITEL in ds.read_text(encoding="utf-8", errors="replace"):
+        return "docs/DATENSCHUTZ.md"
+    return REGISTER_DATEI
+
+
 def dsfa_noetig(cfg: dict) -> bool:
     """Datenschutz-Folgenabschätzung bzw. Vorabkontrolle klären: besonders schützenswerte Daten oder öffentliches Organ."""
     ds = cfg.get("datenschutz", {})
@@ -535,6 +555,18 @@ def context(cfg: dict, repo: str, root: Path | None = None) -> dict[str, str]:
         "ds_dsfa": ("\n\n> **DSFA bzw. Vorabkontrolle:** Wegen " + ("besonders schützenswerter Daten" if cfg.get("datenschutz", {}).get("daten") == "besonders schützenswert"
                     else "der Bearbeitung durch ein öffentliches Organ") + f" ist zu klären, ob eine Datenschutz-Folgenabschätzung bzw. "
                     f"Vorabkontrolle nötig ist – dazu gibt es das Issue «{DSFA_TITEL}».") if dsfa_noetig(cfg) else "",
+        "ds_register": register_pfad(cfg, root),
+        "ds_register_satz": (f"\n- Auflagen aus deinem Urteil formulierst du als Zeilen für das Register `{register_pfad(cfg, root)}` "
+                             "(Nummer, Prüfung, Schwere, Kurztext, Fundstelle, Status Offen); vergebene Nummern bleiben.")
+                            if register_pfad(cfg, root) else "",
+        "ds_register_hinweis": (f"\n- Auflagen aus Prüfungen des `privacy-reviewer` stehen im Register `{register_pfad(cfg, root)}`; "
+                                "eine Arbeit mit Auflagen gilt erst als fertig, wenn sie erfüllt sind. Offene Auflagen werden "
+                                "nachgeführt, nie stillschweigend gestrichen.") if register_pfad(cfg, root) else "",
+        "ds_beta_regel": ("\n\n**Beta-Regel (ab «besonders schützenswert»):** Ein Pull Request darf als Beta gemergt werden, "
+                          "wenn nur Auflagen der Schwere «vor dem Echtbetrieb» offen sind; blockierende Auflagen sind vorher "
+                          "erfüllt. Vor dem Echtbetrieb werden alle Einwände, besonders die des Datenschutzes, in einer "
+                          "abschliessenden Prüfung erneut aufgenommen.")
+                         if cfg.get("datenschutz", {}).get("daten") == "besonders schützenswert" else "",
         **extra_context(cfg, repo, root, langs, tp, tp_file, manifeste, extras),
         "sicherheit_github": (f"Am einfachsten über **Security → Report a vulnerability** "
                               f"(https://github.com/{repo}/security/advisories/new) – privat, nur für die Betreuer:innen sichtbar. Alternativ"
@@ -914,6 +946,8 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
     for src, dst, cond, generated in items:
         if cond and cond not in extras:
             continue
+        if dst == REGISTER_DATEI and register_pfad(cfg, root) != REGISTER_DATEI:
+            continue                                 # Register steht anderswo, z. B. in docs/DATENSCHUTZ.md (#199)
         if dst.startswith(".github/workflows/") and not workflows_schreibbar():
             if not exists(dst):
                 rep.warn(f"{dst} kann in Actions nicht angelegt werden (GITHUB_TOKEN darf keine Workflows schreiben) – lokal ausführen")

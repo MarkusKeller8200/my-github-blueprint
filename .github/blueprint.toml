@@ -108,6 +108,10 @@ daten = ""                        # "keine Personendaten", "Personendaten" oder 
 schutzbedarf = ""                 # "öffentlich", "intern", "vertraulich", "geheim"
 recht = []                        # anwendbares Recht, z. B. ["IDG (Kanton Zürich)"] oder ["DSG"]
 oeffentliches_organ = false       # Anwendung für ein öffentliches Organ (Schule, Gemeinde, Kanton, Bund)
+# Register der Datenschutz-Auflagen ab Personendaten (#199): Auflagen des privacy-reviewer mit Nummer, Schwere und
+# Status. «auto»: docs/DATENSCHUTZ-AUFLAGEN.md, ausser docs/DATENSCHUTZ.md führt schon einen Abschnitt «Register der
+# Datenschutz-Auflagen». Ab «besonders schützenswert» mit Beta-Regel (Einwände vor dem Echtbetrieb erneut aufnehmen).
+register = "auto"                 # oder Pfad, z. B. "docs/DATENSCHUTZ.md"
 
 [issues]
 # Auswahl «Bereich» in den Vorlagen
@@ -244,7 +248,7 @@ entwurf_ueberspringen = true      # Entwurfs-PR: CodeQL erst bei «Bereit zur Pr
 aktiv = false
 datei = "docs/third-party.json"
 label = "abhaengigkeiten"
-lizenzuebersicht = "docs/LIZENZEN.md"   # aus der Liste erzeugt (third_party.py --lizenzen); Feld «vermarkten»: ja/nein/prüfen
+lizenzuebersicht = "docs/LIZENZEN.md"   # aus der Liste erzeugt (third_party.py --lizenzen); Feld «vermarkten»: frei/bedingungen/klaeren (#199)
 
 [aufraeumen]
 # Workflow «Aufräumen»: abgeschlossene Workflow-Durchläufe löschen, die älter sind als … Tage (neuester je Workflow
@@ -334,6 +338,11 @@ von_hand_erledigt = []
 # Begründung. Erscheinen auf der Seite «Repository-Einstellungen» als bewusste Ausnahme; ein Schalter «von Hand» gilt
 # dann nicht mehr als offen. Z. B. { release_immutability = "Beta-Installer werden ersetzt", "actions.sha_pinning" = "…" }
 abweichungen = {}
+# Prüfprofil (#198): «eduksx-modul» prüft zusätzlich «Sitemap vorhanden» (Seite /sitemap und Vollständigkeitstest,
+# EduKSX-Architektur KONZEPT-MODULVORLAGE §4.5); Module ohne routes/web.php (z. B. Core) sind ausgenommen, sonst
+# Ausnahme mit Begründung in abweichungen { sitemap = "…" }. «auto»: eduksx-modul, wenn [agenten] architektur_repo
+# auf EduKSX-Architektur zeigt; "" = kein Profil.
+profil = "auto"
 
 [einstellungen]
 # Workflow «Einstellungen anwenden»: setzt die Repository-Einstellungen dieser Datei auf GitHub, sobald sie auf main

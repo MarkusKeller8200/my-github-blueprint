@@ -21,7 +21,7 @@ Ergebnis:
 - Ein Urteil: «unbedenklich», «mit Auflagen» oder «nicht freigeben».
 - Befunde nach Schwere (blockierend, sollte, Hinweis), jeweils mit IDG-Bestimmung, Datei und Zeile bzw. Planstelle
   und einem konkreten Vorschlag.
-- Neue oder geänderte Punkte für `docs/DATENSCHUTZ.md` formulierst du als Textvorschlag mit Status OFFEN.
+- Neue oder geänderte Punkte für `docs/DATENSCHUTZ.md` formulierst du als Textvorschlag mit Status OFFEN.{{ds_register_satz}}
 - Was du nicht prüfen konntest (z. B. Verträge, Hosting, Einstellungen ausserhalb des Repositorys, Rechtsgrundlagen
   der Schule), nennst du ausdrücklich.
 

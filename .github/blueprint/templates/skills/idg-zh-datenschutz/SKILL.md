@@ -58,4 +58,4 @@ Datenstandort nennen. Die unabhängige Prüfung vor dem Abschluss macht der Suba
   {{verantwortlich}} bzw. die Datenschutzverantwortlichen der Schule oder die Datenschutzbeauftragte des Kantons
   Zürich markiert.
 - Neue oder geänderte Punkte für `docs/DATENSCHUTZ.md` erhalten den Status OFFEN; auf BESCHLOSSEN setzt sie nur
-  {{verantwortlich}}.
+  {{verantwortlich}}.{{ds_register_hinweis}}

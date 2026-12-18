@@ -1391,6 +1391,38 @@ class Einzelteile(unittest.TestCase):
         res = {r["regel"]: r["status"] for r in k.check_blueprint(cfg, Files({"ci.yml": "on: pull_request\n"}), False, "")}
         self.assertEqual(res["Pflichtprüfungen ohne paths-ignore"], k.BESTANDEN)
 
+    def test_konformitaet_sitemap(self):
+        """#198: Profil eduksx-modul verlangt /sitemap und den Vollständigkeitstest; ohne Oberfläche ausgenommen."""
+        import konformitaet as k
+
+        class Files:
+            def __init__(self, d):
+                self.d = d
+            def listdir(self, rel):
+                return sorted(n.rsplit("/", 1)[-1] for n in self.d if n.rsplit("/", 1)[0] == rel)
+            def read(self, rel):
+                return self.d.get(rel)
+
+        arch = {"agenten": {"architektur_repo": "MarkusKeller8200/EduKSX-Architektur"}}
+        self.assertEqual(k.profil(arch), "eduksx-modul", "auto über architektur_repo")
+        self.assertEqual(k.profil({}), "")
+        self.assertEqual(k.check_sitemap({}, Files({})), [], "ohne Profil keine Regel")
+        self.assertEqual(k.profil({**arch, "konformitaet": {"profil": ""}}), "", "abschaltbar")
+        voll = {"routes/web.php": "Route::get('/sitemap', fn () => Inertia::render('sitemap'))->name('sitemap');\n"
+                                  "Route::get('/sitemap.xml', fn () => 1);",
+                "tests/Feature/SitemapTest.php": "foreach (RouteFacade::getRoutes()->getRoutes() as $route) {}"}
+        self.assertEqual(k.check_sitemap(arch, Files(voll))[0]["status"], k.BESTANDEN)
+        nur_xml = {"routes/web.php": "Route::get('sitemap.xml', [X::class, 'sitemap'])->name('sitemap');"}
+        r = k.check_sitemap(arch, Files(nur_xml))[0]
+        self.assertEqual(r["status"], k.NICHT, "sitemap.xml allein genügt nicht")
+        self.assertIn("Seite /sitemap fehlt", r["hinweis"])
+        self.assertIn("Vollständigkeitstest fehlt", r["hinweis"])
+        ohne_test = {"routes/web.php": voll["routes/web.php"], "tests/Feature/SitemapTest.php": "nur Aufruf der Seite"}
+        self.assertNotIn("Seite /sitemap fehlt", k.check_sitemap(arch, Files(ohne_test))[0]["hinweis"])
+        self.assertEqual(k.check_sitemap(arch, Files({"src/Core.php": ""}))[0]["status"], k.NA, "Core ohne Oberfläche")
+        mit_grund = {**arch, "konformitaet": {"abweichungen": {"sitemap": "nur API"}}}
+        self.assertEqual(k.check_sitemap(mit_grund, Files(nur_xml))[0]["status"], k.NA)
+
     def test_versionspruefung(self):
         """Jede Änderung, die in Projekte kommt, braucht eine höhere Version und einen CHANGELOG-Abschnitt."""
         import versionspruefung as vp
@@ -1504,11 +1536,11 @@ class Einzelteile(unittest.TestCase):
                               "vermarkten": "ja", "url": "https://x", "check": "pypi:lib", "checked": {"version": "1", "license": "MIT"}})
         data["items"].append({"id": "font", "group": "vorlage", "name": "Schrift", "license": "OFL-1.1", "vermarkten": ""})
         md = tp.lizenzen_md(data)
-        self.assertIn("| [Lib](https://x) | PDF        | MIT    | ✅ ja      |", md, "Tabellen ausgerichtet (#91)")
+        self.assertIn("| [Lib](https://x) | PDF        | MIT    | ✅ frei    |", md, "Tabellen ausgerichtet (#91), «ja» als «frei» (#199)")
         self.assertIn("**Noch zu klären (Vermarkten):** Schrift", md)
         self.assertEqual(tp.liste_aus(md), tp.lizenzen_liste(data), "frisch erzeugt: nicht «veraltet»")
         changes = tp.compare(data["items"], fetch=lambda chk: {"version": "1", "license": "AGPL-3.0"})
-        self.assertIn("⚠ Vermarkten neu prüfen (bisher «ja»)", changes[0]["what"])
+        self.assertIn("⚠ Vermarkten neu prüfen (bisher «frei»)", changes[0]["what"])
 
     def test_lizenzuebersicht_von_hand_und_vermarkten_als_objekt(self):
         """#93: Handtext bleibt, nur der markierte Block wird ersetzt; «vermarkten» auch als {stufe, hinweis}."""
@@ -1523,7 +1555,8 @@ class Einzelteile(unittest.TestCase):
             {"id": "d", "group": "vorlage", "name": "D", "license": "–", "vermarkten": "nein"}]
         liste = tp.lizenzen_liste(data)
         self.assertNotIn("{'stufe'", liste)
-        self.assertIn("✅ ja", liste)
+        self.assertIn("✅ frei", liste)
+        self.assertIn("❔ klären", liste)
         self.assertIn("🔶 mit Bedingungen – nur mit Vertrag \\| AGB", liste)
         self.assertIn("**Noch zu klären (Vermarkten):** C\n", liste, "frei, bedingungen und nein sind geklärt")
         hand = "# Lizenzen\n\nUnsere Einschätzung: Rechte am Code liegen bei uns.\n"
@@ -1539,8 +1572,10 @@ class Einzelteile(unittest.TestCase):
         alt = "# Lizenzen\n\nErzeugt aus `x` mit `python3 .github/blueprint/third_party.py --lizenzen` – nicht von Hand bearbeiten.\n"
         self.assertNotIn("nicht von Hand bearbeiten", tp.lizenzen_md(data, bisher=alt), "alte erzeugte Fassung ganz ersetzt")
         changes = tp.compare(data["items"], fetch=lambda chk: {"version": "1", "license": "GPL-3.0"})
-        self.assertIn("⚠ Vermarkten neu prüfen (bisher «ja»)", changes[0]["what"], "auch bei stufe: frei")
-        self.assertEqual(tp.vermarkten({"vermarkten": "prüfen"}), ("prüfen", ""))
+        self.assertIn("⚠ Vermarkten neu prüfen (bisher «frei»)", changes[0]["what"], "auch bei stufe: frei")
+        self.assertEqual(tp.vermarkten({"vermarkten": "prüfen"}), ("klaeren", ""), "frühere Werte gelesen (#199)")
+        self.assertEqual(tp.vermarkten({"vermarkten": "ja"}), ("frei", ""))
+        self.assertEqual(tp.vermarkten({"vermarkten": "klaeren"}), ("klaeren", ""))
 
     def test_konformitaet_lizenz(self):
         """#56: öffentlich Pflicht, privat nur empfohlen; massgebend ist die von GitHub erkannte Lizenz."""
@@ -2140,10 +2175,32 @@ class Ziel(unittest.TestCase):
         self.assertNotIn("datenschutzkonform.", ds.replace("keine Aussage, dass das Projekt datenschutzkonform ist", ""))
         self.assertTrue(config(self.root)["datenschutz"]["oeffentliches_organ"])
 
+    def test_datenschutz_auflagen_register(self):
+        """#199: Register der Datenschutz-Auflagen ab Personendaten; Beta-Regel ab «besonders schützenswert»."""
+        self.start("web")
+        self.apply()
+        reg = (self.root / "docs" / "DATENSCHUTZ-AUFLAGEN.md").read_text(encoding="utf-8")
+        self.assertIn("# Register der Datenschutz-Auflagen", reg)
+        self.assertIn("## Auflagen", reg)
+        self.assertNotIn("Beta-Regel", reg, "nur ab «besonders schützenswert»")
+        self.assertNotIn("{{", reg)
+        reviewer = self.root / ".claude" / "agents" / "privacy-reviewer.md"
+        if reviewer.exists():
+            self.assertIn("docs/DATENSCHUTZ-AUFLAGEN.md", reviewer.read_text(encoding="utf-8"))
+        import apply as ap
+        cfg = {"datenschutz": {"daten": "besonders schützenswert"}}
+        self.assertIn("Beta-Regel", ap.context(cfg, "o/r", self.root)["ds_beta_regel"])
+        self.assertEqual(ap.register_pfad({"datenschutz": {"daten": "keine Personendaten"}}), "")
+        ds = self.root / "docs" / "DATENSCHUTZ.md"
+        ds.write_text(ds.read_text(encoding="utf-8") + "\n## 8. Register der Datenschutz-Auflagen\n", encoding="utf-8")
+        self.assertEqual(ap.register_pfad(cfg, self.root), "docs/DATENSCHUTZ.md", "Abschnitt in DATENSCHUTZ.md bleibt")
+        self.assertEqual(ap.register_pfad({"datenschutz": {"daten": "Personendaten", "register": "docs/X.md"}}), "docs/X.md")
+
     def test_ohne_personendaten_keine_datenschutz_vorlage(self):
         self.start("desktop")                                # keine Personendaten
         self.apply()
         self.assertFalse((self.root / "docs" / "DATENSCHUTZ.md").exists(), "#22")
+        self.assertFalse((self.root / "docs" / "DATENSCHUTZ-AUFLAGEN.md").exists(), "#199")
 
     def test_doku_repository(self):
         self.start("web", {"technik": [start.DOKU], "auslieferung": ["nur Quellcode"], "daten": "keine Personendaten",
