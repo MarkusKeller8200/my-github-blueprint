@@ -6,6 +6,22 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+
+- **CI sparsam, Stufe 1 (#201):** Gleiche Prüfungen vor dem Merge, aber keine doppelten oder überholten Läufe
+  (Messung 04.–18.12.2026 in EduKSX: rund 11 900 Minuten in 14 Tagen).
+  - Entwurfs-PRs prüfen nur schnell: `pruefungen` nur auf dem ersten Betriebssystem bzw. mit `[ci] befehl_entwurf`,
+    «CodeQL erweitert» erst bei «Bereit zur Prüfung» (`ready_for_review` als Auslöser). Schalter
+    `[ci] entwurf_schnell`, `[codeql] entwurf_ueberspringen`. Hört ein Workflow nicht auf `ready_for_review`, prüft
+    `ci_plan.py` auch Entwürfe vollständig, damit vor dem Merge nie ein eingeschränkter Lauf stehen bleibt
+  - Baustein `ci_plan.py nur-doku` gibt zusätzlich `entwurf` und `voll` aus: eigene Test-Workflows (z. B. Registry
+    `ci`, Core `tests`) lassen langsame Jobs mit `if: needs.plan.outputs.voll == 'true'` im Entwurf weg
+  - «CodeQL erweitert» analysiert im PR nur, wenn Code oder Workflows geändert sind (`[codeql] nur_bei_code`), dazu
+    weiter auf `main` und wöchentlich; ein neuer Push bricht den laufenden PR-Lauf ab (`concurrency`)
+  - «Konformität prüfen» nennt Workflows mit Push auf allen Branches und Pull-Request-Workflows ohne `concurrency`
+    als Hinweis
+  - Regeln mit Beispiel in `docs/GITHUB-ABLAUF.md` §6
+
 ## [0.14.0] – 2026-12-17
 
 ### Hinzugefügt

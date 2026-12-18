@@ -510,6 +510,112 @@ class Einzelteile(unittest.TestCase):
         finally:
             advanced._gh = original
 
+    def test_ci_sparregeln_konformitaet(self):
+        """#201: Hinweis bei Push auf allen Branches und Pull-Request-Workflows ohne concurrency."""
+        import glob
+        import konformitaet as k
+        self.assertEqual(k.ci_spar_funde("on: [push, pull_request]\njobs:\n"), ["push auf allen Branches", "ohne concurrency"])
+        self.assertEqual(k.ci_spar_funde("on:\n  push:\n    branches:\n      - '**'\n  pull_request:\n"
+                                         "concurrency:\n  group: x\njobs:\n"), ["push auf allen Branches"])
+        self.assertEqual(k.ci_spar_funde("on:\n  push:\n    branches: [main, 'release/*']\n  pull_request:\n"
+                                         "    types: [closed]\njobs:\n"), [], "nur main/Release, PR nur beim Schliessen")
+        self.assertEqual(k.ci_spar_funde("on:\n  push:\n    tags: ['v*']\njobs:\n"), [], "nur Tags")
+        self.assertEqual(k.ci_spar_funde("name: x\n"), [])
+        for f in glob.glob(str(SOURCE / ".github/workflows/*.yml")) + glob.glob(str(BP / "templates/workflows/*.yml")):
+            self.assertEqual(k.ci_spar_funde(Path(f).read_text(encoding="utf-8")), [], f)
+        for name in ("pruefungen.yml", "codeql-erweitert.yml"):
+            wf = (SOURCE / ".github" / "workflows" / name).read_text(encoding="utf-8")
+            self.assertIn("ready_for_review", wf, f"{name}: nach dem Entwurf läuft alles")
+
+        class Dateien:
+            def __init__(self, d): self.d = d
+            def listdir(self, rel): return sorted(self.d)
+            def read(self, rel): return self.d.get(rel.rsplit("/", 1)[-1])
+        r = k.check_ci_sparen(Dateien({"tests.yml": "on:\n  push:\n  pull_request:\njobs:\n"}))
+        self.assertEqual(r["status"], k.NA)
+        self.assertIn("tests.yml: push auf allen Branches", r["hinweis"])
+        self.assertEqual(k.check_ci_sparen(Dateien({"x.yml": "on:\n  workflow_dispatch:\n"}))["status"], k.BESTANDEN)
+
+    def test_entwurf_nur_schnelle_tests(self):
+        """#201: Entwurfs-PR prüft nur schnell (Baustein, pruefungen, CodeQL); «Bereit zur Prüfung» prüft alles."""
+        import ci_plan
+        entwurf, bereit = {"pull_request": {"draft": True}}, {"pull_request": {"draft": False}}
+        orig, ref = ci_plan.changed_files, os.environ.pop("GITHUB_WORKFLOW_REF", None)
+        try:
+            ci_plan.changed_files = lambda ev: ["src/App.php"]
+            cfg = {"ci": {"aktiv": False}}
+            self.assertEqual(ci_plan.plan_nur_doku(cfg, entwurf),
+                             {"nur_doku": "false", "entwurf": "true", "voll": "false",
+                              "grund": "Entwurf – nur schnelle Tests; alle Prüfungen bei «Bereit zur Prüfung»"})
+            self.assertEqual(ci_plan.plan_nur_doku(cfg, bereit)["voll"], "true")
+            self.assertEqual(ci_plan.plan_nur_doku(cfg, {})["voll"], "true", "Push, Zeitplan, von Hand")
+            self.assertEqual(ci_plan.plan_nur_doku({"ci": {"entwurf_schnell": False}}, entwurf)["voll"], "true")
+            ci_plan.changed_files = lambda ev: ["README.md"]
+            self.assertEqual(ci_plan.plan_nur_doku(cfg, entwurf)["voll"], "false")
+            self.assertEqual(ci_plan.plan_nur_doku(cfg, entwurf)["nur_doku"], "true")
+            ci_plan.changed_files = lambda ev: ["src/App.php"]
+            # Workflow ohne ready_for_review: Entwurf wird sicherheitshalber vollständig geprüft
+            with tempfile.TemporaryDirectory() as d:
+                alt_root = ci_plan.ROOT
+                ci_plan.ROOT = Path(d)
+                (Path(d) / ".github/workflows").mkdir(parents=True)
+                (Path(d) / ".github/workflows/tests.yml").write_text("on:\n  pull_request:\n", encoding="utf-8")
+                os.environ["GITHUB_WORKFLOW_REF"] = "o/r/.github/workflows/tests.yml@refs/pull/1/merge"
+                try:
+                    self.assertEqual(ci_plan.plan_nur_doku(cfg, entwurf)["voll"], "true", "ohne ready_for_review")
+                    (Path(d) / ".github/workflows/tests.yml").write_text(
+                        "on:\n  pull_request:\n    types: [opened, synchronize, ready_for_review]\n", encoding="utf-8")
+                    self.assertEqual(ci_plan.plan_nur_doku(cfg, entwurf)["voll"], "false")
+                    os.environ["GITHUB_WORKFLOW_REF"] = "o/r/.github/workflows/fehlt.yml@refs/heads/x"
+                    self.assertEqual(ci_plan.plan_nur_doku(cfg, entwurf)["voll"], "true", "nicht lesbar: alles")
+                finally:
+                    ci_plan.ROOT = alt_root
+                    os.environ.pop("GITHUB_WORKFLOW_REF", None)
+            p = {"ci": {"aktiv": True, "befehl": "pytest", "befehl_entwurf": "pytest -m schnell",
+                        "betriebssysteme": ["ubuntu-latest", "windows-latest"]}}
+            plan = ci_plan.plan_pruefungen(p, entwurf)
+            self.assertEqual([m["os"] for m in json.loads(plan["matrix"])["include"]], ["ubuntu-latest"])
+            self.assertEqual((plan["befehl"], plan["entwurf"]), ("pytest -m schnell", "true"))
+            plan = ci_plan.plan_pruefungen(p, bereit)
+            self.assertEqual(len(json.loads(plan["matrix"])["include"]), 2)
+            self.assertEqual((plan["befehl"], plan["grund"]), ("pytest", ""))
+        finally:
+            ci_plan.changed_files = orig
+            if ref is not None:
+                os.environ["GITHUB_WORKFLOW_REF"] = ref
+
+    def test_codeql_nur_bei_code(self):
+        """#201: CodeQL im PR nur bei Code oder Workflows, Entwürfe erst bei «Bereit zur Prüfung»."""
+        import ci_plan
+        cfg = {"sicherheit": {"code_scanning": True}, "codeql": {"sprachen": ["python"]}}
+        orig = (ci_plan.changed_files, ci_plan.default_setup_active)
+        ref = os.environ.pop("GITHUB_WORKFLOW_REF", None)
+        try:
+            ci_plan.default_setup_active = lambda: False
+            ci_plan.changed_files = lambda ev: ["composer.json", "config/app.toml"]
+            plan = ci_plan.plan_codeql(cfg, {})
+            self.assertEqual(plan["aktiv"], "false")
+            self.assertIn("kein Code", plan["grund"])
+            for code in (["src/app.py"], [".github/workflows/ci.yml"], ["action.yml"], ["web/app.ts", "x.json"]):
+                ci_plan.changed_files = lambda ev, c=code: c
+                self.assertEqual(ci_plan.plan_codeql(cfg, {})["aktiv"], "true", code)
+            ci_plan.changed_files = lambda ev: ["vendor/x/y.py"]
+            self.assertEqual(ci_plan.plan_codeql(cfg, {})["aktiv"], "false", "vendor/ zählt nicht")
+            ci_plan.changed_files = lambda ev: None
+            self.assertEqual(ci_plan.plan_codeql(cfg, {})["aktiv"], "true", "main/Zeitplan: alles")
+            ci_plan.changed_files = lambda ev: ["composer.json"]
+            self.assertEqual(ci_plan.plan_codeql({**cfg, "codeql": {"sprachen": ["python"], "nur_bei_code": False}},
+                                                 {})["aktiv"], "true", "Schalter aus")
+            ci_plan.changed_files = lambda ev: ["src/app.py"]
+            plan = ci_plan.plan_codeql(cfg, {"pull_request": {"draft": True}})
+            self.assertEqual(plan["aktiv"], "false")
+            self.assertIn("Entwurf", plan["grund"])
+            self.assertEqual(ci_plan.plan_codeql(cfg, {"pull_request": {"draft": False}})["aktiv"], "true")
+        finally:
+            ci_plan.changed_files, ci_plan.default_setup_active = orig
+            if ref is not None:
+                os.environ["GITHUB_WORKFLOW_REF"] = ref
+
     def test_jobs_ohne_timeout(self):
         """#194: Konformität nennt Jobs ohne timeout-minutes (Hinweis); Blueprint-Workflows haben alle ein Zeitlimit."""
         import glob
@@ -1586,6 +1692,7 @@ class Einzelteile(unittest.TestCase):
             ci_plan.changed_files = lambda ev: None
             self.assertEqual(ci_plan.plan_codeql(cfg, {})["aktiv"], "true", "Zeitplan/von Hand: immer alles")
             ci_plan.changed_files = lambda ev: ["README.md"]
+            cfg["codeql"]["nur_bei_code"] = False   # sonst überspringt schon «nur bei Code» (#201)
             cfg["codeql"]["nur_doku_ueberspringen"] = False
             self.assertEqual(ci_plan.plan_codeql(cfg, {})["aktiv"], "true", "Schalter aus")
             cfg["codeql"]["nur_doku_ueberspringen"] = True

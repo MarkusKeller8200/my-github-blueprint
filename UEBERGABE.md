@@ -17,6 +17,13 @@ Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach 
 - Erster echter Lauf der Label-Wechsel aus #187 beim nächsten PR mit `Refs #n` beobachten. Status: Offen.
 - EduKSX-Registry PR 374 und EduKSX-Glossary PR 710 warten auf den Update-PR mit 0.14.0 (#188). Status: Offen.
 
+## Nachtrag 18.12.2026 – CI sparsam, Stufe 1 (#201)
+
+- Messung und Sparplan: `CI-VERBRAUCH.md` (PR #200). Entscheid Markus 18.12.: «Sparen auf GitHub, in Stufen»;
+  Stufe 1 #201 (Blueprint), Stufe 2 #202 (Pilot Registry und Core), Stufe 3 #203 (übrige Repos, Ident, Operation).
+- 0.15.0-beta.1: Entwürfe prüfen schnell, CodeQL nur bei Code, Baustein `nur-doku` mit `voll`, Konformitäts-Hinweis
+  zu Push und `concurrency`. Status: Im Test (Testliste in #201).
+
 ## Nachtrag 18.12.2026 – CI-Verbrauch (Messung und Sparplan)
 
 - Messung 04.–18.12.2026 über 10 Repos, Vollständiger Bericht im Projektordner (`ci-verbrauch/ci-verbrauch-vorschlag.md`), hier die Kurzfassung. Status: Erledigt.
@@ -29,7 +36,8 @@ Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach 
 - Wichtigste Sparhebel (Schätzung 40–55 %): Push nur auf main (~2100 Min), CodeQL nur bei Code, auf main und wöchentlich
   (~1200–1500), Doku-Pfadfilter, Entwürfe nur schnelle Tests, `image` ohne zweites `ci`, concurrency. Ident hat 105
   `startup_failure`. Status: Offen.
-- Umsetzung braucht Issues mit `triage` und je eine Version für Änderungen, die in Projekte kommen. Status: Offen.
+- Umsetzung braucht Issues mit `triage` und je eine Version für Änderungen, die in Projekte kommen. Status: In Arbeit
+  (#201–#203, siehe Nachtrag oben).
 
 ## Start nächster Chat
 
