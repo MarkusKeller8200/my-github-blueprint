@@ -328,9 +328,18 @@ Tests») und `voll` (weder noch: alles prüfen).
 
 **Fremdkomponenten:** Die Liste (Standard `docs/third-party.json`) entsteht beim Anwenden aus den Paketdateien bzw.
 mit `python3 .github/blueprint/third_party.py --erfassen`. Danach je Eintrag Verwendung, Lizenz und Link ergänzen –
-daraus entsteht die Lizenzübersicht `docs/LIZENZEN.md` (`third_party.py --lizenzen`, mit Feld «vermarkten»: ja, nein,
-prüfen); die monatliche Prüfung meldet, wenn sie veraltet ist. Neue Stände aus dem Issue übernimmt
+daraus entsteht die Lizenzübersicht `docs/LIZENZEN.md` (`third_party.py --lizenzen`, mit Feld «vermarkten»: `frei`,
+`bedingungen` oder `klaeren`, dazu `nein` für ausgeschlossene Nutzung; frühere Werte `ja` und `prüfen` gelten als `frei`
+bzw. `klaeren`); die monatliche Prüfung meldet, wenn sie veraltet ist. Neue Stände aus dem Issue übernimmt
 `third_party.py --apply datei.json`.
+
+**Datenschutzprüfung und Auflagen-Register** (ab Personendaten, `[datenschutz] daten`): Berührt eine Arbeit
+Personendaten, Anmeldung, Rechte, Protokolle, Exporte, Schnittstellen oder externe Dienste, prüft sie der Subagent
+`privacy-reviewer` nach IDG Kanton Zürich, zuerst den Plan, dann die Umsetzung. Seine Auflagen stehen mit Nummer, Schwere
+und Status im Register `docs/DATENSCHUTZ-AUFLAGEN.md` (oder dem Abschnitt «Register der Datenschutz-Auflagen» in
+`docs/DATENSCHUTZ.md`, `[datenschutz] register`). Eine solche Arbeit ist erst fertig, wenn ihre Auflagen erfüllt sind.
+Ab «besonders schützenswert» gilt die Beta-Regel: Mergen als Beta ist möglich, solange nur Auflagen «vor dem
+Echtbetrieb» offen sind; vor dem Echtbetrieb werden alle Einwände erneut aufgenommen.
 
 **Übergabe zwischen Chats** (`[agenten]`): `CLAUDE.md` zeigt den Einstieg, `docs/UEBERGABE.md` den Stand für den
 nächsten Chat (offene Issues mit Status, Hinweise, Regeln, Sitzungen, Entscheide), `docs/PROJEKTSTAND.md` den
