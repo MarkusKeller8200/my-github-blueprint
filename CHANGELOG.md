@@ -8,6 +8,7 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ### Hinzugefügt
 
+- **CI-Verbrauch, Vollbericht (#201):** `CI-VERBRAUCH.md` legt die Messung vom 04.–18.12.2026 und den Sparplan S1–S9 mit dem Stand der Umsetzung ab (nur im Blueprint, Manifest-Eintrag `blueprint`). Vorabversion 0.15.0-beta.2.
 - **CI sparsam, Stufe 1 (#201):** Gleiche Prüfungen vor dem Merge, aber keine doppelten oder überholten Läufe
   (Messung 04.–18.12.2026 in EduKSX: rund 11 900 Minuten in 14 Tagen).
   - Entwurfs-PRs prüfen nur schnell: `pruefungen` nur auf dem ersten Betriebssystem bzw. mit `[ci] befehl_entwurf`,
