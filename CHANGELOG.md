@@ -16,7 +16,7 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   K1–K4 vom 20.12.2026: Sammlungen bleiben als Vorrat (Versions-Meilenstein nur beim Schliessen als erledigt), Stamm von
   `docs/` bleibt für feste Dokumente, Thread schliessen ist erlaubt, wenn jeder offene Punkt ein Issue ist (ersetzt
   «Bleibt etwas offen, bleibt er offen»), keine repo-übergreifenden Issues und PRs (ausgenommen Update-PRs). Die
-  Automatik dazu (Release-Prüfung, Issue-Prüfung, Pages) folgt in #211. Vorabversion 0.15.0-beta.5.
+  Herleitung und Entscheide liegen in `docs/entscheide/ENTSCHEIDE-ABSCHLUSSREGELN-2026-12.md`. Automatik dazu (Release-Prüfung, Issue-Prüfung, Pages) folgt in #211. Vorabversion 0.15.0-beta.5.
 - **CI sparsam, Stufe 3 (#203):** `[ci] betriebssysteme_pr` prüft Pull Requests nur auf diesen Systemen (z. B. ohne
   Windows); auf `main`, von Hand und wenn eine Datei nach `[ci] alle_systeme_bei` geändert ist (z. B. Skripte), laufen
   alle. Der Konformitäts-Hinweis «Push auf allen Branches» wertet `paths` unter `push` nicht mehr als Branch-Muster
