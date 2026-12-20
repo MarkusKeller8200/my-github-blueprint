@@ -6,6 +6,12 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.15.0] – 2026-12-20
+
+**In Kürze:** CI-Läufe sind deutlich sparsamer, ohne dass vor dem Merge weniger geprüft wird. Die Regeln zum Abschluss
+von Version, Issue und Thread stehen an einem Ort und werden zum grossen Teil automatisch geprüft. Sicherheitslücken in
+Abhängigkeiten werden täglich gesucht, mit der Regel «kritisch und erreichbar: innert 24 Stunden».
+
 ### Hinzugefügt
 
 - **Eilweg für Sicherheitsupdates (#208):** Neuer Workflow «Abhängigkeiten prüfen» (`abhaengigkeiten-pruefen.yml`,

@@ -1,8 +1,23 @@
 # Übergabe an einen neuen Chat – my-github-blueprint
 
-Stand: **2026-12-17 (19:00)** – finale Version 0.14.0 (Freigabe Markus 17.12.): #185, #187, #188 und #190–#195
-getestet, abgehakt und geschlossen. Nach dem Release legt `release.yml` den nächsten Meilenstein an.
+Stand: **2026-12-20 (14:45)** – finale Version 0.15.0 «CI sparsam und Abschlussregeln» (Freigabe Markus 20.12.):
+#198, #199, #201–#203, #207, #208, #210 und #211 getestet, abgehakt und geschlossen. Nach dem Release legt
+`release.yml` den nächsten Meilenstein an; dessen Titel braucht einen Kurztext (M2).
 Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach wird er geschlossen.
+
+## Nachtrag 20.12.2026 – Version 0.15.0
+
+- Inhalt (alle Status: Erledigt): CI sparsam Stufe 1–3 (#201–#203), Auflagen-Register und «vermarkten» (#199),
+  Sitemap-Prüfung (#198), Abschlussregeln M1–M10, I1–I4, T1–T5 (#210, Entscheide in
+  `docs/entscheide/ENTSCHEIDE-ABSCHLUSSREGELN-2026-12.md`), automatische Prüfung A1–A6 (#211), Release-Regel nur
+  offene Beta-Issues (#207), Eilweg Sicherheitsupdates mit `abhaengigkeiten-pruefen.yml` (#208).
+- Einmalig am 20.12. erledigt: 160 alte Status-Labels auf geschlossenen Issues in 9 EduKSX-Repos entfernt
+  (`issue_status.py --bereinigen --ausfuehren`). Status: Erledigt.
+- Nach dem Update-PR meldet «Konformität prüfen» offene Release-Meilensteine ohne Kurztext als nicht bestanden; in den
+  Projekten die Meilensteine umbenennen. Status: Offen.
+- Ohne Pull Request liegen noch die Branches `claude/project-thread-8uzg91`, `-gfj3iq`, `-vlbuym` mit nicht gemergten
+  Commits (M9: nur nach Rückfrage löschen). Status: Offen.
+- #208 «in einem Modul erprobt» wirkt erst mit dem Update-PR in Registry bzw. Glossary. Status: Offen.
 
 ## Nachtrag 17.12.2026 (19:00) – Version 0.14.0
 
@@ -85,6 +100,9 @@ Schliessen erst nach abgehakter Testliste. Finale Versionen nur nach ausdrückli
 
 ## Entscheide
 
+- Entscheid 2026-12-20 (Kacheln K1–K6, #210/#211): Abschlussregeln wie in
+  `docs/entscheide/ENTSCHEIDE-ABSCHLUSSREGELN-2026-12.md`; Sammlungen bleiben Vorrat, als erledigt nur mit
+  Versions-Meilenstein; keine repo-übergreifenden Issues und PRs. #207 und #208 in 0.15.0 aufgenommen (Kachel).
 - Entscheid 2026-12-17 (#195, KI): «Pakete aus Releases» ändert nur den Abschnitt, aus dem die Angabe gelesen wurde;
   `peerDependencies` bleiben (Verträglichkeitsbereich).
 - Entscheid 2026-12-17 (#187): Variante A – Status-Label wechselt beim Merge auf `_3 Beta-Test`, Ausnahme für
