@@ -108,7 +108,7 @@ def bereinigen(repo: str, ausfuehren: bool) -> int:
         return 0
     for nr, label in sorted(funde):
         if ausfuehren:
-            gh("-X", "DELETE", f"repos/{repo}/issues/{nr}/labels/{quote(label, safe='')}")
+            label_entfernen(repo, nr, label)
         print(f"{repo}#{nr}: «{label}» {'entfernt' if ausfuehren else 'würde entfernt (Probelauf)'}")
     print(f"{len(funde)} Label(s) {'entfernt' if ausfuehren else 'gefunden – mit --ausfuehren entfernen'}")
     return 0
@@ -151,6 +151,19 @@ def gh(*args: str) -> None:
     subprocess.run(["gh", "api", *args, "--silent"], check=True)
 
 
+def label_entfernen(repo: str, nr: int, label: str) -> bool:
+    """Label entfernen; fehlt es schon (HTTP 404, z. B. von Hand entfernt), ist das kein Fehler (#207).
+    → True, wenn es entfernt wurde."""
+    r = subprocess.run(["gh", "api", "-X", "DELETE", f"repos/{repo}/issues/{nr}/labels/{quote(label, safe='')}", "--silent"],
+                       capture_output=True, text=True, encoding="utf-8")
+    if r.returncode == 0:
+        return True
+    if "404" in (r.stderr or "") or "does not exist" in (r.stderr or ""):
+        print(f"Issue #{nr}: «{label}» war schon entfernt")
+        return False
+    raise subprocess.CalledProcessError(r.returncode, r.args, r.stdout, r.stderr)
+
+
 def gh_json(*args: str) -> dict:
     r = subprocess.run(["gh", "api", *args], check=True, capture_output=True, text=True, encoding="utf-8")
     return json.loads(r.stdout)
@@ -182,7 +195,7 @@ def pull_request(ereignis: dict, repo: str) -> int:
             continue
         weg, neu = wechsel
         gh("-X", "POST", f"repos/{repo}/issues/{nr}/labels", "-f", f"labels[]={neu}")
-        gh("-X", "DELETE", f"repos/{repo}/issues/{nr}/labels/{quote(weg, safe='')}")
+        label_entfernen(repo, nr, weg)
         print(f"Issue #{nr}: «{weg}» → «{neu}»")
     return 0
 
@@ -214,7 +227,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Issue #{nr}: {offen} offene Kästchen, wieder geöffnet")
     elif aktion == "abraeumen":
         for label in weg:
-            gh("-X", "DELETE", f"repos/{repo}/issues/{nr}/labels/{quote(label, safe='')}")
+            label_entfernen(repo, nr, label)
         print(f"Issue #{nr}: entfernt {', '.join(weg)}")
     else:
         print(f"Issue #{nr}: kein Status-Label")

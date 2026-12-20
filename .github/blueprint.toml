@@ -418,6 +418,11 @@ dependabot_warnungen = true
 dependabot_sicherheitsupdates = true
 code_scanning = "auto"            # CodeQL Standard-Setup; auto: öffentlich an (privat nur mit Advanced Security)
 private_meldungen = true          # öffentlich: «Report a vulnerability» einschalten
+# Täglich bekannte Lücken in Abhängigkeiten prüfen (#208): composer.lock, package-lock.json, requirements*.txt.
+# Workflow abhaengigkeiten-pruefen.yml wird ab der Schwelle rot (GitHub meldet es per Mail); das Protokoll nennt nur
+# Zahlen. Regel: kritisch und erreichbar → innert 24 Stunden ausgerollt oder vom Netz (docs/GITHUB-ABLAUF.md).
+audit = true
+audit_schwelle = "high"           # low, moderate, high oder critical
 
 [dependabot]
 oekosysteme = ["github-actions"]  # z. B. ["github-actions", "composer", "npm", "pip", "docker"]

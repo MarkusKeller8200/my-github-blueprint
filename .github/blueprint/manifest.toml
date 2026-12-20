@@ -14,7 +14,7 @@
 #
 # Bedingungen (manifest.py → BEDINGUNGEN): sammlungen, milestone_admin, ci, codeql, fremdkomponenten, aufraeumen,
 # vorabversionen, release_dateien, release_workflow, installer, konformitaet, einstellungen, aktualisieren, paket_releases, web (art web bzw. beides),
-# test_ausrollen
+# test_ausrollen, audit
 
 # --- nur Blueprint -------------------------------------------------------------------------------------------
 [[eintrag]]
@@ -251,6 +251,11 @@ wenn = ["test_ausrollen"]
 muster = ".github/workflows/codeql-erweitert.yml"
 art = "laufzeit"
 wenn = ["codeql"]
+
+[[eintrag]]
+muster = ".github/blueprint/audit.py"
+art = "laufzeit"
+wenn = ["audit"]        # tägliche Prüfung der Abhängigkeiten (#208)
 
 [[eintrag]]
 muster = ".github/blueprint/codeql_issues.py"

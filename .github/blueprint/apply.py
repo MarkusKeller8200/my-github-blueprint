@@ -139,6 +139,7 @@ FILES = [
     ("workflows/pages.yml", ".github/workflows/pages.yml", "pages"),
     ("workflows/installer.yml", ".github/workflows/installer.yml", "installer"),
     ("workflows/container.yml", ".github/workflows/container.yml", "container"),        # Images signiert (#166)
+    ("workflows/abhaengigkeiten-pruefen.yml", ".github/workflows/abhaengigkeiten-pruefen.yml", "audit"),   # #208
     ("docker/basis/Dockerfile", "docker/basis/Dockerfile", "container_basis"),
     ("docker/basis/entrypoint.sh", "docker/basis/entrypoint.sh", "container_basis"),
     ("docker/basis/healthcheck.sh", "docker/basis/healthcheck.sh", "container_basis"),
@@ -393,6 +394,8 @@ def features(cfg: dict) -> set[str]:
             on.add("agent_team")
     if manifest.BEDINGUNGEN["installer"](cfg):
         on.add("installer")
+    if manifest.BEDINGUNGEN["audit"](cfg):                          # tägliche Prüfung der Abhängigkeiten (#208)
+        on.add("audit")
     if cfg.get("container", {}).get("aktiv", False):
         on.add("container")
         if cfg.get("container", {}).get("basis", False):
