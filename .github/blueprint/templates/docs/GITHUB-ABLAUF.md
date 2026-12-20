@@ -358,37 +358,37 @@ in der Spalte «Regel».
 
 Bedingungen für den Pull Request «Version X.Y.Z»:
 
-| Nr. | Regel                                                                                                                                                                                              |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M1  | Alle Issues im Meilenstein sind geschlossen.                                                                                                                                                       |
-| M2  | Der Meilenstein heisst «Versionsnummer – Kurztext zum Hauptfokus» (Pflicht).                                                                                                                       |
-| M3  | `docs/UEBERGABE.md` und `docs/PROJEKTSTAND.md` sind im Release-PR nachgeführt.                                                                                                                     |
-| M4  | `CHANGELOG.md` ist nachgeführt (technische Releasenotes).                                                                                                                                          |
-| M5  | Versionshinweise in Einfacher Sprache sind nachgeführt und in der Anwendung aufrufbar. Projekte ohne Anwendung: drei Sätze «In Kürze» zuoberst im CHANGELOG-Abschnitt.                            |
-| M6  | MD-Dateien aus Chats liegen unter `docs/` (siehe «Ablage unter docs/»).                                                                                                                            |
-| M7  | Der Nachfolge-Meilenstein ist angelegt, mit Kurztext.                                                                                                                                              |
-| M8  | Jeder offene Pull Request ist gemergt, geschlossen oder trägt den Nachfolge-Meilenstein.                                                                                                           |
-| M9  | Branches sind aufgeräumt. Branches ohne Pull Request werden nur nach Rückfrage gelöscht.                                                                                                           |
-| M10 | GitHub Pages ist aktualisiert.                                                                                                                                                                     |
+| Nr. | Regel                                                                                                                                                                  |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1  | Alle Issues im Meilenstein sind geschlossen.                                                                                                                           |
+| M2  | Der Meilenstein heisst «Versionsnummer – Kurztext zum Hauptfokus» (Pflicht).                                                                                           |
+| M3  | `docs/UEBERGABE.md` und `docs/PROJEKTSTAND.md` sind im Release-PR nachgeführt.                                                                                         |
+| M4  | `CHANGELOG.md` ist nachgeführt (technische Releasenotes).                                                                                                              |
+| M5  | Versionshinweise in Einfacher Sprache sind nachgeführt und in der Anwendung aufrufbar. Projekte ohne Anwendung: drei Sätze «In Kürze» zuoberst im CHANGELOG-Abschnitt. |
+| M6  | MD-Dateien aus Chats liegen unter `docs/` (siehe «Ablage unter docs/»).                                                                                                |
+| M7  | Der Nachfolge-Meilenstein ist angelegt, mit Kurztext.                                                                                                                  |
+| M8  | Jeder offene Pull Request ist gemergt, geschlossen oder trägt den Nachfolge-Meilenstein.                                                                               |
+| M9  | Branches sind aufgeräumt. Branches ohne Pull Request werden nur nach Rückfrage gelöscht.                                                                               |
+| M10 | GitHub Pages ist aktualisiert.                                                                                                                                         |
 
 ### Issue schliessen
 
-| Nr. | Regel                                                                                                                                                                        |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| I1  | Die Testliste ist vollständig abgehakt.                                                                                                                                      |
-| I2  | Kein Status-Label (`triage`, `_1`, `_2`, `_3`) mehr, insbesondere nicht `_3 Beta-Test`.                                                                                      |
+| Nr. | Regel                                                                                                                                                                            |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| I1  | Die Testliste ist vollständig abgehakt.                                                                                                                                          |
+| I2  | Kein Status-Label (`triage`, `_1`, `_2`, `_3`) mehr, insbesondere nicht `_3 Beta-Test`.                                                                                          |
 | I3  | Als erledigt geschlossen wird nur mit Versions-Meilenstein. Sammlungen (Fehler, Verbesserungen, Funktionen) bleiben als Vorrat; «Nicht geplant» und «Duplikat» sind ausgenommen. |
-| I4  | Referenzierte MD-Dateien (Konzept, Plan, Übergabe) zeigen den Stand nach der Umsetzung, bevor geschlossen wird.                                                              |
+| I4  | Referenzierte MD-Dateien (Konzept, Plan, Übergabe) zeigen den Stand nach der Umsetzung, bevor geschlossen wird.                                                                  |
 
 ### Chat oder Thread abschliessen
 
-| Nr. | Regel                                                                                                                                                                                                                                                                                                  |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| T1  | Übergabe erstellen oder nachführen. Arbeiten mehrere Threads im gleichen Repository, führt jeder nur seinen eigenen Sitzungsabschnitt nach.                                                                                                                                                             |
-| T2  | Erkenntnisse, Entscheide und Pläne als MD zuerst aktualisieren, dann nach «Ablage unter docs/» im Repository ablegen. Einzelheiten zu Sicherheit und Datenschutz gehören nicht in öffentliche Repositorys.                                                                                              |
-| T3  | Threads kurz halten. Schliessen ist erlaubt, wenn jeder offene Punkt ein Issue mit `triage` und dem Meilenstein der nächsten Version ist und in der Übergabe steht. Eine offene Rückfrage oder ein eigener, nicht gemergter Pull Request hält den Thread offen.                                          |
+| Nr. | Regel                                                                                                                                                                                                                                                                                                          |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| T1  | Übergabe erstellen oder nachführen. Arbeiten mehrere Threads im gleichen Repository, führt jeder nur seinen eigenen Sitzungsabschnitt nach.                                                                                                                                                                    |
+| T2  | Erkenntnisse, Entscheide und Pläne als MD zuerst aktualisieren, dann nach «Ablage unter docs/» im Repository ablegen. Einzelheiten zu Sicherheit und Datenschutz gehören nicht in öffentliche Repositorys.                                                                                                     |
+| T3  | Threads kurz halten. Schliessen ist erlaubt, wenn jeder offene Punkt ein Issue mit `triage` und dem Meilenstein der nächsten Version ist und in der Übergabe steht. Eine offene Rückfrage oder ein eigener, nicht gemergter Pull Request hält den Thread offen.                                                |
 | T4  | Keine repo-übergreifenden Issues und Pull Requests. Arbeit für ein anderes Repository wird dort als Issue angelegt (auch Konzept-Nachträge im Architektur-Repository) oder dem Koordinator gemeldet; der Thread dieses Repositorys erledigt sie. Ausgenommen sind die automatischen Update-PRs des Blueprints. |
-| T5  | Ein Thread arbeitet nach Möglichkeit in einem Repository.                                                                                                                                                                                                                                              |
+| T5  | Ein Thread arbeitet nach Möglichkeit in einem Repository.                                                                                                                                                                                                                                                      |
 
 ### Ablage unter docs/
 
