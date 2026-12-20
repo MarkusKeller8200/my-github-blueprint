@@ -224,6 +224,8 @@ nur_doku_ueberspringen = true     # reine Doku-Änderungen ohne Tests (Job «pru
                                   # eigene Test-Workflows mit Schritt «ci_plan.py nur-doku» (#157, GITHUB-ABLAUF.md §6)
 doku_muster = []                  # leer = *.md, docs/**, LICENSE, .github/ISSUE_TEMPLATE/** und der Pages-Ordner
 entwurf_schnell = true            # Entwurfs-PR: nur erstes System bzw. befehl_entwurf; alles bei «Bereit zur Prüfung» (#201)
+betriebssysteme_pr = []           # im Pull Request nur diese, z. B. ["ubuntu-latest"]; alle auf main (#203); leer = alle
+alle_systeme_bei = []             # … ausser diese Dateien sind geändert, z. B. ["scripts/**", "*.ps1"]
 befehl_entwurf = ""               # schneller Prüfbefehl für Entwürfe, z. B. "composer test -- --exclude-group=langsam"; leer = befehl
 
 [codeql]

@@ -8,6 +8,9 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ### Hinzugefügt
 
+- **CI sparsam, Stufe 3 (#203):** `[ci] betriebssysteme_pr` prüft Pull Requests nur auf diesen Systemen (z. B. ohne
+  Windows); auf `main`, von Hand und wenn eine Datei nach `[ci] alle_systeme_bei` geändert ist (z. B. Skripte), laufen
+  alle. Der Konformitäts-Hinweis «Push auf allen Branches» wertet `paths` unter `push` nicht mehr als Branch-Muster
 - **Register der Datenschutz-Auflagen (#199):** Ab Personendaten (`[datenschutz] daten`) legt der Blueprint
   `docs/DATENSCHUTZ-AUFLAGEN.md` an: Tabellen «Prüfungen» und «Auflagen» mit Nummer, Prüfung, Schwere, Kurztext,
   Fundstelle und Status (Offen, In Arbeit, Im Test, 🟢 Erledigt), nach dem Register in EduKSX-Glossary. Ab «besonders
