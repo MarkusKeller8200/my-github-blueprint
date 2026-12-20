@@ -732,7 +732,8 @@ def ci_spar_funde(text: str) -> list[str]:
             if not zweige and not re.search(r"(?m)^\s+tags:", koerper):
                 funde.append("push auf allen Branches")
             elif zweige:
-                liste = zweige.group(1) + "\n" + "\n".join(re.findall(r"(?m)^\s+-\s*(.+)$", koerper[zweige.end():]))
+                folgend = re.match(r"(?:\n[ \t]+-[^\n]*)*", koerper[zweige.end():]).group(0)   # nur die Liste unter branches
+                liste = zweige.group(1) + "\n" + "\n".join(re.findall(r"(?m)^\s+-\s*(.+)$", folgend))
                 if re.search(r"""(?:^|[\s\[,'"])\*{1,2}(?:$|[\s\],'"])""", liste, re.M):
                     funde.append("push auf allen Branches")
     pr = re.search(r"(?ms)^  pull_request:[ \t]*(?:#.*)?$(.*?)(?=^  \S|\Z)", on) if "\n" in on.strip() else None

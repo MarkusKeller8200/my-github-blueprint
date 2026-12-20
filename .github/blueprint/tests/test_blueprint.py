@@ -520,6 +520,9 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(k.ci_spar_funde("on:\n  push:\n    branches: [main, 'release/*']\n  pull_request:\n"
                                          "    types: [closed]\njobs:\n"), [], "nur main/Release, PR nur beim Schliessen")
         self.assertEqual(k.ci_spar_funde("on:\n  push:\n    tags: ['v*']\njobs:\n"), [], "nur Tags")
+        self.assertEqual(k.ci_spar_funde("on:\n  push:\n    branches: [main]\n    paths:\n      - '**'\n      - '!**/*.md'\n"
+                                         "jobs:\n"), [], "#203: paths gehören nicht zu branches")
+        self.assertEqual(k.ci_spar_funde("on:\n  push:\n    branches:\n      - main\n    paths:\n      - '**'\njobs:\n"), [])
         self.assertEqual(k.ci_spar_funde("name: x\n"), [])
         for f in glob.glob(str(SOURCE / ".github/workflows/*.yml")) + glob.glob(str(BP / "templates/workflows/*.yml")):
             self.assertEqual(k.ci_spar_funde(Path(f).read_text(encoding="utf-8")), [], f)
@@ -578,6 +581,16 @@ class Einzelteile(unittest.TestCase):
             self.assertEqual((plan["befehl"], plan["entwurf"]), ("pytest -m schnell", "true"))
             plan = ci_plan.plan_pruefungen(p, bereit)
             self.assertEqual(len(json.loads(plan["matrix"])["include"]), 2)
+            # #203: im PR ohne Windows, ausser Skripte geändert; main/von Hand alle
+            q = {"ci": {**p["ci"], "betriebssysteme_pr": ["ubuntu-latest"], "alle_systeme_bei": ["scripts/**"]}}
+            os_ = lambda plan: [m["os"] for m in json.loads(plan["matrix"])["include"]]
+            self.assertEqual(os_(ci_plan.plan_pruefungen(q, bereit)), ["ubuntu-latest"])
+            ci_plan.changed_files = lambda ev: ["scripts/pruefen.py"]
+            self.assertEqual(os_(ci_plan.plan_pruefungen(q, bereit)), ["ubuntu-latest", "windows-latest"])
+            ci_plan.changed_files = lambda ev: None
+            self.assertEqual(len(os_(ci_plan.plan_pruefungen(q, bereit))), 2, "Dateien unbekannt: alle")
+            ci_plan.changed_files = lambda ev: ["src/App.php"]
+            self.assertEqual(len(os_(ci_plan.plan_pruefungen(q, {}))), 2, "main: alle")
             self.assertEqual((plan["befehl"], plan["grund"]), ("pytest", ""))
         finally:
             ci_plan.changed_files = orig
