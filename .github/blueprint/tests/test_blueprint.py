@@ -192,7 +192,8 @@ class Einzelteile(unittest.TestCase):
                          tag_exists=mock.DEFAULT, release_exists=mock.DEFAULT, tag_commit=mock.DEFAULT,
                          meilenstein_pruefen=mock.DEFAULT, release_gate=mock.DEFAULT, wait_for=mock.DEFAULT,
                          check=mock.DEFAULT, release_files=mock.DEFAULT, sbom_file=mock.DEFAULT,
-                         start_after_release=mock.DEFAULT, gh=mock.DEFAULT)
+                         start_after_release=mock.DEFAULT, gh=mock.DEFAULT,
+                         aufraeumen_hinweise=mock.DEFAULT, pages_starten=mock.DEFAULT)
         with mock.patch.dict(os.environ, {"GH_REPO": "o/p"}), mock.patch.multiple(r, **gemeinsam) as m:
             m["read_version"].return_value = "1.2.0"
             m["changelog"].return_value = "## [1.2.0] – 2026-12-10\n\n- neu\n"
@@ -205,6 +206,7 @@ class Einzelteile(unittest.TestCase):
             m["check"].return_value = []
             m["release_files"].return_value = ([], "")
             m["sbom_file"].return_value = Path("sbom.spdx.json")
+            m["aufraeumen_hinweise"].return_value = ["1 offene(r) Pull Request(s)"]
             m["gh"].side_effect = lambda *a, **k: aufrufe.append(a)
             with contextlib.redirect_stdout(io.StringIO()):
                 r.github_release(cfg, "a" * 40, False)
@@ -1436,6 +1438,47 @@ class Einzelteile(unittest.TestCase):
         mit_grund = {**arch, "konformitaet": {"abweichungen": {"sitemap": "nur API"}}}
         self.assertEqual(k.check_sitemap(mit_grund, Files(nur_xml))[0]["status"], k.NA)
 
+    def test_konformitaet_kurztext_und_pflichtseiten(self):
+        """#211 (A2, A6): offene Release-Meilensteine mit Kurztext; Modul ohne Pflichtseite → Hinweis."""
+        import konformitaet as k
+        r = k.check_kurztext([{"title": "0.3.0 – Thema", "state": "closed"}, {"title": "Fehler", "state": "open"}])
+        self.assertEqual(r["status"], k.NA)
+        r = k.check_kurztext([{"title": "0.4.0", "state": "open"}, {"title": "0.5.0 - Ausblick", "state": "open"}])
+        self.assertEqual(r["status"], k.NICHT)
+        self.assertIn("«0.4.0»", r["hinweis"])
+        self.assertNotIn("0.5.0", r["hinweis"])
+        self.assertEqual(k.check_kurztext([{"title": "0.4.0 – Thema", "state": "open"}])["status"], k.BESTANDEN)
+
+        class Files:
+            def __init__(self, d):
+                self.d = d
+            def listdir(self, rel):
+                return sorted(n.rsplit("/", 1)[-1] for n in self.d if n.rsplit("/", 1)[0] == rel)
+            def read(self, rel):
+                return self.d.get(rel)
+
+        arch = {"agenten": {"architektur_repo": "MarkusKeller8200/EduKSX-Architektur"}}
+        self.assertEqual(k.check_pflichtseiten({}, Files({})), [], "ohne Profil keine Regel")
+        voll = ("Route::get('versionen', [P::class, 'v']);\nRoute::view('api/docs', 'api-docs');\n"
+                "Route::get('/entwickler', fn () => 1);\nRoute::get('mit-ki-recherchieren', fn () => 1);\n"
+                "Route::get('hilfe', fn () => 1);\nRoute::get('datenschutz', fn () => 1);\n"
+                "Route::get('legals', fn () => 1);\nRoute::get('impressum', fn () => 1);\n")
+        self.assertEqual(k.check_pflichtseiten(arch, Files({"routes/web.php": voll}))[0]["status"], k.BESTANDEN)
+        teil = ("Route::get('/hilfe', fn () => 1);\nRoute::get('/rechtliches', fn () => 1);\n"
+                "Route::get('/entwickler', X::class)->middleware('can:developer.read');\n"
+                "Route::get('/kita', fn () => 1);\n")
+        r = k.check_pflichtseiten(arch, Files({"routes/web.php": teil}))[0]
+        self.assertEqual(r["status"], k.NA, "nur ein Hinweis")
+        self.assertIn("W3 Entwicklerhinweise", r["hinweis"], "Seite der Administration zählt nicht")
+        self.assertIn("W4 KI-Hinweise", r["hinweis"], "«kita» ist keine KI-Seite")
+        self.assertNotIn("W5", r["hinweis"])
+        self.assertNotIn("W7", r["hinweis"])
+        mit_grund = {**arch, "konformitaet": {"abweichungen": {"pflichtseite_w4": "keine Daten für KI"}}}
+        self.assertNotIn("W4", k.check_pflichtseiten(mit_grund, Files({"routes/web.php": teil}))[0]["hinweis"])
+        alle = {**arch, "konformitaet": {"abweichungen": {"pflichtseiten": "Testoberfläche (MV8-O1)"}}}
+        self.assertIn("bewusst", k.check_pflichtseiten(alle, Files({"routes/web.php": teil}))[0]["hinweis"])
+        self.assertEqual(k.check_pflichtseiten(arch, Files({"routes/api.php": ""}))[0]["status"], k.NA, "ohne Oberfläche")
+
     def test_versionspruefung(self):
         """Jede Änderung, die in Projekte kommt, braucht eine höhere Version und einen CHANGELOG-Abschnitt."""
         import versionspruefung as vp
@@ -1662,6 +1705,105 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(st.offene_kaestchen("```md\n- [ ] Beispiel\n```\n- [x] echt"), 0, "Codeblöcke zählen nicht")
         self.assertEqual(st.offene_kaestchen("Text mit - [ ] mitten im Satz"), 0)
         self.assertEqual(st.offene_kaestchen(None), 0)
+
+    def test_issue_status_versions_meilenstein(self):
+        """#211 (I3, A1): als erledigt nur mit Versions-Meilenstein; Sammlung oder ohne → wieder öffnen."""
+        import issue_status as st
+        fertig = "- [x] eins\n"
+        version = {"labels": [], "body": fertig, "state_reason": "completed", "milestone": {"title": "0.4.0 – Thema"}}
+        self.assertEqual(st.entscheiden(version, True), ("nichts", [], 0))
+        self.assertEqual(st.entscheiden({**version, "milestone": {"title": "1.2.3"}}, True)[0], "nichts")
+        sammlung = {**version, "milestone": {"title": "Verbesserungen"}}
+        self.assertEqual(st.entscheiden(sammlung, True), ("meilenstein", [], 0))
+        self.assertEqual(st.entscheiden({**version, "milestone": None}, True)[0], "meilenstein", "ohne Meilenstein")
+        self.assertEqual(st.entscheiden(sammlung, False)[0], "nichts", "meilenstein_pflicht = false")
+        self.assertEqual(st.entscheiden({**sammlung, "state_reason": "not_planned"}, True)[0], "nichts")
+        self.assertEqual(st.entscheiden({**sammlung, "state_reason": "duplicate", "labels": [{"name": "triage"}]}, True),
+                         ("abraeumen", ["triage"], 0), "Duplikat: nur abräumen")
+        self.assertEqual(st.entscheiden({**sammlung, "body": fertig + "- [ ] offen"}, True)[0], "oeffnen",
+                         "offene Kästchen gehen vor")
+        self.assertEqual(st.entscheiden({**sammlung, "body": "<!-- blueprint:uebersicht -->"}, True)[0], "nichts",
+                         "vom Workflow geführte Issues ausgenommen")
+        self.assertEqual(st.entscheiden({**sammlung, "milestone": {"title": "0.4"}}, True)[0], "meilenstein")
+        self.assertEqual(st.entscheiden({**sammlung, "milestone": {"title": "Version 1.0.0"}}, True)[0], "meilenstein")
+
+    def test_issue_status_bereinigen(self):
+        """#211 (A5): geschlossene Issues mit Status-Label; Probelauf ändert nichts, --ausfuehren entfernt."""
+        import contextlib
+        import io
+        from unittest import mock
+        import issue_status as st
+        daten = {"triage": [{"number": 3}], "_3 Beta-Test": [{"number": 5}, {"number": 6, "pull_request": {}}]}
+        def lesen(pfad):
+            for label, liste in daten.items():
+                if f"labels={st.quote(label, safe='')}&" in pfad:
+                    return liste
+            return []
+        with mock.patch.object(st, "gh_json", side_effect=lesen), mock.patch.object(st, "gh") as gh, \
+                mock.patch.dict(os.environ, {"GH_REPO": "o/p"}):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(st.main(["--bereinigen"]), 0)
+            gh.assert_not_called()
+            self.assertIn("o/p#3: «triage» würde entfernt (Probelauf)", out.getvalue())
+            self.assertNotIn("#6", out.getvalue(), "Pull Requests zählen nicht")
+            with contextlib.redirect_stdout(io.StringIO()):
+                st.main(["--bereinigen", "--ausfuehren"])
+            self.assertEqual(sorted(c.args[2] for c in gh.call_args_list),
+                             ["repos/o/p/issues/3/labels/triage", "repos/o/p/issues/5/labels/_3%20Beta-Test"])
+
+    def test_abschluss_release(self):
+        """#211 (A3, A4, M7): Hinweise zu PRs und Branches, Pages nach der finalen Version, Kurztext-Hinweis."""
+        import contextlib
+        import io
+        from unittest import mock
+        import release as r
+        ms = [{"number": 1, "title": "1.2.0 – Alt", "state": "open"}, {"number": 2, "title": "1.3.0 – Neu", "state": "open"},
+              {"number": 3, "title": "Fehler", "state": "open"}]
+        prs = [{"number": 10, "milestone": {"number": 2}}, {"number": 11, "milestone": {"number": 3}},
+               {"number": 12, "milestone": None}, {"number": 13, "milestone": {"number": 1}}]
+        self.assertEqual(r.prs_ohne_nachfolger("1.2.0", prs, ms), [11, 12, 13])
+        self.assertEqual(r.prs_ohne_nachfolger("1.3.0", prs, ms), [10, 11, 12, 13], "ohne Nachfolger: alle")
+        vor = {"a": 2, "b": 0, "c": None, "d": 1}
+        self.assertEqual(r.branches_offen(["main", "a", "b", "c", "d"], "main", {"d"}, vor.get), ["a"])
+        antworten = {"pulls": json.dumps(prs[:2] + [{"number": 14, "milestone": None, "head": {"ref": "x"}}]),
+                     "branches": json.dumps(["main", "x", "y", "z"])}
+        def gh(*a, **k):
+            pfad = a[1]
+            if "/pulls" in pfad:
+                return mock.Mock(returncode=0, stdout=antworten["pulls"])
+            if "/branches" in pfad:
+                return mock.Mock(returncode=0, stdout=antworten["branches"])
+            return mock.Mock(returncode=0, stdout="3\n" if pfad.endswith("...y") else "0\n")
+        with mock.patch.object(r, "gh", side_effect=gh):
+            h = r.aufraeumen_hinweise("o/p", "1.2.0", ms)
+            self.assertEqual(r.aufraeumen_hinweise("o/p", "1.2.0-beta.1", ms), [], "Vorabversion: keine Hinweise")
+        self.assertEqual(len(h), 2)
+        self.assertIn("#11, #14", h[0])
+        self.assertIn("y", h[1])
+        self.assertNotIn("x", h[1].split(":")[1], "Branch mit PR zählt nicht")
+        with mock.patch.object(r, "gh", return_value=mock.Mock(returncode=1, stdout="", stderr="nein")):
+            self.assertEqual(len(r.aufraeumen_hinweise("o/p", "1.2.0", ms)), 2, "nicht lesbar: je ein Hinweis")
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / ".github" / "workflows").mkdir(parents=True)
+            with mock.patch.object(r, "ROOT", Path(d)), mock.patch.object(r, "gh") as gh, \
+                    contextlib.redirect_stdout(io.StringIO()):
+                gh.return_value = mock.Mock(returncode=0, stderr="")
+                self.assertFalse(r.pages_starten({"pages": {"aktiv": True}}, "1.2.0"), "ohne pages.yml")
+                (Path(d) / ".github" / "workflows" / "pages.yml").write_text("on: workflow_dispatch\n")
+                self.assertFalse(r.pages_starten({"pages": {"aktiv": True}}, "1.2.0-beta.1"), "Vorabversion")
+                self.assertFalse(r.pages_starten({}, "1.2.0"), "Pages aus")
+                gh.assert_not_called()
+                self.assertTrue(r.pages_starten({"pages": {"aktiv": True}}, "1.2.0"))
+                self.assertEqual(gh.call_args.args, ("workflow", "run", "pages.yml", "--ref", "main"))
+                gh.return_value = mock.Mock(returncode=1, stderr="kein Recht")
+                self.assertFalse(r.pages_starten({"pages": {"aktiv": True}}, "1.2.0"), "Fehler nur als Warnung")
+        with mock.patch.object(r, "gh", return_value=mock.Mock(returncode=0)) as gh:
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                r.meilenstein_abschliessen("o/p", "1.3.0", ms[1], [ms[1]])
+            self.assertIn("Kurztext", out.getvalue())
+            self.assertIn("title=1.4.0", gh.call_args.args)
 
     def test_issue_status_pull_request(self):
         """#187: «Refs #n» im PR – geöffnet _1 → _2, gemergt _2 → _3; «Teil von #n» bleibt; triage bleibt."""
