@@ -13,7 +13,17 @@ description: Regeln für README, Doku, CHANGELOG und die Übergabe-Dokumente von
 - **Übergabe:** `docs/UEBERGABE.md` und `docs/PROJEKTSTAND.md` nachführen, neueste Einträge oben, Älteres ins
   Archiv, falls das Projekt eines führt.
 - **Abschluss:** Ist in einem Chat oder Thread alles erledigt, zuerst die Übergabe nachführen (Stand, offene Punkte,
-  Entscheide), dann den Chat bzw. Thread schliessen. Bleibt etwas offen, bleibt er offen.
+  Entscheide), dann den Chat bzw. Thread schliessen, sobald jeder offene Punkt ein Issue (`triage`, Meilenstein der nächsten
+  Version) ist und in der Übergabe steht. Eine offene Rückfrage oder ein eigener, nicht gemergter Pull Request hält
+  den Thread offen. Führt mehrere Threads im gleichen Repository, nur den eigenen Sitzungsabschnitt nachführen.
+- **Ablage von MD-Dateien aus Chats:** Pläne nach `docs/plan/`, Berichte nach `docs/berichte/`, Entscheide nach
+  `docs/entscheide/`, Prüfungen nach `docs/pruefung/`; der Stamm von `docs/` bleibt für feste Dokumente
+  (`KONZEPT-*`, `UEBERGABE`, `PROJEKTSTAND`). Bestehendes wird nicht verschoben. Vorher aktualisieren; keine
+  Einzelheiten zu Sicherheit und Datenschutz in öffentlichen Repositorys.
+- **Vor dem Schliessen eines Issues:** referenzierte MD-Dateien (Konzept, Plan, Übergabe) auf den Stand nach der
+  Umsetzung bringen.
+- **Beim Abschluss einer Version:** `UEBERGABE.md` und `PROJEKTSTAND.md` im Release-PR nachführen; CHANGELOG und
+  Versionshinweise in Einfacher Sprache (ohne Anwendung: drei Sätze «In Kürze» zuoberst im Abschnitt).
 
 ## Stil
 

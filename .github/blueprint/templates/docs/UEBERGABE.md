@@ -22,7 +22,13 @@ danach wird er geschlossen.{{uebergabe_projekt}}
 | #1    | 0.2.0 – Thema | `_3 Beta-Test` | was zu testen ist                                          |
 | #2    | Funktionen    | `_1 bereit`    | **nicht umgesetzt** – erst auf Wort von {{verantwortlich}} |
 
-Schliessen erst nach «getestet ok» bzw. abgehakter Testliste.
+Schliessen erst nach «getestet ok» bzw. abgehakter Testliste, ohne Status-Label und mit Versions-Meilenstein.
+
+**Aufgaben für die nächste Version** (aus Chats; je ein Issue mit `triage` im Meilenstein der nächsten Version)
+
+- #n – Kurztext (oder «keine»)
+
+**Abgelegte Dateien aus Chats:** `docs/plan/…`, `docs/berichte/…`, `docs/entscheide/…`, `docs/pruefung/…` (oder «keine»)
 
 **Hinweise für die Arbeit**
 

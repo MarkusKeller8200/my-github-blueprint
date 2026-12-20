@@ -345,6 +345,54 @@ Echtbetrieb» offen sind; vor dem Echtbetrieb werden alle Einwände erneut aufge
 nächsten Chat (offene Issues mit Status, Hinweise, Regeln, Sitzungen, Entscheide), `docs/PROJEKTSTAND.md` den
 tatsächlichen Umsetzungsstand. Beide am Ende jeder Sitzung nachführen; Älteres nach `docs/PROJEKTSTAND-ARCHIV.md`.
 Ist in einem Chat oder Thread (z. B. in einem Claude-Projekt) alles erledigt, führt der Agent die Übergabe nach und
-schliesst den Chat bzw. Thread danach; bleibt etwas offen, bleibt er offen.
+schliesst den Chat bzw. Thread danach, nach den Regeln in Abschnitt 7.
 Konzepte entstehen aus `docs/KONZEPT-VORLAGE.md` und kennzeichnen jede Aussage als BESCHLOSSEN, EMPFOHLEN, OFFEN oder
 ZU PRÜFEN.
+
+## 7. Abschluss: Version, Issue, Chat oder Thread
+
+Die Regeln sind Bedingungen: Ist eine nicht erfüllt, wird nicht geschlossen. Entscheide dazu (20.12.2026) stehen
+in der Spalte «Regel».
+
+### Version abschliessen
+
+Bedingungen für den Pull Request «Version X.Y.Z»:
+
+| Nr. | Regel                                                                                                                                                                                              |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1  | Alle Issues im Meilenstein sind geschlossen.                                                                                                                                                       |
+| M2  | Der Meilenstein heisst «Versionsnummer – Kurztext zum Hauptfokus» (Pflicht).                                                                                                                       |
+| M3  | `docs/UEBERGABE.md` und `docs/PROJEKTSTAND.md` sind im Release-PR nachgeführt.                                                                                                                     |
+| M4  | `CHANGELOG.md` ist nachgeführt (technische Releasenotes).                                                                                                                                          |
+| M5  | Versionshinweise in Einfacher Sprache sind nachgeführt und in der Anwendung aufrufbar. Projekte ohne Anwendung: drei Sätze «In Kürze» zuoberst im CHANGELOG-Abschnitt.                            |
+| M6  | MD-Dateien aus Chats liegen unter `docs/` (siehe «Ablage unter docs/»).                                                                                                                            |
+| M7  | Der Nachfolge-Meilenstein ist angelegt, mit Kurztext.                                                                                                                                              |
+| M8  | Jeder offene Pull Request ist gemergt, geschlossen oder trägt den Nachfolge-Meilenstein.                                                                                                           |
+| M9  | Branches sind aufgeräumt. Branches ohne Pull Request werden nur nach Rückfrage gelöscht.                                                                                                           |
+| M10 | GitHub Pages ist aktualisiert.                                                                                                                                                                     |
+
+### Issue schliessen
+
+| Nr. | Regel                                                                                                                                                                        |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| I1  | Die Testliste ist vollständig abgehakt.                                                                                                                                      |
+| I2  | Kein Status-Label (`triage`, `_1`, `_2`, `_3`) mehr, insbesondere nicht `_3 Beta-Test`.                                                                                      |
+| I3  | Als erledigt geschlossen wird nur mit Versions-Meilenstein. Sammlungen (Fehler, Verbesserungen, Funktionen) bleiben als Vorrat; «Nicht geplant» und «Duplikat» sind ausgenommen. |
+| I4  | Referenzierte MD-Dateien (Konzept, Plan, Übergabe) zeigen den Stand nach der Umsetzung, bevor geschlossen wird.                                                              |
+
+### Chat oder Thread abschliessen
+
+| Nr. | Regel                                                                                                                                                                                                                                                                                                  |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| T1  | Übergabe erstellen oder nachführen. Arbeiten mehrere Threads im gleichen Repository, führt jeder nur seinen eigenen Sitzungsabschnitt nach.                                                                                                                                                             |
+| T2  | Erkenntnisse, Entscheide und Pläne als MD zuerst aktualisieren, dann nach «Ablage unter docs/» im Repository ablegen. Einzelheiten zu Sicherheit und Datenschutz gehören nicht in öffentliche Repositorys.                                                                                              |
+| T3  | Threads kurz halten. Schliessen ist erlaubt, wenn jeder offene Punkt ein Issue mit `triage` und dem Meilenstein der nächsten Version ist und in der Übergabe steht. Eine offene Rückfrage oder ein eigener, nicht gemergter Pull Request hält den Thread offen.                                          |
+| T4  | Keine repo-übergreifenden Issues und Pull Requests. Arbeit für ein anderes Repository wird dort als Issue angelegt (auch Konzept-Nachträge im Architektur-Repository) oder dem Koordinator gemeldet; der Thread dieses Repositorys erledigt sie. Ausgenommen sind die automatischen Update-PRs des Blueprints. |
+| T5  | Ein Thread arbeitet nach Möglichkeit in einem Repository.                                                                                                                                                                                                                                              |
+
+### Ablage unter docs/
+
+Der Stamm von `docs/` bleibt für feste Dokumente (`KONZEPT-*`, `UEBERGABE`, `PROJEKTSTAND`, …). Arbeitsdateien, die in
+einem Chat entstanden sind, kommen nach Art in einen Unterordner: `docs/plan/` (Pläne), `docs/berichte/` (Berichte,
+Messungen), `docs/entscheide/` (Entscheide, Zweitmeinungen), `docs/pruefung/` (Prüfungen, Urteile). Bestehendes wird
+nicht verschoben. Konzepte werden nicht ohne Rückfrage abgelegt.

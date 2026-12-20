@@ -694,6 +694,12 @@ def arbeitsweise_section(cfg: dict) -> str:
         "sie, nicht nachfragen, sondern auf die Antwort warten; eine Antwort unter einer Kachel gilt für genau "
         "diese Frage.",
         "- Neue Issues starten mit `triage`; umgesetzt wird erst nach Freigabe.",
+        "- Threads kurz halten; ein Thread arbeitet nach Möglichkeit in einem Repository. Schliessen ist erlaubt, wenn "
+        "jeder offene Punkt ein Issue (`triage`, Meilenstein der nächsten Version) ist und in der Übergabe steht; "
+        "eine offene Rückfrage oder ein eigener, nicht gemergter Pull Request hält den Thread offen.",
+        "- Keine repo-übergreifenden Issues und Pull Requests: Arbeit für ein anderes Repository als Issue mit "
+        "`triage` dort anlegen oder den Koordinator informieren (ausgenommen die automatischen Update-PRs des "
+        "Blueprints).",
         "- Dokumente (Claude Docs und Markdown-Dateien im Chat oder im Repository) mit Punkten, Massnahmen oder "
         "Entscheiden erhalten an jedem Punkt einen Status: Offen, In Arbeit, Im Test, Erledigt. «Erledigt» ist grün "
         "(im Doc als Dropdown «Status», in Markdown als Status-Spalte oder -Vermerk).",
