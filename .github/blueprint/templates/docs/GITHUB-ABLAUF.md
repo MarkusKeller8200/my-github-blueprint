@@ -85,13 +85,18 @@ eines Issues ist keine Release-Freigabe.
 4. Ist ein Workflow nicht grün (z. B. Formatfehler), entsteht kein Tag. Der nächste grüne Push auf main – etwa die
    Korrektur – holt das Release nach. Von Hand: Actions → release → Run workflow.
 5. Nach einer finalen Version schliesst der Workflow den Meilenstein und legt den nächsten an («X.Y+1.0», falls noch
-   kein höherer offen ist); dessen Titel bei Bedarf um das Thema ergänzen. Ausschalten:
+   kein höherer offen ist); dessen Titel um den Kurztext zum Hauptfokus ergänzen (Pflicht, §7 M2). Ausschalten:
    `versionierung.meilenstein_pflicht = false`.
+6. Vor einer finalen Version meldet der Workflow offene Pull Requests ohne Nachfolge-Meilenstein und Branches mit nicht
+   gemergten Commits ohne Pull Request (§7 M8, M9) als Hinweis; das Release hält er dafür nicht auf. Danach startet er
+   `pages.yml`, wenn GitHub Pages eingeschaltet ist (`[pages] aktiv`, §7 M10). Nur die Hinweise, jederzeit:
+   `release.py aufraeumen-pruefen`.
 
 **Eigener Release-Workflow** (#124): Legt das Projekt Tag und Release selbst an, etwa ein Desktop-Projekt, dessen
 Installer-Workflow das Release erstellt, steht dessen Datei in `versionierung.release_workflow` (z. B.
 `"installer.yml"`). Dann kommt `release.yml` nicht ins Projekt. Die Release-Regel übernimmt der eigene Workflow mit
-zwei Aufrufen (Umgebung `GH_TOKEN: ${{ github.token }}`, `GH_REPO: ${{ github.repository }}`, Rechte `issues: write`):
+zwei Aufrufen (Umgebung `GH_TOKEN: ${{ github.token }}`, `GH_REPO: ${{ github.repository }}`, Rechte `issues: write`,
+für den Neubau von GitHub Pages nach dem Release zusätzlich `actions: write`):
 
 ```bash
 python3 .github/blueprint/release.py regel-pruefen X.Y.Z            # vor dem Release; Exit 1 = kein Release
@@ -389,6 +394,20 @@ Bedingungen für den Pull Request «Version X.Y.Z»:
 | T3  | Threads kurz halten. Schliessen ist erlaubt, wenn jeder offene Punkt ein Issue mit `triage` und dem Meilenstein der nächsten Version ist und in der Übergabe steht. Eine offene Rückfrage oder ein eigener, nicht gemergter Pull Request hält den Thread offen.                                                |
 | T4  | Keine repo-übergreifenden Issues und Pull Requests. Arbeit für ein anderes Repository wird dort als Issue angelegt (auch Konzept-Nachträge im Architektur-Repository) oder dem Koordinator gemeldet; der Thread dieses Repositorys erledigt sie. Ausgenommen sind die automatischen Update-PRs des Blueprints. |
 | T5  | Ein Thread arbeitet nach Möglichkeit in einem Repository.                                                                                                                                                                                                                                                      |
+
+### Automatische Prüfung
+
+| Regel  | Wer prüft                                                                                                                                                                         |
+| ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M1     | Release-Workflow: kein Release, solange ein Issue offen ist oder auf `_3 Beta-Test` steht.                                                                                        |
+| M2, M7 | «Konformität prüfen» meldet offene Release-Meilensteine ohne Kurztext; der Release-Workflow erinnert beim Anlegen des Nachfolgers daran.                                          |
+| M8, M9 | Release-Workflow bzw. `release.py regel-pruefen`: Hinweis auf offene Pull Requests ohne Nachfolge-Meilenstein und nicht gemergte Branches ohne Pull Request (kein Abbruch).       |
+| M10    | Release-Workflow startet `pages.yml` nach jeder finalen Version.                                                                                                                  |
+| I1, I2 | `issue-status.yml`: offene Kästchen öffnen das Issue wieder; Status-Labels werden entfernt. Alte Fälle einmalig: `issue_status.py --bereinigen` (Probelauf), dann `--ausfuehren`. |
+| I3     | `issue-status.yml`: als erledigt geschlossen ohne Versions-Meilenstein → wieder geöffnet, mit Kommentar.                                                                          |
+| Modul  | Profil `eduksx-modul`: «Konformität prüfen» nennt fehlende Pflichtseiten W1–W8 als Hinweis (EduKSX-Architektur `docs/KONZEPT-MODULVORLAGE.md` §4.7).                              |
+
+Die übrigen Regeln (M3–M6, I4, T1–T5) bleiben Abhakliste.
 
 ### Ablage unter docs/
 

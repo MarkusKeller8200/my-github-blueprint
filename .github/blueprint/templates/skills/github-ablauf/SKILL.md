@@ -82,12 +82,17 @@ schliessen, sobald die Regeln T1–T5 erfüllt sind (unten).
 - [ ] M9 Branches aufgeräumt (ohne PR nur nach Rückfrage löschen)
 - [ ] M10 GitHub Pages aktualisiert
 
+M1, M2, M7–M10 prüft der Release-Workflow bzw. «Konformität prüfen» mit; Hinweise vorab: `release.py
+aufraeumen-pruefen`.
+
 ### Abhakliste: Issue schliessen
 
 - [ ] I1 Testliste vollständig abgehakt
 - [ ] I2 Kein Status-Label mehr (`_3 Beta-Test` entfernt)
 - [ ] I3 Versions-Meilenstein gesetzt (Sammlungen bleiben Vorrat; «Nicht geplant» und «Duplikat» ausgenommen)
 - [ ] I4 Referenzierte MD-Dateien (Konzept, Plan, Übergabe) aktualisiert
+
+I1–I3 prüft `issue-status.yml` beim Schliessen und öffnet das Issue sonst wieder.
 
 ### Abhakliste: Chat oder Thread abschliessen
 

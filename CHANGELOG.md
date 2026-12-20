@@ -8,6 +8,26 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ### Hinzugefügt
 
+- **Abschlussregeln automatisch prüfen (#211):** Die Regeln aus #210 hängen nicht mehr nur am Gedächtnis.
+  - `issue-status.yml` (I3): Ein als erledigt geschlossenes Issue ohne Versions-Meilenstein («X.Y.Z – …») öffnet der
+    Workflow mit Kommentar wieder; «Nicht geplant» und «Duplikat» bleiben geschlossen, vom Workflow geführte Issues
+    (Markierung `<!-- blueprint:…`/`<!-- codeql:…`) sind ausgenommen. Aus mit `versionierung.meilenstein_pflicht = false`
+  - `issue_status.py --bereinigen` (I2, einmalig): geschlossene Issues, die noch ein Status-Label tragen; ohne
+    `--ausfuehren` nur Probelauf
+  - «Konformität prüfen» (M2, M7): offene Release-Meilensteine ohne Kurztext «X.Y.Z – Hauptfokus» gelten als nicht
+    bestanden; der Release-Workflow erinnert beim Anlegen des Nachfolgers daran
+  - Release-Workflow und `release.py regel-pruefen` (M8, M9): Hinweis auf offene Pull Requests ohne
+    Nachfolge-Meilenstein und Branches mit nicht gemergten Commits ohne Pull Request, ohne das Release aufzuhalten;
+    neu `release.py aufraeumen-pruefen` für die Hinweise allein
+  - Release-Workflow und `meilenstein-abschliessen` (M10): Nach jeder finalen Version startet `pages.yml`, wenn
+    `[pages] aktiv` ist. Bisher zog die Seite erst beim Monatslauf nach. Eigene Release-Workflows brauchen dafür
+    `actions: write`
+  - Profil `eduksx-modul` (MV8): «Konformität prüfen» nennt fehlende Pflichtseiten W1–W8 eines Moduls mit Oberfläche
+    als Hinweis (EduKSX-Architektur `docs/KONZEPT-MODULVORLAGE.md` §4.7). Gesucht werden öffentliche Routen mit den
+    empfohlenen oder üblichen Pfaden; Ausnahme mit Begründung in `[konformitaet] abweichungen` (`pflichtseiten` bzw.
+    `pflichtseite_w1` … `pflichtseite_w8`)
+  - `docs/GITHUB-ABLAUF.md` §7 «Automatische Prüfung» und Skill `github-ablauf` sagen, welche Regel wer prüft.
+    Vorabversion 0.15.0-beta.6.
 - **Abschlussregeln für Version, Issue und Thread (#210):** Neuer Abschnitt 7 in `docs/GITHUB-ABLAUF.md` mit den
   Regeln M1–M10 (Version abschliessen), I1–I4 (Issue schliessen), T1–T5 (Chat oder Thread abschliessen) und der Ablage
   von MD-Dateien aus Chats unter `docs/plan/`, `docs/berichte/`, `docs/entscheide/`, `docs/pruefung/`. Abhaklisten in

@@ -7,7 +7,15 @@ Ein geschlossenes Issue hat kein Status-Label mehr: «geschlossen» ist der Stat
   entfernen.
 - Geschlossen als erledigt, aber noch ein offenes Kästchen `- [ ]` → Issue wieder öffnen, kurzer Kommentar,
   Labels bleiben.
+- Geschlossen als erledigt, aber ohne Versions-Meilenstein («X.Y.Z …», #211, Regel I3) → Issue wieder öffnen, kurzer
+  Kommentar, Labels bleiben. Sammlungen (Fehler, Verbesserungen, Funktionen) bleiben Vorrat; als erledigt geschlossen
+  wird nur in einer Version. Aus mit [versionierung] meilenstein_pflicht = false; Issues, die ein Workflow führt
+  (Markierung «<!-- blueprint:…» bzw. «<!-- codeql:…»), sind ausgenommen.
 - Geschlossen als «Nicht geplant» oder «Duplikat» → Status-Labels entfernen, sonst nichts.
+
+Bereinigen (#211, A5, einmalig von Hand): `issue_status.py --bereinigen [--ausfuehren]` sucht geschlossene Issues, die
+noch ein Status-Label tragen, und entfernt es. Ohne `--ausfuehren` nur ein Probelauf (Liste, nichts geändert).
+Repository aus GH_REPO bzw. GITHUB_REPOSITORY.
 
 Pull Requests (#187), nur aus demselben Repository; verknüpft sind Issues mit `Refs #n` (auch `Refs #1, #2`):
 
@@ -26,6 +34,9 @@ import json
 import os
 import re
 import subprocess
+import sys
+import tomllib
+from pathlib import Path
 from urllib.parse import quote
 
 STATUS_LABELS = ["triage", "_1 bereit", "_2 in Arbeit", "_3 Beta-Test"]   # alle Status-Labels (apply.py STATUS_LABELS)
@@ -35,6 +46,29 @@ KOMMENTAR = (
     "Bitte die Punkte abhaken oder als erledigt kennzeichnen und das Issue dann erneut schliessen. "
     "Soll es nicht umgesetzt werden, als «Nicht geplant» schliessen."
 )
+KOMMENTAR_MEILENSTEIN = (
+    "Wieder geöffnet: Als erledigt geschlossen wird ein Issue nur mit einem Versions-Meilenstein (z. B. «1.2.0 – Thema»), "
+    "nicht in einer Sammlung oder ohne Meilenstein (docs/GITHUB-ABLAUF.md §7, I3). Bitte den Meilenstein der Version "
+    "setzen und das Issue dann erneut schliessen. Soll es nicht umgesetzt werden, als «Nicht geplant» schliessen."
+)
+VERSIONS_MEILENSTEIN = re.compile(r"^\d+\.\d+\.\d+(?:\s|$)")
+WORKFLOW_MARKE = re.compile(r"<!-- (?:blueprint|codeql):")
+
+
+def config() -> dict:
+    """.github/blueprint.toml (im Blueprint selbst blueprint-repo.toml); fehlt sie oder ist sie fehlerhaft: {}."""
+    base = Path(__file__).resolve().parents[1]
+    for name in ("blueprint-repo.toml", "blueprint.toml"):
+        try:
+            return tomllib.loads((base / name).read_text(encoding="utf-8"))
+        except (OSError, tomllib.TOMLDecodeError):
+            continue
+    return {}
+
+
+def versions_meilenstein(issue: dict) -> bool:
+    """Trägt das Issue einen Versions-Meilenstein «X.Y.Z» bzw. «X.Y.Z – Thema» (keine Sammlung)?"""
+    return bool(VERSIONS_MEILENSTEIN.match(str((issue.get("milestone") or {}).get("title") or "")))
 
 
 def offene_kaestchen(body: str | None) -> int:
@@ -43,15 +77,41 @@ def offene_kaestchen(body: str | None) -> int:
     return len(OFFENES_KAESTCHEN.findall(text))
 
 
-def entscheiden(issue: dict) -> tuple[str, list[str], int]:
-    """(aktion, zu entfernende Labels, offene Kästchen); aktion ist «abraeumen», «oeffnen» oder «nichts»."""
+def entscheiden(issue: dict, meilenstein_pflicht: bool = False) -> tuple[str, list[str], int]:
+    """(aktion, zu entfernende Labels, offene Kästchen); aktion ist «abraeumen», «oeffnen», «meilenstein» (wieder
+    öffnen: kein Versions-Meilenstein, #211) oder «nichts». Offene Kästchen gehen vor."""
     labels = [l.get("name") for l in issue.get("labels") or []]
     weg = [l for l in STATUS_LABELS if l in labels]
     if (issue.get("state_reason") or "completed") == "completed":
         offen = offene_kaestchen(issue.get("body"))
         if offen:
             return "oeffnen", [], offen
+        if (meilenstein_pflicht and not versions_meilenstein(issue)
+                and not WORKFLOW_MARKE.search(issue.get("body") or "")):
+            return "meilenstein", [], 0
     return ("abraeumen" if weg else "nichts"), weg, 0
+
+
+def bereinigen(repo: str, ausfuehren: bool) -> int:
+    """Geschlossene Issues mit Status-Label finden (#211, A5); mit ausfuehren die Labels entfernen."""
+    funde: list[tuple[int, str]] = []
+    for label in STATUS_LABELS:
+        seite = 1
+        while True:
+            daten = gh_json(f"repos/{repo}/issues?state=closed&labels={quote(label, safe='')}&per_page=100&page={seite}")
+            funde += [(i["number"], label) for i in daten if "pull_request" not in i]
+            if len(daten) < 100:
+                break
+            seite += 1
+    if not funde:
+        print(f"{repo}: keine geschlossenen Issues mit Status-Label")
+        return 0
+    for nr, label in sorted(funde):
+        if ausfuehren:
+            gh("-X", "DELETE", f"repos/{repo}/issues/{nr}/labels/{quote(label, safe='')}")
+        print(f"{repo}#{nr}: «{label}» {'entfernt' if ausfuehren else 'würde entfernt (Probelauf)'}")
+    print(f"{len(funde)} Label(s) {'entfernt' if ausfuehren else 'gefunden – mit --ausfuehren entfernen'}")
+    return 0
 
 
 CODEBLOCK = re.compile(r"^\s*(```|~~~).*?^\s*\1", re.MULTILINE | re.DOTALL)
@@ -127,7 +187,14 @@ def pull_request(ereignis: dict, repo: str) -> int:
     return 0
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
+    argv = sys.argv[1:] if argv is None else argv
+    if "--bereinigen" in argv:
+        repo = os.environ.get("GH_REPO") or os.environ.get("GITHUB_REPOSITORY", "")
+        if not repo:
+            print("GH_REPO bzw. GITHUB_REPOSITORY fehlt (owner/name)", file=sys.stderr)
+            return 1
+        return bereinigen(repo, "--ausfuehren" in argv)
     with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as fh:
         ereignis = json.load(fh)
     repo = os.environ["GITHUB_REPOSITORY"]
@@ -135,8 +202,13 @@ def main() -> int:
         return pull_request(ereignis, repo)
     issue = ereignis.get("issue") or {}
     nr = issue["number"]
-    aktion, weg, offen = entscheiden(issue)
-    if aktion == "oeffnen":
+    pflicht = config().get("versionierung", {}).get("meilenstein_pflicht", True) is not False
+    aktion, weg, offen = entscheiden(issue, pflicht)
+    if aktion == "meilenstein":
+        gh("-X", "PATCH", f"repos/{repo}/issues/{nr}", "-f", "state=open")
+        gh("-X", "POST", f"repos/{repo}/issues/{nr}/comments", "-f", f"body={KOMMENTAR_MEILENSTEIN}")
+        print(f"Issue #{nr}: ohne Versions-Meilenstein als erledigt geschlossen, wieder geöffnet")
+    elif aktion == "oeffnen":
         gh("-X", "PATCH", f"repos/{repo}/issues/{nr}", "-f", "state=open")
         gh("-X", "POST", f"repos/{repo}/issues/{nr}/comments", "-f", f"body={KOMMENTAR.format(n=offen)}")
         print(f"Issue #{nr}: {offen} offene Kästchen, wieder geöffnet")

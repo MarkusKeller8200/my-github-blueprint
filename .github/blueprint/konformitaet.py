@@ -22,7 +22,8 @@ Pflichtregeln (Gruppen):
   [konformitaet] startseite_geprueft)
 - Dokumente: README, CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, LICENSE (öffentlich; privat empfohlen), CHANGELOG mit
   «Unveröffentlicht», Sponsor-Seite (FUNDING.yml, docs/UNTERSTUETZEN.md; nicht bei proprietärer Lizenz)
-- Issues und Meilensteine: Formulare Fehler/Verbesserung/Funktion, Status-Labels, Sammlungen bzw. Release-Meilenstein
+- Issues und Meilensteine: Formulare Fehler/Verbesserung/Funktion, Status-Labels, Sammlungen bzw. Release-Meilenstein,
+  offene Release-Meilensteine mit Kurztext «X.Y.Z – Hauptfokus» (#211)
 - Versionierung: Versionsdatei mit SemVer, Release-Gate, Workflow release.yml; Releases geführt (freigegebene
   Versionen und geschlossene Release-Meilensteine mit Release, nach 60 Tagen mindestens eines)
 - Umgebungen: DEV/TEST/PROD wie in [betrieb] umgebungen festgelegt (Web); Kanäle über Vorabversionen (Desktop)
@@ -321,7 +322,25 @@ def check_issues(cfg: dict, files, gh_: GitHub | None) -> list[dict]:
         rel = [t for t in titles if re.match(r"^\d+\.\d+\.\d+", t)]
         hint = ("fehlt: " + ", ".join(miss)) if miss else ("kein Release-Meilenstein «X.Y.Z – Thema»" if not rel else "")
         out.append(_result(g, "Meilensteine (Sammlungen und Release)", NICHT if miss or not rel else BESTANDEN, hint))
+        out.append(check_kurztext(ms))
     return out
+
+
+KURZTEXT = re.compile(r"^\d+\.\d+\.\d+\s*[–—-]\s*\S")
+
+
+def check_kurztext(meilensteine: list[dict]) -> dict:
+    """Offene Release-Meilensteine heissen «X.Y.Z – Kurztext zum Hauptfokus» (#211, docs/GITHUB-ABLAUF.md §7, M2)."""
+    regel = "Release-Meilensteine mit Kurztext"
+    offen = [str(m.get("title", "")) for m in meilensteine if m.get("state", "open") == "open"
+             and re.match(r"^\d+\.\d+\.\d+(?:\s|$)", str(m.get("title", "")))]
+    if not offen:
+        return _result("Issues und Meilensteine", regel, NA, "kein offener Release-Meilenstein")
+    ohne = [t for t in offen if not KURZTEXT.match(t)]
+    if ohne:
+        return _result("Issues und Meilensteine", regel, NICHT, "ohne Kurztext: " + ", ".join(f"«{t}»" for t in ohne[:5])
+                       + " – Titel «X.Y.Z – Hauptfokus» setzen (M2)")
+    return _result("Issues und Meilensteine", regel, BESTANDEN, ", ".join(f"«{t}»" for t in offen[:3]))
 
 
 def check_renovate(cfg: dict, files) -> list[dict]:
@@ -850,6 +869,58 @@ def check_sitemap(cfg: dict, files) -> list[dict]:
     return [_result(g, regel, BESTANDEN, f"/sitemap und {test}")]
 
 
+# Pflichtseiten eines Moduls (#211, EduKSX-Architektur KONZEPT-MODULVORLAGE §4.7, MV8): Seiten in der Anwendung
+# (W1–W8), gesucht als Pfad in routes/*.php. Die Pfade sind dort nur empfohlen, darum auch übliche andere Namen.
+PFLICHTSEITEN = [
+    ("w1", "Version", r"versionen|version|neuigkeiten|was-ist-neu|release-?notes|changelog"),
+    ("w2", "API-Beschreibung", r"api/docs|api-docs|docs/api|api/dokumentation"),
+    ("w3", "Entwicklerhinweise", r"entwickler|entwicklung|developer|developers"),
+    ("w4", "KI-Hinweise", r"ki|mit-ki[\w-]*|ki-[\w-]+|ai"),
+    ("w5", "Hilfe", r"hilfe|help"),
+    ("w6", "Datenschutzhinweise", r"datenschutz|privacy"),
+    ("w7", "Rechtliches", r"rechtliches|recht|legals?|nutzungsbedingungen"),
+    ("w8", "Impressum", r"impressum|imprint"),
+]
+
+
+def pflichtseiten_fehlen(routen_text: str) -> list[tuple[str, str]]:
+    """(Kennung, Name) der Pflichtseiten W1–W8 ohne passende öffentliche Route (Pfad als erster Teil, z. B. '/hilfe'
+    oder 'api/docs'). Routen mit Anmeldung bzw. Recht auf derselben Zeile (middleware auth/can) zählen nicht: die
+    Seiten sind ohne Anmeldung lesbar (MV8), die Entwicklerseite der Administration ersetzt W3 nicht."""
+    zeilen = [z for z in routen_text.splitlines() if not re.search(r"middleware\([^)]*['\"](?:auth|can:)", z)]
+    text = "\n".join(zeilen)
+    fehlen = []
+    for kennung, name, muster in PFLICHTSEITEN:
+        if not re.search(rf"""Route::(?:get|view|inertia|redirect|permanentRedirect)\(\s*['"]/?(?:{muster})(?:['"/.{{]|$)""",
+                         text, re.I):
+            fehlen.append((kennung, name))
+    return fehlen
+
+
+def check_pflichtseiten(cfg: dict, files) -> list[dict]:
+    """Hinweis (#211, A6): Modul mit eigener Oberfläche ohne Pflichtseite nach MV8. Nur im Profil «eduksx-modul», nur
+    Seiten mit Route (W1–W8); Links in der Fusszeile (W9–W13) prüft das Review. Nie «nicht bestanden»: die Pfade sind
+    nur empfohlen. Abweichung mit Begründung: [konformitaet] abweichungen { pflichtseiten = "…" } für alle bzw.
+    { pflichtseite_w4 = "…" } für eine."""
+    if profil(cfg) != "eduksx-modul":
+        return []
+    regel = "Pflichtseiten eines Moduls (MV8)"
+    g = "Profil eduksx-modul"
+    routen = [n for n in files.listdir("routes") if n.endswith(".php")]
+    if "web.php" not in routen:
+        return [_result(g, regel, NA, "ausgenommen: keine eigene Oberfläche (routes/web.php fehlt)")]
+    grund = abweichungen(cfg)
+    if grund.get("pflichtseiten"):
+        return [_result(g, regel, NA, f"bewusst abweichend: {grund['pflichtseiten']}")]
+    text = "\n".join(files.read(f"routes/{n}") or "" for n in routen)
+    fehlen = [(k, n) for k, n in pflichtseiten_fehlen(text) if not grund.get(f"pflichtseite_{k}")]
+    if fehlen:
+        return [_result(g, regel, NA, "Hinweis: keine Seite gefunden für " + ", ".join(f"{k.upper()} {n}" for k, n in fehlen)
+                        + " – EduKSX-Architektur docs/KONZEPT-MODULVORLAGE.md §4.7; anderer Pfad oder Ausnahme: "
+                        "[konformitaet] abweichungen { pflichtseite_w4 = \"…\" }")]
+    return [_result(g, regel, BESTANDEN, "W1–W8 als Seiten vorhanden")]
+
+
 def check_blueprint(cfg: dict | None, files, public: bool, blueprint_version: str) -> list[dict]:
     g = "Blueprint"
     if cfg is None:
@@ -923,7 +994,7 @@ def run_checks(files, repo: str, blueprint_version: str = "", use_github: bool =
     return (check_about(cfg, info, repo) + check_documents(cfg, files, public, info) + check_issues(cfg, files, gh_)
             + check_versioning(cfg, files) + check_renovate(cfg, files) + check_releases(files, info, gh_) + check_environments(cfg, gh_) + check_schutz(cfg, gh_)
             + check_pages(cfg, info, gh_) + check_von_hand(cfg, repo, public) + check_handover(cfg, files)
-            + check_sitemap(cfg, files) + base)
+            + check_sitemap(cfg, files) + check_pflichtseiten(cfg, files) + base)
 
 
 # --- Bericht -------------------------------------------------------------------------------------------------
