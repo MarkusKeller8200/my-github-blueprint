@@ -1739,7 +1739,7 @@ class Einzelteile(unittest.TestCase):
                 if f"labels={st.quote(label, safe='')}&" in pfad:
                     return liste
             return []
-        with mock.patch.object(st, "gh_json", side_effect=lesen), mock.patch.object(st, "gh") as gh, \
+        with mock.patch.object(st, "gh_json", side_effect=lesen), mock.patch.object(st, "label_entfernen") as gh, \
                 mock.patch.dict(os.environ, {"GH_REPO": "o/p"}):
             out = io.StringIO()
             with contextlib.redirect_stdout(out):
@@ -1749,8 +1749,32 @@ class Einzelteile(unittest.TestCase):
             self.assertNotIn("#6", out.getvalue(), "Pull Requests zählen nicht")
             with contextlib.redirect_stdout(io.StringIO()):
                 st.main(["--bereinigen", "--ausfuehren"])
-            self.assertEqual(sorted(c.args[2] for c in gh.call_args_list),
-                             ["repos/o/p/issues/3/labels/triage", "repos/o/p/issues/5/labels/_3%20Beta-Test"])
+            self.assertEqual(sorted(c.args for c in gh.call_args_list), [("o/p", 3, "triage"), ("o/p", 5, "_3 Beta-Test")])
+
+    def test_issue_status_label_fehlt(self):
+        """#207: fehlt das Label schon (404), läuft issue-status weiter; andere Fehler brechen ab."""
+        import contextlib
+        import io
+        from unittest import mock
+        import issue_status as st
+        antwort = lambda code, err: mock.Mock(returncode=code, stderr=err, stdout="", args=[])
+        with mock.patch.object(st.subprocess, "run", return_value=antwort(0, "")) as run:
+            self.assertTrue(st.label_entfernen("o/p", 3, "_3 Beta-Test"))
+            self.assertIn("repos/o/p/issues/3/labels/_3%20Beta-Test", run.call_args.args[0])
+        with mock.patch.object(st.subprocess, "run", return_value=antwort(1, "gh: Label does not exist (HTTP 404)")), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertFalse(st.label_entfernen("o/p", 3, "_3 Beta-Test"))
+        with mock.patch.object(st.subprocess, "run", return_value=antwort(1, "HTTP 403")):
+            with self.assertRaises(st.subprocess.CalledProcessError):
+                st.label_entfernen("o/p", 3, "triage")
+
+    def test_release_regel_nur_offene_beta(self):
+        """#207: nur offene Issues auf «_3 Beta-Test» halten das Release an."""
+        from unittest import mock
+        import release as r
+        with mock.patch.object(r, "gh", return_value=mock.Mock(returncode=0, stdout="[4]")) as gh:
+            self.assertEqual(r.beta_issues("o/p", {"number": 9}), [4])
+            self.assertIn("state=open", gh.call_args.args[1])
 
     def test_abschluss_release(self):
         """#211 (A3, A4, M7): Hinweise zu PRs und Branches, Pages nach der finalen Version, Kurztext-Hinweis."""
@@ -1804,6 +1828,45 @@ class Einzelteile(unittest.TestCase):
                 r.meilenstein_abschliessen("o/p", "1.3.0", ms[1], [ms[1]])
             self.assertIn("Kurztext", out.getvalue())
             self.assertIn("title=1.4.0", gh.call_args.args)
+
+    def test_audit(self):
+        """#208: Funde aus composer, npm und pip-audit zählen; ohne Schweregrad gilt «high»; Ausgabe ohne Pakete."""
+        import contextlib
+        import io
+        from unittest import mock
+        import audit
+        self.assertEqual(audit.stufe("Medium"), "moderate")
+        self.assertEqual(audit.stufe(None), "high", "unbekannt lieber melden")
+        self.assertEqual(audit.composer_funde({"advisories": []}), [])
+        c = audit.composer_funde({"advisories": {"a/b": [{"cve": "CVE-1", "severity": "critical"},
+                                                         {"advisoryId": "PKSA-1", "severity": None}]}})
+        self.assertEqual(c, [("a/b", "CVE-1", "critical"), ("a/b", "PKSA-1", "high")])
+        n = audit.npm_funde({"vulnerabilities": {"lodash": {"severity": "high", "via": [{"url": "GHSA-1"}]},
+                                                 "x": {"severity": "low", "via": ["lodash"]}}})
+        self.assertEqual(n, [("lodash", "GHSA-1", "high"), ("x", "über Abhängigkeit", "low")])
+        self.assertEqual(audit.pip_funde({"dependencies": [{"name": "p", "vulns": [{"id": "PYSEC-1"}]}, {"name": "q"}]}),
+                         [("p", "PYSEC-1", "high")])
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for rel in ("composer.lock", "app/package-lock.json", "vendor/x/composer.lock", "node_modules/y/package-lock.json"):
+                (root / rel).parent.mkdir(parents=True, exist_ok=True)
+                (root / rel).write_text("{}")
+            self.assertEqual([p.relative_to(root).as_posix() for p in audit.dateien(root, "composer.lock")], ["composer.lock"])
+            self.assertEqual([p.relative_to(root).as_posix() for p in audit.dateien(root, "package-lock.json")],
+                             ["app/package-lock.json"])
+        funde = [("composer.lock", "geheim/paket", "CVE-1", "moderate")]
+        for schwelle, erwartet in (("high", 0), ("moderate", 1)):
+            out = io.StringIO()
+            with mock.patch.object(audit, "pruefen", return_value=(funde, [])), \
+                    mock.patch.object(audit, "config", return_value={"sicherheit": {"audit_schwelle": schwelle}}), \
+                    mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true"}), contextlib.redirect_stdout(out):
+                self.assertEqual(audit.main(["--details"]), erwartet)
+            self.assertNotIn("geheim/paket", out.getvalue(), "in Actions keine Pakete im Protokoll")
+        import apply
+        npm = {"dependabot": {"oekosysteme": ["github-actions", "npm"]}}
+        self.assertIn("audit", apply.features(npm), "Standard an, sobald Pakete da sind")
+        self.assertNotIn("audit", apply.features({}), "nur Actions: nichts zu prüfen")
+        self.assertNotIn("audit", apply.features({**npm, "sicherheit": {"audit": False}}))
 
     def test_issue_status_pull_request(self):
         """#187: «Refs #n» im PR – geöffnet _1 → _2, gemergt _2 → _3; «Teil von #n» bleibt; triage bleibt."""
@@ -2398,7 +2461,8 @@ class Ziel(unittest.TestCase):
         self.apply()
         self.assert_schlank()
         self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "issue-status.yml", "milestone-admin.yml", "pruefungen.yml",
-                                            "fremdkomponenten.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml"})
+                                            "fremdkomponenten.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml",
+                                            "abhaengigkeiten-pruefen.yml"})
         cfg = config(self.root)
         self.assertEqual(len(cfg.get("umgebungen", [])), 2, "Web mit Server: Umgebungen test/produktion aktiv (#5)")
         self.assertTrue(cfg.get("variablen"), "Variablen für das Deployment vorbereitet")
@@ -2410,7 +2474,8 @@ class Ziel(unittest.TestCase):
         self.apply()
         self.assert_schlank()
         self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "issue-status.yml", "milestone-admin.yml", "pruefungen.yml",
-                                            "fremdkomponenten.yml", "installer.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml"})
+                                            "fremdkomponenten.yml", "installer.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml",
+                                            "abhaengigkeiten-pruefen.yml"})
         cfg = config(self.root)
         self.assertEqual(cfg.get("umgebungen", []), [], "Desktop ohne Server: keine Umgebungen (#5)")
         self.assertEqual(cfg.get("variablen", []), [])
@@ -2434,7 +2499,8 @@ class Ziel(unittest.TestCase):
         (self.root / ".github" / "blueprint.toml").write_text(start.set_value(text, "ci", "aktiv", False), encoding="utf-8")
         r = self.apply()
         self.assert_schlank()
-        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "issue-status.yml", "milestone-admin.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml"})
+        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "issue-status.yml", "milestone-admin.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml",
+                                            "abhaengigkeiten-pruefen.yml"}, "Pakete vorhanden: tägliche Prüfung (#208)")
         self.assertIn("release_nach nennt «pruefungen», diesen Workflow gibt es im Ziel nicht", r.stdout, "#21")
 
     def test_entwicklungsteam(self):

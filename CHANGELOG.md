@@ -8,6 +8,13 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ### Hinzugefügt
 
+- **Eilweg für Sicherheitsupdates (#208):** Neuer Workflow «Abhängigkeiten prüfen» (`abhaengigkeiten-pruefen.yml`,
+  Skript `audit.py`): täglich und bei geänderter Sperrdatei `composer audit`, `npm audit` und `pip-audit` (fest
+  2.10.1). Ab `[sicherheit] audit_schwelle` (Standard `high`) wird der Lauf rot, GitHub meldet den Zeitlauf per Mail.
+  Das Protokoll nennt nur Zahlen je Schweregrad, Einzelheiten zeigt Security → Dependabot oder lokal `audit.py
+--details`. Kommt ins Projekt, sobald `[dependabot] oekosysteme` Composer, npm oder pip nennt; aus mit
+  `[sicherheit] audit = false`. Regel in `docs/GITHUB-ABLAUF.md` §6: kritisch und erreichbar heisst innert 24 Stunden
+  ausgerollt oder vom Netz; Sicherheitsupdates von Dependabot kommen ohne Wartefrist. Vorabversion 0.15.0-beta.7.
 - **Abschlussregeln automatisch prüfen (#211):** Die Regeln aus #210 hängen nicht mehr nur am Gedächtnis.
   - `issue-status.yml` (I3): Ein als erledigt geschlossenes Issue ohne Versions-Meilenstein («X.Y.Z – …») öffnet der
     Workflow mit Kommentar wieder; «Nicht geplant» und «Duplikat» bleiben geschlossen, vom Workflow geführte Issues
@@ -71,6 +78,9 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ### Geändert
 
+- **Release-Regel und issue-status (#207):** Nur offene Issues auf `_3 Beta-Test` halten eine Version an; ein
+  geschlossenes Issue gilt nie als im Test. `issue_status.py` läuft weiter, wenn ein Label schon entfernt ist (HTTP
+  404), statt abzubrechen.
 - **Wertliste «vermarkten» (#199):** `third_party.py` führt `frei`, `bedingungen` und `klaeren` (dazu `nein` für
   ausgeschlossene Nutzung); `docs/LIZENZEN.md` zeigt «✅ frei», «🔶 mit Bedingungen», «❔ klären». Frühere Werte `ja`
   und `prüfen` werden weiter gelesen und als `frei` bzw. `klaeren` geführt. Bestehende Lizenzübersichten gelten danach

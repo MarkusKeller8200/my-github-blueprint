@@ -407,8 +407,9 @@ def meilensteine_lesen(repo: str) -> list[dict] | None:
 
 
 def beta_issues(repo: str, meilenstein: dict) -> list[int]:
-    """Issues im Meilenstein, die (offen oder geschlossen) noch «_3 Beta-Test» tragen."""
-    r = gh("api", f"repos/{repo}/issues?milestone={meilenstein['number']}&state=all&per_page=100",
+    """Offene Issues im Meilenstein auf «_3 Beta-Test». Ein geschlossenes Issue gilt nie als im Beta-Test, auch wenn
+    das Label (noch) dran ist (#207)."""
+    r = gh("api", f"repos/{repo}/issues?milestone={meilenstein['number']}&state=open&per_page=100",
            "--jq", f'[.[] | select(.pull_request == null) | select(any(.labels[]; .name == "{BETA_LABEL}")) | .number]',
            check_ok=False)
     try:
