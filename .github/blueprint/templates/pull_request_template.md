@@ -24,6 +24,7 @@ Teil des Vorhabens: «Teil von #n» statt «Refs #n», dann bleibt das Issue nac
 - [ ] Neue oder geänderte Funktionen haben Tests
 - [ ] Eintrag in `CHANGELOG.md` unter «Unveröffentlicht» (Neu / Geändert / Behoben)
 - [ ] Doku nachgeführt{{pr_checks_zusatz}}
+- [ ] Nur bei «Version X.Y.Z»: Abhakliste «Version abschliessen» (M1–M10) in `docs/GITHUB-ABLAUF.md` erfüllt
 - [ ] `{{versionsdatei}}` nicht geändert (Versionen setzt {{verantwortlich}})
 
 ## Bildschirmfotos

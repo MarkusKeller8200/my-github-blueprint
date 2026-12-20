@@ -67,4 +67,32 @@ Branches werden nach dem Merge gelöscht (Einstellung «Automatically delete hea
 
 Ist alles erledigt, was im Chat bzw. Thread besprochen wurde: `docs/UEBERGABE.md` nachführen (Stand, offene Punkte
 mit Issue und Status, Entscheide mit Datum; dazu `docs/PROJEKTSTAND.md`), per Commit bzw. PR mit `Refs #n`, danach
-schliessen. Bleibt etwas offen (Antwort, Test, Merge), bleibt er offen.
+schliessen, sobald die Regeln T1–T5 erfüllt sind (unten).
+
+### Abhakliste: Version abschliessen (Release-PR)
+
+- [ ] M1 Alle Issues im Meilenstein geschlossen
+- [ ] M2 Meilenstein heisst «Version – Kurztext zum Hauptfokus»
+- [ ] M3 `docs/UEBERGABE.md` und `docs/PROJEKTSTAND.md` nachgeführt
+- [ ] M4 CHANGELOG nachgeführt
+- [ ] M5 Versionshinweise in Einfacher Sprache nachgeführt (in der Anwendung aufrufbar; ohne Anwendung: «In Kürze»)
+- [ ] M6 MD-Dateien aus Chats unter `docs/plan/`, `docs/berichte/`, `docs/entscheide/`, `docs/pruefung/` abgelegt
+- [ ] M7 Nachfolge-Meilenstein mit Kurztext angelegt
+- [ ] M8 Offene Pull Requests gemergt, geschlossen oder auf den Nachfolge-Meilenstein gesetzt
+- [ ] M9 Branches aufgeräumt (ohne PR nur nach Rückfrage löschen)
+- [ ] M10 GitHub Pages aktualisiert
+
+### Abhakliste: Issue schliessen
+
+- [ ] I1 Testliste vollständig abgehakt
+- [ ] I2 Kein Status-Label mehr (`_3 Beta-Test` entfernt)
+- [ ] I3 Versions-Meilenstein gesetzt (Sammlungen bleiben Vorrat; «Nicht geplant» und «Duplikat» ausgenommen)
+- [ ] I4 Referenzierte MD-Dateien (Konzept, Plan, Übergabe) aktualisiert
+
+### Abhakliste: Chat oder Thread abschliessen
+
+- [ ] T1 Übergabe erstellt oder nachgeführt (nur der eigene Sitzungsabschnitt)
+- [ ] T2 Erkenntnisse, Entscheide und Pläne aktualisiert und unter `docs/` abgelegt (keine Sicherheits- und Datenschutz-Einzelheiten in öffentlichen Repositorys)
+- [ ] T3 Jeder offene Punkt ist ein Issue (`triage`, Meilenstein nächste Version) und steht in der Übergabe; keine offene Rückfrage, kein eigener ungemergter PR
+- [ ] T4 Keine Issues oder PRs in anderen Repositorys; Arbeit dafür dort als Issue anlegen oder den Koordinator informieren
+- [ ] T5 Ein Repository je Thread

@@ -8,6 +8,15 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ### Hinzugefügt
 
+- **Abschlussregeln für Version, Issue und Thread (#210):** Neuer Abschnitt 7 in `docs/GITHUB-ABLAUF.md` mit den
+  Regeln M1–M10 (Version abschliessen), I1–I4 (Issue schliessen), T1–T5 (Chat oder Thread abschliessen) und der Ablage
+  von MD-Dateien aus Chats unter `docs/plan/`, `docs/berichte/`, `docs/entscheide/`, `docs/pruefung/`. Abhaklisten in
+  den Skills `github-ablauf` und `doku-nachfuehren`, Leitplanken in der AGENTS-Vorlage, Thread-Regeln im Abschnitt
+  «Arbeitsweise» (`arbeitsweise_section()`), feste Felder in `docs/UEBERGABE.md` und in der PR-Vorlage. Entscheide
+  K1–K4 vom 20.12.2026: Sammlungen bleiben als Vorrat (Versions-Meilenstein nur beim Schliessen als erledigt), Stamm von
+  `docs/` bleibt für feste Dokumente, Thread schliessen ist erlaubt, wenn jeder offene Punkt ein Issue ist (ersetzt
+  «Bleibt etwas offen, bleibt er offen»), keine repo-übergreifenden Issues und PRs (ausgenommen Update-PRs). Die
+  Herleitung und Entscheide liegen in `docs/entscheide/ENTSCHEIDE-ABSCHLUSSREGELN-2026-12.md`. Automatik dazu (Release-Prüfung, Issue-Prüfung, Pages) folgt in #211. Vorabversion 0.15.0-beta.5.
 - **CI sparsam, Stufe 3 (#203):** `[ci] betriebssysteme_pr` prüft Pull Requests nur auf diesen Systemen (z. B. ohne
   Windows); auf `main`, von Hand und wenn eine Datei nach `[ci] alle_systeme_bei` geändert ist (z. B. Skripte), laufen
   alle. Der Konformitäts-Hinweis «Push auf allen Branches» wertet `paths` unter `push` nicht mehr als Branch-Muster

@@ -21,7 +21,14 @@ Abschluss) stehen im Skill `github-ablauf` (`.claude/skills/github-ablauf/SKILL.
   {{verantwortlich}}; eine Issue-Freigabe genügt nicht. Tag und Release legt {{release_workflow}} an, Agenten nie
   selbst (kein `gh release`, kein API-Aufruf).
 - **Abschluss eines Chats oder Threads:** Ist alles erledigt, zuerst `docs/UEBERGABE.md` nachführen (Stand, offene
-  Punkte, Entscheide), dann schliessen. Bleibt etwas offen (Antwort, Test, Merge), bleibt er offen.{{architektur_regel}}
+  Punkte, Entscheide), dann schliessen. Schliessen ist erlaubt, wenn jeder offene Punkt ein Issue (`triage`, Meilenstein der nächsten Version) ist und in der
+  Übergabe steht; eine offene Rückfrage oder ein eigener, nicht gemergter Pull Request hält den Thread offen.
+  Threads kurz halten, ein Thread arbeitet nach Möglichkeit in einem Repository.{{architektur_regel}}
+- **Keine repo-übergreifenden Issues und Pull Requests:** Arbeit für ein anderes Repository als Issue mit `triage`
+  dort anlegen oder den Koordinator informieren (ausgenommen die automatischen Update-PRs des Blueprints).
+- **Version und Issue schliessen:** Bedingungen M1–M10 und I1–I4 in `docs/GITHUB-ABLAUF.md` Abschnitt 7 und in den
+  Abhaklisten des Skills `github-ablauf`. Ein Issue wird nur mit Versions-Meilenstein und ohne Status-Label
+  geschlossen; MD-Dateien aus Chats liegen unter `docs/plan/`, `docs/berichte/`, `docs/entscheide/`, `docs/pruefung/`.
 
 ### Leitplanken
 
