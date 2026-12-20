@@ -43,6 +43,11 @@ art = "blueprint"
 nur_gleich = true       # Übergabe an die KI für den Blueprint selbst; Projekte: templates/docs/UEBERGABE.md
 
 [[eintrag]]
+muster = "docs/entscheide/*.md"
+art = "blueprint"
+nur_gleich = true       # Entscheide zum Blueprint selbst, nur im Blueprint
+
+[[eintrag]]
 muster = "CI-VERBRAUCH.md"
 art = "blueprint"
 nur_gleich = true       # Messbericht zum CI-Verbrauch, nur im Blueprint
