@@ -7,11 +7,12 @@ Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach 
 
 ## Version 0.16.0 (22.12.2026)
 
-| Punkt                                                                                                                                          | Status   |
-| ---------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| #217, #219–#223, #227, #230 getestet und geschlossen, finale Version freigegeben                                                               | Erledigt |
-| Update-PRs in den Projekten; `docs/GITHUB-ABLAUF.md` von Hand zusammenführen in Connectors, Connectors-Client, Glossary, Operation, markussxch | Offen    |
-| Bestätigung der geschützten Pfade einschalten und erproben (#233, `triage`)                                                                    | Offen    |
+| Punkt                                                                                                                                                                                                                                                                                               | Status   |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| #217, #219–#223, #227, #230 getestet und geschlossen, finale Version freigegeben                                                                                                                                                                                                                    | Erledigt |
+| Update auf 0.16.0 in markussxch                                                                                                                                                                                                                                                                     | Erledigt |
+| Update auf 0.16.0 in Architektur, Connectors, Connectors-Client, Core, Glossary, Ident, Operation, Registry, UI (je Repository ein Thread). Bei Konflikt in `docs/GITHUB-ABLAUF.md` zuerst prüfen, ob die Datei eigene Texte enthält; sonst löschen und `apply.py --aktualisieren` erneut ausführen | Offen    |
+| Bestätigung der geschützten Pfade einschalten und erproben (#233, `triage`); vorher beheben: Der Workflow startet bei Pull Requests nicht (`startup_failure`)                                                                                                                                       | Offen    |
 
 ## Nachtrag 22.12.2026 – KI-Regeln und geschützte Pfade (#219)
 
@@ -23,7 +24,7 @@ Vorabversion 0.16.0-beta.3. Plan mit Status je Punkt: [`docs/plan/PLAN-219-KI-RE
 - Update in einem Projekt ausprobieren (Core, Registry). Status: Erledigt.
 - Nur falls eingeschaltet: Ruleset im Blueprint selbst anlegen (`apply.py --config .github/blueprint-repo.toml --nur-github`, nur nach Freigabe),
   sobald die Bestätigung einmal echt funktioniert hat. Status: Offen.
-- Connectors im Claude-Konto einmal von Hand gegen KW8 durchsehen. Status: Offen.
+- Connectors im Claude-Konto einmal von Hand gegen KW8 durchsehen (Markus, 22.12.). Status: Erledigt.
 
 ## Nachtrag 22.12.2026 – Drei Fehler für 0.16.0 (#220, #221, #222)
 
@@ -45,9 +46,10 @@ Vorabversion 0.16.0-beta.2; die Projekte erhalten die Korrekturen mit der finale
 
 - Ursache: Vorlagen entstanden nur beim ersten Anwenden, Updates meldeten Abweichungen bloss als Hinweis. Behoben für
   `docs/GITHUB-ABLAUF.md` und den Skill `github-ablauf` in 0.16.0-beta.1, geprüft in Architektur. Status: Erledigt.
-- Die Projekte erhalten die Korrektur mit der finalen Version 0.16.0 (Kanal «stabil»). Probelauf vom 22.12.: Die Datei
+- Die Projekte erhalten die Korrektur mit der finalen Version 0.16.0. Probelauf vom 22.12.: Die Datei
   wird ersetzt in Architektur, Ident und UI; Konflikt wegen eigener Projekttexte in Connectors, Connectors-Client,
-  Core, Glossary, Registry, Operation und markussxch. Core und Registry sind zusammengeführt. Status: Offen.
+  Core, Glossary, Registry, Operation und markussxch. Core und Registry sind zusammengeführt; in markussxch
+  war es nur eine alte Fassung der Vorlage. Status: Offen.
 
 ## Nachtrag 20.12.2026 – Version 0.15.0
 
