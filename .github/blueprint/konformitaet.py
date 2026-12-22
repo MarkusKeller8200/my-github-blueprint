@@ -548,14 +548,23 @@ def erreichbar(url: str) -> bool | None:
 
 def check_pages(cfg: dict, info: dict | None, gh_: GitHub | None, fetch=erreichbar) -> list[dict]:
     """GitHub-Pages-Seite (#57): Pflicht in jedem Repository, auch privat (die Seite selbst ist dann öffentlich);
-    bei Schutzbedarf «vertraulich» oder «geheim» freiwillig (#94)."""
+    bei Schutzbedarf «vertraulich» oder «geheim» freiwillig (#94). Ausgeschaltet mit Begründung ([konformitaet]
+    abweichungen, Kennung «pages.aktiv»): bewusste Ausnahme. Ordner «docs» oder Wurzel: nicht bestanden (#221)."""
     g = "Pages"
+    aktiv = bool(cfg.get("pages", {}).get("aktiv"))
+    if aktiv and (problem := release.pages_ordner_problem(cfg)):
+        return [_result(g, "GitHub-Pages-Ordner ohne interne Doku", NICHT, f"{problem} – ordner = \"site\" setzen, "
+                        "apply.py ausführen und .github/workflows/pages.yml prüfen")]
+    grund = abweichungen(cfg).get("pages.aktiv")
     if info is None:
         return [_result(g, "GitHub-Pages-Seite", OFFEN, "GitHub nicht erreichbar")]
-    if not info.get("has_pages") and release.vertraulich(cfg) and not cfg.get("pages", {}).get("aktiv"):
+    if not info.get("has_pages") and not aktiv and grund:
+        return [_result(g, "GitHub-Pages-Seite", NA, f"bewusst ohne Seite: {grund}")]
+    if not info.get("has_pages") and release.vertraulich(cfg) and not aktiv:
         return [_result(g, "GitHub-Pages-Seite", NA, "Schutzbedarf vertraulich: freiwillig, weil die Seite öffentlich ist")]
     if not info.get("has_pages"):
-        hint = "[pages] aktiv = true setzen und apply.py ausführen" if not cfg.get("pages", {}).get("aktiv") else \
+        hint = ("[pages] aktiv = true setzen und apply.py ausführen; Ausnahme mit Begründung: [konformitaet] abweichungen "
+                "{ \"pages.aktiv\" = \"…\" }") if not aktiv else \
             "Pages ist nicht eingeschaltet – apply.py als Eigentümer:in bzw. «Einstellungen anwenden» (Secret)"
         return [_result(g, "GitHub-Pages-Seite", NICHT, hint)]
     data = gh_.get("pages") if gh_ else None

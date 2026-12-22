@@ -117,7 +117,7 @@ Verbesserungen am Ablauf kommen hierher. In einem Projekt übernimmt
 `python3 .github/blueprint/apply.py --ziel ../mein-projekt --aktualisieren --probelauf` (danach ohne `--probelauf`)
 die neuen Laufzeitdateien. Es zeigt die Unterschiede je Datei. Welcher Stand im Projekt steckt, steht in dessen
 `.github/blueprint/VERSION` («Version Commit»); die Konformität meldet, wenn er hinter dem Blueprint liegt. Je
-Blueprint-Datei hält `.github/blueprint/DATEIEN` Prüfsumme und Status fest: Daran erkennt `--aktualisieren` im Projekt
+Blueprint-Datei hält `.github/blueprint/DATEIEN` Prüfsumme (bei Workflows ohne Action-Stände, #220) und Status fest: Daran erkennt `--aktualisieren` im Projekt
 angepasste Dateien, und was nicht übernommen wurde (Konflikt, Workflow ohne Recht), bleibt «offen». Die Konformität
 meldet das Projekt dann als teilweise aktualisiert. Bewusst selbst gepflegte Dateien stehen in
 `[aktualisieren] eigene_dateien`; Updates ersetzen sie nicht. Gleich behandelt werden `docs/GITHUB-ABLAUF.md` und der

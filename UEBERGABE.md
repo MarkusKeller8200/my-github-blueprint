@@ -5,6 +5,21 @@ Stand: **2026-12-20 (14:45)** – finale Version 0.15.0 «CI sparsam und Abschlu
 `release.yml` den nächsten Meilenstein an; dessen Titel braucht einen Kurztext (M2).
 Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach wird er geschlossen.
 
+## Nachtrag 22.12.2026 – Drei Fehler für 0.16.0 (#220, #221, #222)
+
+Vorabversion 0.16.0-beta.2; die Projekte erhalten die Korrekturen mit der finalen 0.16.0 (Kanal «stabil»).
+
+| Issue | Inhalt                                                                                                                                                                                                            | Status  |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| #222  | `test-ausrollen.yml` mit eigener Kennung. Beleg: Glossary ruft denselben Server mit Kennung auf (HTTP 200, 20.12.), Registry seit dem Baustein ohne (403). Letzter Testpunkt erst nach dem Update in der Registry | Im Test |
+| #220  | Angehobene Action ist keine Anpassung mehr. Probelauf mit dem Stand vor dem Update auf 0.15.0: kein Konflikt bei `codeql-erweitert.yml` in Architektur, Connectors, Glossary, Ident, Registry                     | Im Test |
+| #220  | Eintrag `codeql-erweitert.yml` in `eigene_dateien` entfernen (Architektur, Connectors, Core, Glossary, Registry), zusammen mit dem Update auf 0.16.0                                                              | Offen   |
+| #221  | «docs» und Wurzelordner werden nie veröffentlicht, alte Vorgabe wird umgestellt, begründete Ausnahme                                                                                                              | Im Test |
+
+- #223 wartet, bis Ident, Glossary und Registry von Renovate auf Dependabot umgestellt sind. Dabei klären: bildet der
+  Blueprint `exclude-patterns` und eine Ausnahme von der Wartezeit in `dependabot.yml` ab? Vorlage: EduKSX-Ident, PR 123.
+  Status: Offen.
+
 ## Nachtrag 22.12.2026 – Ablauf-Doku beim Update (#217)
 
 - Ursache: Vorlagen entstanden nur beim ersten Anwenden, Updates meldeten Abweichungen bloss als Hinweis. Behoben für
