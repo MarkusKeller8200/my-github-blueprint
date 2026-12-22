@@ -6,6 +6,13 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.16.0] – 2026-12-22
+
+**In Kürze:** Projekte erhalten Regeln für KI-Agenten, und die Ablauf-Doku kommt beim Update mit. Das Ausrollen auf
+Test meldet Fehler verlässlich, und Renovate entfällt zugunsten von Dependabot. Die Bestätigung für geschützte Pfade
+ist gebaut, aber ab Werk ausgeschaltet. Beim Update prüfen: Einträge in `eigene_dateien`, die unnötig geworden sind,
+und Konflikte bei `docs/GITHUB-ABLAUF.md`.
+
 ### Hinzugefügt
 
 - **Regeln für KI-Agenten und Schutz der Steuerdateien (#219):** Umsetzung von KW1–KW9 und KW15–KW17 aus dem Konzept

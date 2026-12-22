@@ -5,14 +5,13 @@ Stand: **2026-12-20 (14:45)** – finale Version 0.15.0 «CI sparsam und Abschlu
 `release.yml` den nächsten Meilenstein an; dessen Titel braucht einen Kurztext (M2).
 Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach wird er geschlossen.
 
-## Offen bis zur finalen Version 0.16.0 (Stand 22.12.2026, 17:40)
+## Version 0.16.0 (22.12.2026)
 
-| Issue                        | Inhalt                                                                                                         | Status   |
-| ---------------------------- | -------------------------------------------------------------------------------------------------------------- | -------- |
-| #217                         | Update in EduKSX-Architektur prüfen; dafür dort vorübergehend `kanal = "beta"` (Entscheid 22.12.)              | Offen    |
-| #219, #220, #222, #227, #230 | Getestet, abgehakt und geschlossen. Updates in Core und Registry übernommen, `test-freigeben` in Registry grün | Erledigt |
-
-Danach die finale Version 0.16.0 zur Freigabe vorlegen. Projekte auf Kanal «stabil» erhalten sie dann als Update-PR.
+| Punkt                                                                                                                                          | Status   |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| #217, #219–#223, #227, #230 getestet und geschlossen, finale Version freigegeben                                                               | Erledigt |
+| Update-PRs in den Projekten; `docs/GITHUB-ABLAUF.md` von Hand zusammenführen in Connectors, Connectors-Client, Glossary, Operation, markussxch | Offen    |
+| Bestätigung der geschützten Pfade einschalten und erproben (#233, `triage`)                                                                    | Offen    |
 
 ## Nachtrag 22.12.2026 – KI-Regeln und geschützte Pfade (#219)
 
@@ -45,10 +44,10 @@ Vorabversion 0.16.0-beta.2; die Projekte erhalten die Korrekturen mit der finale
 ## Nachtrag 22.12.2026 – Ablauf-Doku beim Update (#217)
 
 - Ursache: Vorlagen entstanden nur beim ersten Anwenden, Updates meldeten Abweichungen bloss als Hinweis. Behoben für
-  `docs/GITHUB-ABLAUF.md` und den Skill `github-ablauf` in 0.16.0-beta.1. Status: Im Test.
+  `docs/GITHUB-ABLAUF.md` und den Skill `github-ablauf` in 0.16.0-beta.1, geprüft in Architektur. Status: Erledigt.
 - Die Projekte erhalten die Korrektur mit der finalen Version 0.16.0 (Kanal «stabil»). Probelauf vom 22.12.: Die Datei
   wird ersetzt in Architektur, Ident und UI; Konflikt wegen eigener Projekttexte in Connectors, Connectors-Client,
-  Core, Glossary, Registry, Operation und markussxch. Dort von Hand zusammenführen. Status: Offen.
+  Core, Glossary, Registry, Operation und markussxch. Core und Registry sind zusammengeführt. Status: Offen.
 
 ## Nachtrag 20.12.2026 – Version 0.15.0
 
