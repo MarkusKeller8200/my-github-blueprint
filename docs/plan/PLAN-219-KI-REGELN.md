@@ -14,15 +14,15 @@ Der Agent nennt vor dem Merge jede geänderte geschützte Datei; keine Technik e
 
 ## Massnahmen
 
-| Nr. | Massnahme                                                                                                                                        | Regel              | Status  |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ | ------- |
-| P1  | Abschnitt «KI-Agenten: Sicherheit» in der Vorlage für `AGENTS.md`, Verweis in den Vorlagen für `CLAUDE.md` und Copilot                           | KW1–KW9, KW15–KW17 | Im Test |
-| P2  | Workflow «geschuetzte-pfade»: listet geschützte Dateien im Pull Request und setzt die Prüfung «Geschützte Pfade»; grün erst nach der Bestätigung | KW5                | Im Test |
-| P3  | Eigenes Ruleset, das diese Prüfung vor dem Merge verlangt, ohne Ausnahme für Admins                                                              | KW5                | Im Test |
-| P4  | Konformität: Workflows mit Modellaufruf nur mit erlaubten Auslösern, eigenen Rechten und Zeitlimit                                               | KW6                | Im Test |
-| P5  | Liste zugelassener Werkzeuge Dritter und Abgleich mit den MCP-Einstellungen im Repository                                                        | KW8                | Im Test |
-| P6  | Update in einem Projekt ausprobieren                                                                                                             | –                  | Offen   |
-| P7  | Bestätigung (P2, P3) einschalten und mit einem echten Pull Request erproben                                                                      | KW5                | Offen   |
+| Nr. | Massnahme                                                                                                                                        | Regel              | Status   |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------ | -------- |
+| P1  | Abschnitt «KI-Agenten: Sicherheit» in der Vorlage für `AGENTS.md`, Verweis in den Vorlagen für `CLAUDE.md` und Copilot                           | KW1–KW9, KW15–KW17 | Erledigt |
+| P2  | Workflow «geschuetzte-pfade»: listet geschützte Dateien im Pull Request und setzt die Prüfung «Geschützte Pfade»; grün erst nach der Bestätigung | KW5                | Im Test  |
+| P3  | Eigenes Ruleset, das diese Prüfung vor dem Merge verlangt, ohne Ausnahme für Admins                                                              | KW5                | Im Test  |
+| P4  | Konformität: Workflows mit Modellaufruf nur mit erlaubten Auslösern, eigenen Rechten und Zeitlimit                                               | KW6                | Erledigt |
+| P5  | Liste zugelassener Werkzeuge Dritter und Abgleich mit den MCP-Einstellungen im Repository                                                        | KW8                | Erledigt |
+| P6  | Update in einem Projekt ausprobieren                                                                                                             | –                  | Erledigt |
+| P7  | Bestätigung (P2, P3) einschalten und mit einem echten Pull Request erproben (#233)                                                               | KW5                | Offen    |
 
 ## So läuft die Bestätigung (P2)
 
