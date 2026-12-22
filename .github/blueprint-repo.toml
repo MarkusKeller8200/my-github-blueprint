@@ -107,8 +107,8 @@ fork_freigabe = "all_external_contributors"  # öffentlich: Workflows aus Forks 
 oidc_claims = []                  # leer = Standard-Subject; z. B. ["repo", "context"] für Cloud-Anmeldung ohne Schlüssel
 
 [geschuetzte_pfade]
-# Der Blueprint verteilt seine Dateien in alle Projekte: gleiche Bestätigung wie dort (#219)
-aktiv = true
+# Vorerst aus wie in den Projekten (#219)
+aktiv = false
 pflicht = true
 pfade = []
 bestaetigen = []

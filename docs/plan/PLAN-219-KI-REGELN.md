@@ -8,6 +8,10 @@ Freigabe: 22.12.2026 per Kachel «Alle drei, Schutzweg B» (KW-E2 = Weg B)
 Alle Repositorys erhalten mit dem Update auf 0.16.0 dieselben Regeln für KI-Agenten. Änderungen an Dateien, die Agenten
 und Workflows steuern, kommen nur auf den Hauptzweig, wenn die verantwortliche Person sie ausdrücklich bestätigt hat.
 
+**Nachtrag 22.12.2026 (Markus):** Die technische Bestätigung (P2, P3) ist wegen des Mehraufwands vorerst ausgeschaltet
+(`[geschuetzte_pfade] aktiv = false`) und lässt sich je Repository einschalten. Bis dahin gilt nur die Regel in `AGENTS.md`:
+Der Agent nennt vor dem Merge jede geänderte geschützte Datei; keine Technik erzwingt es.
+
 ## Massnahmen
 
 | Nr. | Massnahme                                                                                                                                        | Regel              | Status  |
@@ -18,6 +22,7 @@ und Workflows steuern, kommen nur auf den Hauptzweig, wenn die verantwortliche P
 | P4  | Konformität: Workflows mit Modellaufruf nur mit erlaubten Auslösern, eigenen Rechten und Zeitlimit                                               | KW6                | Im Test |
 | P5  | Liste zugelassener Werkzeuge Dritter und Abgleich mit den MCP-Einstellungen im Repository                                                        | KW8                | Im Test |
 | P6  | Update in einem Projekt ausprobieren                                                                                                             | –                  | Offen   |
+| P7  | Bestätigung (P2, P3) einschalten und mit einem echten Pull Request erproben                                                                      | KW5                | Offen   |
 
 ## So läuft die Bestätigung (P2)
 
@@ -35,7 +40,7 @@ bearbeitete zählen nicht.
 Renovate, `CODEOWNERS`, `AGENTS.md`, `CLAUDE.md`, Copilot-Hinweise, `.claude/`, MCP-Einstellungen, Dev-Container. Weitere
 Pfade je Projekt in `[geschuetzte_pfade] pfade`.
 
-**Folge im Alltag:** Auch Update-PRs des Blueprints und Dependabot-PRs für Actions brauchen die Bestätigung.
+**Folge im Alltag, wenn eingeschaltet:** Auch Update-PRs des Blueprints und Dependabot-PRs für Actions brauchen die Bestätigung.
 
 **Grenzen:**
 
@@ -48,10 +53,10 @@ Pfade je Projekt in `[geschuetzte_pfade] pfade`.
 
 ## Entscheide
 
-| Nr.   | Frage                                              | Optionen                                                                                                          | Empfehlung                                                                                                                          | Status                   |
-| ----- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------ |
-| KW-E2 | Technischer Weg für geschützte Pfade               | A CODEOWNERS / B Pflichtprüfung / C Hinweis                                                                       | B                                                                                                                                   | Erledigt (B, 22.12.2026) |
-| KW-E3 | Wo steht die Liste zugelassener Werkzeuge Dritter? | A zentral im Blueprint, mit begründeten Zusätzen je Repository / B nur zentral im Blueprint / C nur je Repository | A: eine Stelle zum Prüfen für alle, und ein einzelnes Projekt muss für ein eigenes Werkzeug nicht auf eine Blueprint-Version warten | Erledigt (A, 22.12.2026) |
+| Nr.   | Frage                                              | Optionen                                                                                                          | Empfehlung                                                                                                                          | Status                                |
+| ----- | -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------- |
+| KW-E2 | Technischer Weg für geschützte Pfade               | A CODEOWNERS / B Pflichtprüfung / C Hinweis                                                                       | B                                                                                                                                   | Erledigt (B, 22.12.2026; vorerst aus) |
+| KW-E3 | Wo steht die Liste zugelassener Werkzeuge Dritter? | A zentral im Blueprint, mit begründeten Zusätzen je Repository / B nur zentral im Blueprint / C nur je Repository | A: eine Stelle zum Prüfen für alle, und ein einzelnes Projekt muss für ein eigenes Werkzeug nicht auf eine Blueprint-Version warten | Erledigt (A, 22.12.2026)              |
 
 **Zu KW-E3, Stand heute:** In keinem der Repositorys ist ein MCP-Server eingetragen. Die Liste startet leer, jedes neue
 Werkzeug fällt damit auf. Connectors und Erweiterungen im Claude-Konto stehen in keinem Repository; keine Prüfung hier

@@ -11,16 +11,16 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 - **Regeln für KI-Agenten und Schutz der Steuerdateien (#219):** Umsetzung von KW1–KW9 und KW15–KW17 aus dem Konzept
   «Eigene KI-Werkzeuge absichern» (EduKSX-Architektur). Vorabversion 0.16.0-beta.3.
   - `AGENTS.md` erhält den Abschnitt «KI-Agenten: Sicherheit», `CLAUDE.md` und die Copilot-Hinweise verweisen darauf
-  - Neuer Workflow `geschuetzte-pfade.yml` (`[geschuetzte_pfade]`): Ändert ein Pull Request Workflows, Blueprint-Dateien,
+  - Neuer Workflow `geschuetzte-pfade.yml` (`[geschuetzte_pfade]`, **Vorgabe aus**): Eingeschaltet gilt: Ändert ein Pull Request Workflows, Blueprint-Dateien,
     Agentenregeln oder Werkzeug-Einstellungen, listet ein Kommentar die Dateien auf. Die Prüfung «Geschützte Pfade» wird
     erst grün, wenn die verantwortliche Person selbst auf GitHub `/geprueft <Code>` kommentiert; Kommentare eines Agenten
     zählen nicht
-  - **Übernahme nötig:** Mit `pflicht = true` (Vorgabe) legt «Einstellungen anwenden» ein eigenes Ruleset ohne Ausnahme für
-    Admins an. Direkte Pushes auf den Hauptzweig lehnt GitHub danach ab, und auch Update- und Dependabot-PRs für Actions
-    brauchen die Bestätigung
+  - Wer `aktiv = true` setzt, erhält mit `pflicht = true` über «Einstellungen anwenden» ein eigenes Ruleset ohne Ausnahme
+    für Admins. Direkte Pushes auf den Hauptzweig lehnt GitHub danach ab, und auch Update- und Dependabot-PRs für Actions
+    brauchen die Bestätigung. Ausgeschaltet kommen Workflow, Skript und Ruleset nicht ins Projekt
   - «Konformität prüfen»: Workflows mit Modellaufruf starten nur von Hand, mit eigenen `permissions` und Zeitlimit;
     MCP-Server stehen mit fester Version in `.github/blueprint/werkzeuge.toml` oder `[agenten] werkzeuge_zusatz`; das
-    Ruleset für geschützte Pfade ist aktiv
+    Ruleset für geschützte Pfade ist aktiv, wenn die Bestätigung eingeschaltet ist
 
 ### Behoben
 

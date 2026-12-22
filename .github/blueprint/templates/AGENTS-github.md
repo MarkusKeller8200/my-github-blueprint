@@ -62,8 +62,9 @@ Regeln KW1–KW9 und KW15–KW17 (EduKSX-Architektur, `docs/KONZEPT-KI-WERKZEUGE
 - **Kleinste Rechte:** kurzlebiges Token nur für die nötigen Repositorys, kein Zugang zu Secrets, Produktion,
   Paketregistern oder Verwaltungs-Tokens; eigener Branch, Pull Request als Entwurf.
 - **Geschützte Pfade** (Workflows, Blueprint-Dateien, `AGENTS.md`, `CLAUDE.md`, `.claude/`, MCP- und
-  Werkzeug-Einstellungen, Dependabot) nur ändern, wenn der Auftrag es verlangt. Die Prüfung «Geschützte Pfade» bestätigt
-  {{verantwortlich}} selbst auf GitHub; Agenten schreiben den Kommentar `/geprueft …` nie.
+  Werkzeug-Einstellungen, Dependabot) nur ändern, wenn der Auftrag es verlangt, und vor dem Merge einzeln nennen. Ist die
+  Prüfung «Geschützte Pfade» eingeschaltet, bestätigt {{verantwortlich}} selbst auf GitHub; Agenten schreiben den
+  Kommentar `/geprueft …` nie und schalten die Prüfung nicht um.
 - **KI in Workflows:** nur von Hand gestartet, nie durch Issues, Kommentare oder Pull Requests; wenige `permissions`,
   Ergebnis als Pull Request, nur der Modell-Schlüssel als Geheimnis, Actions auf den Commit gepinnt, Zeit und Kosten begrenzt.
 - **Pakete:** nur aus einem freigegebenen Issue; Name und Pflege prüfen, Installationsskripte nur wo nötig, Karenzzeit

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Geschützte Pfade im Pull Request ausweisen und bestätigen lassen (GitHub-Blueprint, #219, Regel KW5).
 
-Workflow geschuetzte-pfade.yml. Geschützt sind Dateien, die Workflows, Agenten und Werkzeuge steuern (PFADE, dazu
+Workflow geschuetzte-pfade.yml, läuft nur mit [geschuetzte_pfade] aktiv = true (Vorgabe: aus). Geschützt sind Dateien, die Workflows, Agenten und Werkzeuge steuern (PFADE, dazu
 [geschuetzte_pfade] pfade). Ändert ein Pull Request auf den Standard-Branch solche Dateien, schreibt das Skript einen
 Kommentar mit der Liste und setzt den Commit-Status «Geschützte Pfade» auf «wartet». Grün wird er erst, wenn die
 verantwortliche Person die angezeigte Zeile «/geprueft <Code>» kommentiert. Der Code ist die Prüfsumme über Pfade und
@@ -168,7 +168,7 @@ def pruefen(repo: str, nummer: int, cfg: dict, api=gh) -> str:
 
 def main() -> int:
     cfg = release.config()
-    if not cfg.get("geschuetzte_pfade", {}).get("aktiv", True):
+    if not cfg.get("geschuetzte_pfade", {}).get("aktiv", False):
         print("[geschuetzte_pfade] aktiv = false – nichts zu tun.")
         return 0
     repo, nummer = os.environ["GITHUB_REPOSITORY"], os.environ.get("PR_NUMMER", "").strip()

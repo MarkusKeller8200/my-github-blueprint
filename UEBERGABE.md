@@ -9,9 +9,11 @@ Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach 
 
 Vorabversion 0.16.0-beta.3. Plan mit Status je Punkt: [`docs/plan/PLAN-219-KI-REGELN.md`](docs/plan/PLAN-219-KI-REGELN.md).
 
+- Bestätigung der geschützten Pfade ist gebaut, aber ab Werk **aus** (Wunsch Markus 22.12.: Mehraufwand). Einschalten je
+  Repository mit `[geschuetzte_pfade] aktiv = true`. Status: Offen.
 - Regeln in `AGENTS.md`, Workflow «geschuetzte-pfade», Ruleset, zwei Konformitätsprüfungen. Status: Im Test.
 - Update in einem Projekt ausprobieren (letzter Testpunkt von #219). Status: Offen.
-- Ruleset im Blueprint selbst anlegen (`apply.py --config .github/blueprint-repo.toml --nur-github`, nur nach Freigabe),
+- Nur falls eingeschaltet: Ruleset im Blueprint selbst anlegen (`apply.py --config .github/blueprint-repo.toml --nur-github`, nur nach Freigabe),
   sobald die Bestätigung einmal echt funktioniert hat. Status: Offen.
 - Connectors im Claude-Konto einmal von Hand gegen KW8 durchsehen. Status: Offen.
 
