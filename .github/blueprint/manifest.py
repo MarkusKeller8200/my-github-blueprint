@@ -72,6 +72,7 @@ BEDINGUNGEN = {
     "paket_releases": lambda c: bool(c.get("paket_releases", {}).get("pakete", [])),
     "web": lambda c: c.get("projekt", {}).get("art", "web") in ("web", "beides"),
     "test_ausrollen": lambda c: bool(c.get("test_ausrollen", {}).get("aktiv", False)),
+    "geschuetzte_pfade": lambda c: bool(c.get("geschuetzte_pfade", {}).get("aktiv", False)),
     # #208: nur mit Paketen, die audit.py prüfen kann (Ökosysteme aus [dependabot])
     "audit": lambda c: bool(c.get("sicherheit", {}).get("audit", True))
     and bool({"composer", "npm", "pip"} & set(c.get("dependabot", {}).get("oekosysteme", []))),

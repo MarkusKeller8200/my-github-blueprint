@@ -107,6 +107,10 @@ def homepage(cfg: dict, repo: str, current: dict | None = None) -> str:
     return f"https://github.com/{repo}#readme"
 
 
+SCHUTZ_PFADE = "Geschützte Pfade bestätigen"
+GITHUB_ACTIONS_APP = 15368            # App-ID von GitHub Actions auf github.com
+
+
 def rulesets(cfg: dict, public: bool) -> list[dict]:
     r = cfg.get("repository", {})
     if not r.get("branch_schutz", True):
@@ -127,12 +131,23 @@ def rulesets(cfg: dict, public: bool) -> list[dict]:
             "required_approving_review_count": 0, "dismiss_stale_reviews_on_push": False,
             "require_code_owner_review": False, "require_last_push_approval": False,
             "required_review_thread_resolution": False}})
+    pfade = cfg.get("geschuetzte_pfade", {})
+    schutz = [{
+        # #219: ohne Ausnahme für Admins, sonst könnte ein Agent mit dem Konto der Eigentümer:in vorbeimergen. Nur der Status
+        # von GitHub Actions zählt (integration_id), nicht einer, den eine andere App oder ein Token setzt.
+        "name": SCHUTZ_PFADE, "target": "branch", "enforcement": "active", "bypass_actors": [],
+        "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}},
+        "rules": [{"type": "required_status_checks", "parameters": {
+            "strict_required_status_checks_policy": False, "do_not_enforce_on_create": True,
+            "required_status_checks": [{"context": "Geschützte Pfade", "integration_id": GITHUB_ACTIONS_APP}]}}],
+    }] if pfade.get("aktiv") and pfade.get("pflicht") else []
     return [
         {"name": "Standard-Branch schützen", "target": "branch", "enforcement": "active", "bypass_actors": bypass,
          "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}}, "rules": rules},
         {"name": "Versions-Tags schützen", "target": "tag", "enforcement": "active", "bypass_actors": bypass,
          "conditions": {"ref_name": {"include": ["refs/tags/v*"], "exclude": []}},
          "rules": [{"type": "deletion"}, {"type": "update"}, {"type": "non_fast_forward"}]},
+        *schutz,
     ]
 
 

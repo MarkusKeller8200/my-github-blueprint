@@ -287,6 +287,9 @@ architektur_repo = ""
 # Abläufen aus AGENTS.md kommt immer.
 skills_quelle = ""
 skills_gemeinsam = []
+# Werkzeuge Dritter für Agenten (#219), zusätzlich zur Grundliste .github/blueprint/werkzeuge.toml:
+# [{ name = "playwright", version = "1.2.3", zweck = "Oberfläche testen" }] – Name wie in .mcp.json, feste Version.
+werkzeuge_zusatz = []
 
 [betrieb]
 # Trennung von Entwicklung, Test und Produktion (Start-Checkliste: Frage «Umgebungen»).
@@ -296,6 +299,19 @@ umgebungen = []
 # Desktop: Kanäle statt Umgebungen – «entwicklung» (Developer Release: Artefakte aus main), «beta» (Vorabversion
 # X.Y.Z-beta.N, Pre-Release) und «stabil» (finale Version X.Y.Z)
 kanaele = ["entwicklung", "beta", "stabil"]
+
+[geschuetzte_pfade]
+# Dateien, die Workflows, KI-Agenten und Werkzeuge steuern (#219): Ein Pull Request, der sie ändert, braucht die
+# Bestätigung «/geprueft <Code>» der verantwortlichen Person auf GitHub. Kommentare über eine App (Agenten) zählen nicht.
+# Liste der Pfade: .github/blueprint/geschuetzte_pfade.py; Ablauf: docs/GITHUB-ABLAUF.md §6.
+# Vorgabe: aus, weil jeder solche Pull Request (auch Updates und Dependabot) einen Schritt von Hand braucht. Einschalten
+# mit aktiv = true; ausgeschaltet kommen Workflow, Skript und Ruleset nicht ins Projekt.
+aktiv = false
+# Wenn aktiv, Prüfung vor dem Merge verlangen: eigenes Ruleset ohne Ausnahme für Admins (private Repositorys im Gratis-Plan: nur
+# sichtbar, hält den Merge nicht auf). Direkte Pushes auf den Standard-Branch lehnt GitHub damit ab.
+pflicht = true
+pfade = []                        # weitere Muster, z. B. ["deploy/*", "docker/*"]
+bestaetigen = []                  # GitHub-Konten, die bestätigen dürfen; leer = Eigentümer:in (Organisation: nötig)
 
 [test_ausrollen]
 # Optional (#155): Test-Stacks auf einem eigenen Server mit Komodo nach dem Push eines Test-Images sofort ausrollen.

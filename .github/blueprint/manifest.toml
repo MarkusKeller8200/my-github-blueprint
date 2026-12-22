@@ -14,7 +14,7 @@
 #
 # Bedingungen (manifest.py → BEDINGUNGEN): sammlungen, milestone_admin, ci, codeql, fremdkomponenten, aufraeumen,
 # vorabversionen, release_dateien, release_workflow, installer, konformitaet, einstellungen, aktualisieren, paket_releases, web (art web bzw. beides),
-# test_ausrollen, audit
+# test_ausrollen, audit, geschuetzte_pfade
 
 # --- nur Blueprint -------------------------------------------------------------------------------------------
 [[eintrag]]
@@ -41,6 +41,11 @@ nur_gleich = true
 muster = "UEBERGABE.md"
 art = "blueprint"
 nur_gleich = true       # Übergabe an die KI für den Blueprint selbst; Projekte: templates/docs/UEBERGABE.md
+
+[[eintrag]]
+muster = "docs/plan/*.md"
+art = "blueprint"
+nur_gleich = true       # Pläne zum Blueprint selbst, nur im Blueprint
 
 [[eintrag]]
 muster = "docs/entscheide/*.md"
@@ -338,3 +343,17 @@ wenn = ["aufraeumen", "vorabversionen"]
 muster = ".github/workflows/blueprint-anwenden.yml"
 art = "einrichtung"
 frueher = true
+
+[[eintrag]]
+muster = ".github/workflows/geschuetzte-pfade.yml"
+art = "laufzeit"
+wenn = ["geschuetzte_pfade"]
+
+[[eintrag]]
+muster = ".github/blueprint/geschuetzte_pfade.py"
+art = "laufzeit"
+wenn = ["geschuetzte_pfade"]
+
+[[eintrag]]
+muster = ".github/blueprint/werkzeuge.toml"
+art = "laufzeit"           # immer: Grundliste der Werkzeuge Dritter für Agenten (#219)
