@@ -14,8 +14,9 @@ Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach 
 | #220  | Eintrag in `eigene_dateien` in EduKSX-Core entfernen (Arbeit dort)                                        | Offen  |
 | #222  | `test-freigeben` in EduKSX-Registry nach dem Update grün                                                  | Offen  |
 
-Die letzten Punkte brauchen das Update der Projekte, dieses gibt es erst mit der finalen Version. Die Release-Regel verlangt
-aber einen leeren Meilenstein: Vor 0.16.0 entscheiden, wie diese Punkte geprüft werden.
+Die Punkte brauchen das Update in einem Projekt. Core, Registry und Operation stehen auf `kanal = "beta"` und erhalten es
+schon mit einer Vorabversion, die übrigen Projekte erst mit der finalen. Vor 0.16.0 also dort prüfen: #219 und #220 in Core,
+#222 in Registry. Für #217 nennt die Testliste EduKSX-Architektur (Kanal «stabil»). Status: Offen.
 
 ## Nachtrag 22.12.2026 – KI-Regeln und geschützte Pfade (#219)
 
