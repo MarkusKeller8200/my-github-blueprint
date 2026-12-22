@@ -5,13 +5,27 @@ Stand: **2026-12-20 (14:45)** – finale Version 0.15.0 «CI sparsam und Abschlu
 `release.yml` den nächsten Meilenstein an; dessen Titel braucht einen Kurztext (M2).
 Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach wird er geschlossen.
 
+## Version 0.17.0 (in Arbeit)
+
+Vorabversion 0.17.0-beta.1; die Projekte erhalten die Korrekturen mit der finalen 0.17.0 (Kanal «stabil»).
+
+| Punkt                                                                                                                                                     | Status  |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| #237 «Einstellungen anwenden»: beim API-Limit bis 5 Minuten warten, sonst Grund, Zeitpunkt und Nachholen nennen; ohne geänderte Einstellung keine Abfrage | Im Test |
+| #238 Gemeinsame Skills nennen das eigene Projekt; auch die Projektwerte im Datenschutz-Skill stammen aus dem eigenen Projekt                              | Im Test |
+| Übernommene Skills in Architektur, Connectors, Core, Glossary, Ident und UI korrigieren: kommt mit dem Update-PR auf 0.17.0, nichts von Hand              | Offen   |
+
+- Befund zu #237: Ein Lauf braucht rund 20 Abfragen, das Limit liegt bei mindestens 5000 je Stunde und Konto. Die neun Läufe allein
+  erklären das erreichte Limit nicht; es zählt alles mit, was über dasselbe Konto läuft, auch die Arbeit der
+  Agenten. Projekte darum weiterhin nacheinander aktualisieren.
+
 ## Version 0.16.0 (22.12.2026)
 
 | Punkt                                                                                                                                                                                                                                                                                               | Status   |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
 | #217, #219–#223, #227, #230 getestet und geschlossen, finale Version freigegeben                                                                                                                                                                                                                    | Erledigt |
 | Update auf 0.16.0 in markussxch                                                                                                                                                                                                                                                                     | Erledigt |
-| Update auf 0.16.0 in Architektur, Connectors, Connectors-Client, Core, Glossary, Ident, Operation, Registry, UI (je Repository ein Thread). Bei Konflikt in `docs/GITHUB-ABLAUF.md` zuerst prüfen, ob die Datei eigene Texte enthält; sonst löschen und `apply.py --aktualisieren` erneut ausführen | Offen    |
+| Update auf 0.16.0 in Architektur, Connectors, Connectors-Client, Core, Glossary, Ident, Operation, Registry, UI (je Repository ein Thread). Bei Konflikt in `docs/GITHUB-ABLAUF.md` zuerst prüfen, ob die Datei eigene Texte enthält; sonst löschen und `apply.py --aktualisieren` erneut ausführen | Erledigt |
 | Bestätigung der geschützten Pfade einschalten und erproben (#233, `triage`); vorher beheben: Der Workflow startet bei Pull Requests nicht (`startup_failure`)                                                                                                                                       | Offen    |
 
 ## Nachtrag 22.12.2026 – KI-Regeln und geschützte Pfade (#219)
@@ -34,7 +48,7 @@ Vorabversion 0.16.0-beta.2; die Projekte erhalten die Korrekturen mit der finale
 | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
 | #222  | `test-ausrollen.yml` mit eigener Kennung. Beleg: Glossary ruft denselben Server mit Kennung auf (HTTP 200, 20.12.), Registry seit dem Baustein ohne (403). Nach dem Update in Registry am 22.12. grün | Erledigt |
 | #220  | Angehobene Action ist keine Anpassung mehr. Probelauf mit dem Stand vor dem Update auf 0.15.0: kein Konflikt bei `codeql-erweitert.yml` in Architektur, Connectors, Glossary, Ident, Registry         | Erledigt |
-| #220  | Eintrag `codeql-erweitert.yml` in `eigene_dateien` entfernen (Architektur, Connectors, Glossary), zusammen mit dem Update auf 0.16.0; Core und Registry erledigt                                      | Offen    |
+| #220  | Eintrag `codeql-erweitert.yml` in `eigene_dateien` entfernen (Architektur, Connectors, Glossary), zusammen mit dem Update auf 0.16.0; Core und Registry erledigt                                      | Erledigt |
 | #221  | «docs» und Wurzelordner werden nie veröffentlicht, alte Vorgabe wird umgestellt, begründete Ausnahme                                                                                                  | Erledigt |
 
 - #223 (0.16.0-beta.4): Renovate entfernt; am 22.12. nennt kein Projekt mehr Pakete in `[renovate]`, die

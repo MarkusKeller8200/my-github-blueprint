@@ -436,6 +436,13 @@ def dsfa_noetig(cfg: dict) -> bool:
     return personendaten(cfg) and (ds.get("daten") == "besonders schützenswert" or bool(ds.get("oeffentliches_organ")))
 
 
+def datenschutz_werte(cfg: dict) -> dict[str, str]:
+    """Platzhalter ds_daten, ds_schutzbedarf und ds_recht aus [datenschutz]."""
+    ds = cfg.get("datenschutz", {})
+    return {"ds_daten": ds.get("daten", "") or "–", "ds_schutzbedarf": ds.get("schutzbedarf", "") or "–",
+            "ds_recht": ", ".join(ds.get("recht", [])) or "noch festzulegen"}
+
+
 def dropdown(field_id: str, label: str, options: list[str], required: bool) -> str:
     opts = "\n".join(f"        - {o}" for o in options)
     return (f"\n  - type: dropdown\n    id: {field_id}\n    attributes:\n      label: {label}\n      options:\n{opts}\n"
@@ -530,9 +537,7 @@ def context(cfg: dict, repo: str, root: Path | None = None) -> dict[str, str]:
         "name_html": html.escape(p.get("name", "Projekt")),
         "beschreibung_html": html.escape(cfg.get("repository", {}).get("beschreibung", "").strip() or "(Beschreibung folgt)"),
         "jahr": str(__import__("datetime").date.today().year),
-        "ds_daten": cfg.get("datenschutz", {}).get("daten", "") or "–",
-        "ds_schutzbedarf": cfg.get("datenschutz", {}).get("schutzbedarf", "") or "–",
-        "ds_recht": ", ".join(cfg.get("datenschutz", {}).get("recht", [])) or "noch festzulegen",
+        **datenschutz_werte(cfg),
         "ds_dsfa": ("\n\n> **DSFA bzw. Vorabkontrolle:** Wegen " + ("besonders schützenswerter Daten" if cfg.get("datenschutz", {}).get("daten") == "besonders schützenswert"
                     else "der Bearbeitung durch ein öffentliches Organ") + f" ist zu klären, ob eine Datenschutz-Folgenabschätzung bzw. "
                     f"Vorabkontrolle nötig ist – dazu gibt es das Issue «{DSFA_TITEL}».") if dsfa_noetig(cfg) else "",
@@ -1859,7 +1864,8 @@ def gemeinsame_skills(cfg: dict, root: Path, rep: Report, abruf=None) -> None:
     (Skills dort in .claude/skills/<name>/), Auswahl in skills_gemeinsam (leer = alle). Geschrieben wird nur, was sich
     geändert hat; die Quelle gilt, Änderungen gehören dorthin. Skills mit dem Namen eines Blueprint-Skills, den das
     Projekt tatsächlich erhält (github-ablauf immer, Team-Skills nur mit agenten.team, #185), bleiben aus; in der Quelle
-    entfernte Skills bleiben liegen (Löschen nur nach Rückfrage)."""
+    entfernte Skills bleiben liegen (Löschen nur nach Rückfrage). Name und Datenschutzwerte des Quell-Projekts werden
+    durch die eigenen ersetzt (#238, skill_anpassen)."""
     ag = cfg.get("agenten", {})
     quelle = str(ag.get("skills_quelle", "") or "").strip()
     if not quelle:
@@ -1886,12 +1892,38 @@ def gemeinsame_skills(cfg: dict, root: Path, rep: Report, abruf=None) -> None:
         rep.warn(f"Gemeinsame Skills aus {quelle} nicht lesbar ({e}) – {hinweis}")
         return
     namen = [e["name"] for e in eintraege if e.get("type") == "dir"]
+    quell_namen = {repo.split("/")[-1]}
+    try:                                           # der Projektname kann vom Repository-Namen abweichen
+        datei = abruf(f"repos/{repo}/contents/.github/blueprint.toml{q}") or {}
+        quell_cfg = tomllib.loads(base64.b64decode(datei.get("content", "") or "").decode("utf-8"))
+        quell_namen.add(str(quell_cfg.get("projekt", {}).get("name", "") or "").strip())
+    except (RuntimeError, ValueError):
+        pass                                       # Quelle ohne Blueprint: der Repository-Name genügt
     for fehlt in sorted(set(auswahl) - set(namen)):
         rep.warn(f"Gemeinsamer Skill «{fehlt}» fehlt in {repo}/.claude/skills")
     try:
-        _skills_schreiben(repo, q, namen, auswahl, root, rep, abruf, blueprint_skills_im_projekt(cfg))
+        _skills_schreiben(repo, q, namen, auswahl, root, rep, abruf, blueprint_skills_im_projekt(cfg),
+                          lambda text: skill_anpassen(text, cfg, quell_namen))
     except RuntimeError as e:
         rep.warn(f"Gemeinsame Skills aus {quelle} unvollständig ({e})")
+
+
+def skill_anpassen(text: str, cfg: dict, quell_namen: set[str]) -> str:
+    """Übernommene SKILL.md aufs eigene Projekt beziehen (#238): Projektname im Kopf (name, description) und die
+    «Projektwerte» aus [datenschutz]. Im übrigen Text bleibt der Name der Quelle stehen – dort kann er ein anderes
+    Projekt meinen (z. B. «Stammdaten führt EduKSX-Registry»)."""
+    eigener = str(cfg.get("projekt", {}).get("name", "") or "").strip()
+    kopf = re.match(r"---\r?\n.*?\r?\n---[ \t]*(?:\r?\n|\Z)", text, re.S)
+    if eigener and kopf:
+        neu = kopf.group(0)
+        namen = sorted((n for n in quell_namen if n), key=len, reverse=True)
+        if namen:                                  # nicht in Pfaden (owner/name) oder längeren Namen (name-client)
+            muster = r"(?<![\w/-])(?:" + "|".join(map(re.escape, namen)) + r")(?![\w/-])"
+            neu = re.sub(muster, lambda _: eigener, neu)
+        text = neu + text[kopf.end():]
+    ds = datenschutz_werte(cfg)
+    return re.sub(r"(Daten «)[^»]*(», Schutzbedarf «)[^»]*(»,\s+weiteres Recht «)[^»]*(»)",
+                  lambda m: f"{m[1]}{ds['ds_daten']}{m[2]}{ds['ds_schutzbedarf']}{m[3]}{ds['ds_recht']}{m[4]}", text)
 
 
 def blueprint_skills_im_projekt(cfg: dict) -> set[str]:
@@ -1900,7 +1932,7 @@ def blueprint_skills_im_projekt(cfg: dict) -> set[str]:
 
 
 def _skills_schreiben(repo: str, q: str, namen: list[str], auswahl: list[str], root: Path, rep: Report, abruf,
-                      belegt: set[str] = frozenset(BLUEPRINT_SKILLS)) -> None:
+                      belegt: set[str] = frozenset(BLUEPRINT_SKILLS), anpassen=None) -> None:
     for name in namen:
         if auswahl and name not in auswahl:
             continue
@@ -1919,6 +1951,8 @@ def _skills_schreiben(repo: str, q: str, namen: list[str], auswahl: list[str], r
                     continue
                 datei = abruf(f"repos/{repo}/contents/{e['path']}{q}") or {}
                 inhalt = base64.b64decode(datei.get("content", "") or "")
+                if anpassen and e["name"] == "SKILL.md":
+                    inhalt = anpassen(inhalt.decode("utf-8")).encode("utf-8")
                 ziel = root / e["path"]
                 if ziel.exists() and ziel.read_bytes() == inhalt:
                     continue

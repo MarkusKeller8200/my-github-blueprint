@@ -6,6 +6,17 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+### Behoben
+
+- **«Einstellungen anwenden» scheiterte am API-Limit (#237):** Ist das Limit des Kontos erreicht, wartet der Lauf bis zu
+  5 Minuten auf die Freigabe und holt die Einstellungen nach. Dauert es länger, endet er rot und nennt Grund, Zeitpunkt
+  und wie er sich nachholen lässt; das gilt auch, wenn das Limit erst unterwegs erreicht wird. Hat sich nach einem Push
+  keine Einstellung geändert, fragt der Lauf nichts ab. Von Hand gestartet und nach einem Blueprint-Update prüft er alles.
+  Vorabversion 0.17.0-beta.1.
+- **Gemeinsame Skills nannten das Quell-Projekt (#238):** Skills aus `[agenten] skills_quelle` nennen in Name und
+  Beschreibung das eigene Projekt, und die Projektwerte im Datenschutz-Skill stammen aus der eigenen Konfiguration. Schon
+  übernommene Skills korrigiert der nächste Update-PR. Vorabversion 0.17.0-beta.1.
+
 ## [0.16.0] – 2026-12-22
 
 **In Kürze:** Projekte erhalten Regeln für KI-Agenten, und die Ablauf-Doku kommt beim Update mit. Das Ausrollen auf

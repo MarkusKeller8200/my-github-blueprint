@@ -1125,6 +1125,71 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertIn("BLUEPRINT_ADMIN_TOKEN fehlt", r.stdout)
 
+    def test_einstellungen_api_limit(self):
+        """#237: Beim API-Limit kurz warten und nachholen, sonst Grund, Zeitpunkt und Nachholen nennen."""
+        import einstellungen as e
+        from unittest import mock
+        limit = "✗ gh api repos/o/r/labels: gh: API rate limit exceeded for user ID 1. (HTTP 403)"
+        frei, leer = (4000, 5000, 0), (0, 5000, 1000)
+
+        def lauf(staende, ausgaben, jetzt=900):
+            staende, ausgaben, pausen = iter(staende), iter(ausgaben), []
+            with mock.patch("builtins.print"):
+                r = e.mit_limit(lambda: next(ausgaben), lambda: next(staende), pausen.append, lambda: jetzt)
+            return r, pausen
+        self.assertEqual(lauf([frei], [(0, "gut")]), ((0, "gut", ""), []))
+        self.assertEqual(lauf([None], [(1, "anderer Fehler")]), ((1, "anderer Fehler", ""), []), "nur das Limit wiederholt")
+        self.assertEqual(lauf([leer], [(0, "gut")]), ((0, "gut", ""), [105]), "bald frei: warten, dann anwenden")
+        (code, out, meldung), pausen = lauf([leer], [], jetzt=-2000)
+        self.assertEqual((code, out, pausen), (1, "", []), "zu lange: gar nicht erst anfangen")
+        self.assertIn("noch 0 von 5000 Anfragen", meldung)
+        self.assertIn("01.01.1970, 01:17 Uhr (Zürich)", meldung)
+        self.assertIn("«Run workflow»", meldung)
+        self.assertEqual(lauf([frei, leer], [(1, limit), (0, "gut")]), ((0, "gut", ""), [105]), "mitten im Lauf erreicht")
+        # apply.py endet trotz gescheiterter Schritte mit 0: das Limit macht den Lauf trotzdem rot
+        kurz = "HTTP 403: You have exceeded a secondary rate limit"
+        (code, _, meldung), pausen = lauf([frei, frei, frei], [(0, kurz), (0, kurz)])
+        self.assertEqual((code, pausen), (1, [e.WARTEN_KURZ]))
+        self.assertIn("bremst", meldung)
+
+    def test_einstellungen_unveraendert_ohne_abfrage(self):
+        """#237: Nach einem Push ohne geänderte Einstellung keine Abfrage; unvollständige Läufe gelten nie als Stand."""
+        import einstellungen as e
+        from unittest import mock
+        toml = '[start]\nerledigt = true\n[repository]\nthemen = ["a"]\n[aktualisieren]\neigene_dateien = []\n'
+        voll = "Zusammenfassung: 0 erledigt, 0 fehlgeschlagen, 3 von Hand, 0 Hinweis(e)."
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / ".github" / "blueprint").mkdir(parents=True)
+            (root / ".github" / "blueprint" / "VERSION").write_text("0.17.0 abcdef1\n", encoding="utf-8")
+            pfad, stand, ausgabe = root / ".github" / "blueprint.toml", root / "stand", root / "ausgabe"
+            basis = {"GH_TOKEN": "x", "STAND_DATEI": str(stand), "GITHUB_OUTPUT": str(ausgabe), "GITHUB_REPOSITORY": "o/r",
+                     "GITHUB_STEP_SUMMARY": "", "PROBELAUF": ""}
+
+            def lauf(text, ergebnis=(0, voll, ""), ereignis="push", **env):
+                pfad.write_text(text, encoding="utf-8")
+                ausgabe.write_text("", encoding="utf-8")
+                with mock.patch.object(e, "ROOT", root), mock.patch.object(e.subprocess, "run"), \
+                        mock.patch.object(e, "mit_limit", return_value=ergebnis) as anwenden, mock.patch("builtins.print"), \
+                        mock.patch.dict(os.environ, {**basis, "GITHUB_EVENT_NAME": ereignis, **env}):
+                    e.main()
+                return anwenden.called
+            self.assertTrue(lauf(toml), "erster Lauf")
+            self.assertIn("merken=1", ausgabe.read_text(encoding="utf-8"))
+            self.assertFalse(lauf("# Kommentar\n" + toml.replace("[]", '["x"]') + "[konformitaet]\nabweichungen = {}\n"))
+            self.assertEqual(ausgabe.read_text(encoding="utf-8"), "", "übersprungen: nichts Neues zu merken")
+            self.assertTrue(lauf(toml, ereignis="workflow_dispatch"), "von Hand immer ganz")
+            self.assertTrue(lauf(toml.replace('"a"', '"b"')), "geänderte Einstellung")
+            vorher = stand.read_text(encoding="utf-8")
+            self.assertTrue(lauf(toml, PROBELAUF="1"), "Probelauf fragt ab")
+            self.assertEqual(stand.read_text(encoding="utf-8"), vorher, "Probelauf ist kein Stand")
+            for ergebnis in ((1, "", "Limit"), (0, voll.replace("0 fehl", "1 fehl"), ""), (0, "⚠ ohne Admin-Rechte\n" + voll, "")):
+                self.assertTrue(lauf(toml, ergebnis))
+                self.assertTrue(lauf(toml, ergebnis), "nach unvollständigem Lauf nicht überspringen")
+            lauf(toml)
+            (root / ".github" / "blueprint" / "VERSION").write_text("0.18.0 abcdef2\n", encoding="utf-8")
+            self.assertTrue(lauf(toml), "neuer Blueprint-Stand kann neue Einstellungen bringen")
+
     def test_von_hand_mit_empfehlung(self):
         import settings
         steps = settings.manual_steps({}, "o/r", True)
@@ -2686,6 +2751,7 @@ class Ziel(unittest.TestCase):
                 {"type": "dir", "name": "ddd", "path": ".claude/skills/ddd"},
                 {"type": "dir", "name": "github-ablauf", "path": ".claude/skills/github-ablauf"},
                 {"type": "dir", "name": "anderes", "path": ".claude/skills/anderes"}],
+            "repos/Muster/Registry/contents/.github/blueprint.toml?ref=v1": {"content": ""},
             "repos/Muster/Registry/contents/.claude/skills/ddd?ref=v1": [
                 {"type": "file", "name": "SKILL.md", "path": ".claude/skills/ddd/SKILL.md"},
                 {"type": "dir", "name": "ref", "path": ".claude/skills/ddd/ref"}],
@@ -2726,6 +2792,43 @@ class Ziel(unittest.TestCase):
         self.assertIn("user-story", apply.blueprint_skills_im_projekt(cfg))
         cfg["agenten"]["ohne_rollen"] = ["user-story"]
         self.assertNotIn("user-story", apply.blueprint_skills_im_projekt(cfg), "Rolle in ohne_rollen")
+
+    def test_gemeinsame_skills_nennen_das_eigene_projekt(self):
+        """#238: Name und Datenschutzwerte des Quell-Projekts werden beim Übernehmen ersetzt, bei jedem Update gleich."""
+        import apply  # noqa: E402
+        import base64
+        b64 = lambda t: {"content": base64.b64encode(t.encode("utf-8")).decode()}
+        quelle_text = ("---\nname: idg\ndescription: Datenschutz für EduKSX-Registry (Quelle Muster/EduKSX-Registry, "
+                       "EduKSX-Registry-Client). Regeln der Registry Schule.\n---\n\nProjektwerte: Daten «besonders», "
+                       "Schutzbedarf «geheim»,\nweiteres Recht «A». Stammdaten führt EduKSX-Registry.\n")
+        skill = "repos/Muster/EduKSX-Registry/contents/.claude/skills"
+        antworten = {
+            skill: [{"type": "dir", "name": "idg", "path": ".claude/skills/idg"}],
+            f"{skill}/idg": [{"type": "file", "name": "SKILL.md", "path": ".claude/skills/idg/SKILL.md"}],
+            f"{skill}/idg/SKILL.md": b64(quelle_text),
+            "repos/Muster/EduKSX-Registry/contents/.github/blueprint.toml": b64('[projekt]\nname = "Registry Schule"\n'),
+        }
+
+        def abruf(pfad):
+            if pfad not in antworten:
+                raise RuntimeError("HTTP 404")
+            return antworten[pfad]
+        cfg = {"projekt": {"name": "Mein \\1 Projekt"}, "agenten": {"skills_quelle": "Muster/EduKSX-Registry"},
+               "datenschutz": {"daten": "Personendaten", "schutzbedarf": "intern", "recht": ["IDG", "DSG"]}}
+        rep = apply.Report(False)
+        apply.gemeinsame_skills(cfg, self.root, rep, abruf=abruf)
+        text = (self.root / ".claude/skills/idg/SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("Datenschutz für Mein \\1 Projekt (Quelle Muster/EduKSX-Registry, EduKSX-Registry-Client). "
+                      "Regeln der Mein \\1 Projekt.", text)
+        self.assertIn("Daten «Personendaten», Schutzbedarf «intern»,\nweiteres Recht «IDG, DSG».", text)
+        self.assertIn("Stammdaten führt EduKSX-Registry.", text, "im Text kann das andere Projekt gemeint sein")
+        rep2 = apply.Report(False)
+        apply.gemeinsame_skills(cfg, self.root, rep2, abruf=abruf)
+        self.assertEqual((rep2.done(), rep2.warnings), ([], []), "späteres Update: keine Abweichung")
+        del antworten["repos/Muster/EduKSX-Registry/contents/.github/blueprint.toml"]
+        apply.gemeinsame_skills(cfg, self.root, rep2, abruf=abruf)
+        self.assertEqual(rep2.warnings, [], "Quelle ohne Blueprint ist kein Fehler")
+        self.assertEqual(apply.skill_anpassen("ohne Kopf EduKSX-Registry", cfg, {"EduKSX-Registry"}), "ohne Kopf EduKSX-Registry")
 
     def test_workflows_als_referenz(self):
         """#165: [aktualisieren] workflows_als = "referenz" – dünne Aufrufe statt Kopien, gepinnt auf den Commit;
