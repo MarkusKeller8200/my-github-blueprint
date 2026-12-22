@@ -120,7 +120,8 @@ die neuen Laufzeitdateien. Es zeigt die Unterschiede je Datei. Welcher Stand im 
 Blueprint-Datei hält `.github/blueprint/DATEIEN` Prüfsumme und Status fest: Daran erkennt `--aktualisieren` im Projekt
 angepasste Dateien, und was nicht übernommen wurde (Konflikt, Workflow ohne Recht), bleibt «offen». Die Konformität
 meldet das Projekt dann als teilweise aktualisiert. Bewusst selbst gepflegte Dateien stehen in
-`[aktualisieren] eigene_dateien`; Updates ersetzen sie nicht.
+`[aktualisieren] eigene_dateien`; Updates ersetzen sie nicht. Gleich behandelt werden `docs/GITHUB-ABLAUF.md` und der
+Skill `github-ablauf` (#217); alle übrigen Vorlagen entstehen einmal und gehören danach dem Projekt.
 
 **Workflows als Referenz statt Kopie (#165):** Mit `[aktualisieren] workflows_als = "referenz"` erhält ein Projekt statt
 der Workflow-Kopien je Workflow einen kurzen Aufruf, gepinnt auf den Commit des Blueprints
