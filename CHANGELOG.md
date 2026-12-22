@@ -35,6 +35,8 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 - **Test ausrollen scheiterte mit HTTP 403 (#222):** `test-ausrollen.yml` ruft Komodo neu mit der Kennung
   `github-blueprint-test-ausrollen` auf. Die Standard-Kennung von Python weist Cloudflare ab. Kommt eine Absage von
   Cloudflare, nennt das Protokoll die Fehlernummer (z. B. 1010), nie den Antworttext. Vorabversion 0.16.0-beta.2.
+- **Weiterleitung beim Test-Ausrollen galt als Erfolg (#230):** `test-ausrollen.yml` folgt keiner Weiterleitung mehr. Eine
+  Antwort 3xx macht den Job rot, das Protokoll nennt die Nummer. Vorabversion 0.16.0-beta.5.
 - **Angehobene Action galt als Anpassung (#220):** Hebt Dependabot in einem Blueprint-Workflow nur den Action-Stand an
   (`uses: …@SHA # vX`), wird die Datei beim Update ersetzt, ohne Konflikt. Eine neuere Action im Projekt bleibt und steht
   im Update-PR als Hinweis. Die Prüfsummen in `.github/blueprint/DATEIEN` entstehen bei Workflows neu ohne Action-Stände;
