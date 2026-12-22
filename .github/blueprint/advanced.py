@@ -14,6 +14,7 @@ import subprocess
 from pathlib import Path
 from urllib.parse import quote
 
+import release
 from settings import _auto, _gh
 
 
@@ -207,7 +208,7 @@ def webhooks(cfg: dict, repo: str, rep) -> None:
 
 def pages(cfg: dict, repo: str, rep) -> None:
     p = cfg.get("pages", {})
-    if not p.get("aktiv", False):
+    if not p.get("aktiv", False) or release.pages_ordner_problem(cfg):   # Ordner «docs» (#221): apply_files meldet es
         return
 
     def apply_pages():

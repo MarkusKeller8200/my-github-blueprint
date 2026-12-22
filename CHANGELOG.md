@@ -8,6 +8,19 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ### Behoben
 
+- **Test ausrollen scheiterte mit HTTP 403 (#222):** `test-ausrollen.yml` ruft Komodo neu mit der Kennung
+  `github-blueprint-test-ausrollen` auf. Die Standard-Kennung von Python weist Cloudflare ab. Kommt eine Absage von
+  Cloudflare, nennt das Protokoll die Fehlernummer (z. B. 1010), nie den Antworttext. Vorabversion 0.16.0-beta.2.
+- **Angehobene Action galt als Anpassung (#220):** Hebt Dependabot in einem Blueprint-Workflow nur den Action-Stand an
+  (`uses: …@SHA # vX`), wird die Datei beim Update ersetzt, ohne Konflikt. Eine neuere Action im Projekt bleibt und steht
+  im Update-PR als Hinweis. Die Prüfsummen in `.github/blueprint/DATEIEN` entstehen bei Workflows neu ohne Action-Stände;
+  bisherige Prüfsummen gehen über die Historie des Blueprints ohne Konflikt über. Eine andere Action, ein Tag statt des
+  Commit-SHA oder geänderter Text bleibt ein Konflikt. Das Update nennt Einträge in `eigene_dateien`, die unnötig geworden
+  sind. Vorabversion 0.16.0-beta.2.
+- **Pages hätte interne Doku veröffentlicht (#221):** Mit `[pages] ordner = "docs"` oder dem Wurzelordner richtet
+  `apply.py` keine Seite ein und meldet den Grund; «Konformität prüfen» wertet es als nicht bestanden. Updates stellen die
+  frühere Vorgabe «docs» auf «site», solange Pages aus ist. Fehlt `ordner`, gilt überall «site». Wer bewusst keine Seite
+  will, begründet es in `[konformitaet] abweichungen { "pages.aktiv" = "…" }`. Vorabversion 0.16.0-beta.2.
 - **Ablauf-Doku kommt beim Update mit (#217):** `docs/GITHUB-ABLAUF.md` und der Skill `github-ablauf` entstanden bisher
   nur beim ersten Anwenden; jeder spätere Update-PR nannte die Abweichung bloss als Hinweis. Neu führt
   `apply.py --aktualisieren` beide wie die Laufzeitdateien nach, mit Prüfsumme in `.github/blueprint/DATEIEN`: Hat das

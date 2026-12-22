@@ -1348,6 +1348,13 @@ class Einzelteile(unittest.TestCase):
         vertr = {"pages": {"aktiv": False}, "datenschutz": {"schutzbedarf": "vertraulich"}}
         self.assertEqual(k.check_pages(vertr, {"has_pages": False}, Fake())[0]["status"], k.NA)
         self.assertEqual(k.check_pages({**vertr, "pages": {"aktiv": True}}, {"has_pages": False}, Fake())[0]["status"], k.NICHT)
+        # #221: begründete Ausnahme, nur solange Pages wirklich aus ist
+        aus = {"pages": {"aktiv": False}}
+        self.assertEqual(k.check_pages(aus, {"has_pages": False}, Fake())[0]["status"], k.NICHT, "ohne Begründung")
+        aus["konformitaet"] = {"abweichungen": {"pages.aktiv": "nur interner Betrieb"}}
+        r = k.check_pages(aus, {"has_pages": False}, Fake())[0]
+        self.assertEqual((r["status"], r["hinweis"]), (k.NA, "bewusst ohne Seite: nur interner Betrieb"))
+        self.assertEqual(k.check_pages({**aus, "pages": {"aktiv": True}}, {"has_pages": False}, Fake())[0]["status"], k.NICHT)
 
     def test_konformitaet_releases(self):
         """#58: freigegebene Version ohne Release, geschlossener Meilenstein ohne Release, 60 Tage ohne Release."""
@@ -2063,10 +2070,11 @@ class Einzelteile(unittest.TestCase):
         ns: dict = {}
         exec(compile(code, "test-ausrollen", "exec"), ns)
         gesendet = []
+        antwort = (200, "")
 
         def senden(url, body, kopf):
             gesendet.append((url, body, kopf))
-            return 200
+            return antwort
 
         def lauf(env):
             gesendet.clear()
@@ -2096,6 +2104,47 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(rc, 1, "kein Pfad im Stack-Namen")
         rc, _ = lauf({**env, "KOMODO_URL": "http://k.example.ch"})
         self.assertEqual(rc, 1, "nur https")
+        # #222: eigene Kennung statt «Python-urllib», bei einer Absage von Cloudflare nur die Fehlernummer
+        self.assertEqual(kopf["User-Agent"], "github-blueprint-test-ausrollen")
+        antwort = (403, "1010")
+        rc, out = lauf(env)
+        self.assertEqual(rc, 1)
+        self.assertIn("app-test-web: HTTP 403 (Cloudflare-Fehler 1010)", out)
+        nummer = ns["cloudflare_nummer"]
+        self.assertEqual(nummer({"Server": "cloudflare"}, "error code: 1010"), "1010")
+        self.assertEqual(nummer({"Server": "cloudflare"}, "<span>Error code</span> <b>1020</b> geheim"), "1020")
+        self.assertEqual(nummer({"Server": "Caddy"}, "error code: 1010"), "", "nicht von Cloudflare")
+        self.assertEqual(nummer({}, "Forbidden"), "")
+
+    def test_test_ausrollen_kennung_auf_der_leitung(self):
+        """#222: Der Aufruf kommt wirklich mit der eigenen Kennung an; der Antworttext bleibt ungenannt."""
+        import http.server
+        import threading
+        text = (SOURCE / ".github" / "workflows" / "test-ausrollen.yml").read_text(encoding="utf-8")
+        code = text.split("<<'PY'\n", 1)[1].split("          PY\n", 1)[0]
+        ns: dict = {"__name__": "test"}
+        exec(compile("\n".join(z[10:] for z in code.splitlines()), "test-ausrollen", "exec"), ns)
+
+        class Cloudflare(http.server.BaseHTTPRequestHandler):
+            def version_string(self):
+                return "cloudflare"
+
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                gut = not self.headers["User-Agent"].startswith("Python-urllib")
+                self.send_response(200 if gut else 403)
+                self.end_headers()
+                self.wfile.write(b"ok" if gut else b"error code: 1010")
+
+            def log_message(self, *a):
+                pass
+        srv = http.server.HTTPServer(("127.0.0.1", 0), Cloudflare)
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        url = f"http://127.0.0.1:{srv.server_port}/"
+        self.assertEqual(ns["senden"](url, b"{}", {"User-Agent": ns["KENNUNG"]}), (200, ""))
+        self.assertEqual(ns["senden"](url, b"{}", {}), (403, "1010"), "so sah der Fehler in der Registry aus")
 
     def test_codeql_standard_setup_erkennen(self):
         import ci_plan
@@ -3008,6 +3057,123 @@ class Ziel(unittest.TestCase):
         self.assertEqual(release_py.read_bytes(), (BP / "release.py").read_bytes())
         version = (self.root / ".github" / "blueprint" / "VERSION").read_text(encoding="utf-8").split()[0]
         self.assertEqual(version, (BP / "VERSION").read_text(encoding="utf-8").split()[0])
+
+    def test_action_anhebung_ist_keine_anpassung(self):
+        """#220: Hebt Dependabot nur eine Action an, bleibt der Workflow unverändert im Sinn des Updates."""
+        import apply as a
+        self.start("web")
+        self.apply()
+        rel = ".github/workflows/konformitaet.yml"
+        wf, dfile = self.root / rel, self.root / ".github" / "blueprint" / "DATEIEN"
+        original = wf.read_text(encoding="utf-8")
+        m = next(x for x in a.ACTION_STAND.finditer(original) if x.group(2) == "actions/checkout")
+        lesen = lambda: a.dateien_lesen(dfile.read_text(encoding="utf-8"))
+        summe = lesen()[rel][0]
+        self.assertEqual(summe, a.datei_summe(rel, original.encode("utf-8")))
+        stand = lambda sha, v: original.replace(f"@{m.group(4)}{m.group(5)}", f"@{sha * 40} # v{v}")
+
+        # ältere bzw. gleich alte Action: ersetzt, ohne Konflikt
+        wf.write_text(stand("a", "1.0.0"), encoding="utf-8")
+        r = self.apply("--aktualisieren")
+        self.assertNotIn("Konflikt", r.stdout)
+        self.assertIn(f"Datei {rel} aktualisiert", r.stdout)
+        self.assertEqual(wf.read_text(encoding="utf-8"), original)
+
+        # neuere Action: nicht zurückgestuft, gemeldet, trotzdem «ok» mit derselben Prüfsumme
+        wf.write_text(stand("b", "99.1"), encoding="utf-8")
+        r = self.apply("--aktualisieren")
+        self.assertNotIn("Konflikt", r.stdout)
+        self.assertIn(f"{rel}: neuere Action im Projekt behalten (actions/checkout v99.1 statt v", r.stdout)
+        self.assertEqual(wf.read_text(encoding="utf-8"), stand("b", "99.1"))
+        self.assertEqual(lesen()[rel], (summe, "ok"))
+
+        # der Blueprint ändert den Workflow: neuer Text kommt, die neuere Action bleibt
+        neu, behalten = a.neuere_actions_behalten(rel, stand("b", "99.1").encode(), (original + "# neu\n").encode())
+        self.assertEqual(neu.decode(), stand("b", "99.1") + "# neu\n")
+        self.assertEqual(len(behalten), 1)
+
+        # Übergang: DATEIEN trägt noch die Prüfsumme mit Action-Ständen (vor #220) eines früheren Blueprint-Stands
+        alt = a.pruefsumme(b"frueherer Stand mit anderen Actions")
+        dfile.write_text(dfile.read_text(encoding="utf-8").replace(f"{summe}  ok  {rel}", f"{alt}  ok  {rel}"), encoding="utf-8")
+        im_git = subprocess.run(["git", "-C", str(SOURCE), "show", f"HEAD:{rel}"], capture_output=True).stdout.decode()
+        if a.ohne_action_stand(rel, im_git.encode()) == a.ohne_action_stand(rel, original.encode()):
+            r = self.apply("--aktualisieren")
+            self.assertNotIn("Konflikt", r.stdout, "über die Historie des Blueprints erkannt")
+            self.assertEqual(lesen()[rel], (summe, "ok"))
+
+        # echte Anpassungen bleiben ein Konflikt, auch neben einer angehobenen Action
+        for text in (stand("b", "99.1") + "# eigen\n",
+                     original.replace(f"uses: actions/checkout@{m.group(4)}", f"uses: jemand/checkout@{m.group(4)}"),
+                     original.replace(f"@{m.group(4)}{m.group(5)}", "@v7"),
+                     original.replace(m.group(5), " # eigener Hinweis")):
+            self.assertNotEqual(text, original)
+            wf.write_text(text, encoding="utf-8")
+            self.assertIn(f"Konflikt: {rel}", self.apply("--aktualisieren").stdout)
+            self.assertEqual(wf.read_text(encoding="utf-8"), text)
+
+        # Eintrag in eigene_dateien, der sich erledigt hat, wird genannt
+        wf.write_text(stand("b", "99.1"), encoding="utf-8")
+        cfg = self.root / ".github" / "blueprint.toml"
+        cfg.write_text(cfg.read_text(encoding="utf-8").replace("eigene_dateien = []", f'eigene_dateien = ["{rel}"]'), encoding="utf-8")
+        self.assertIn(f"{rel} entspricht dem Blueprint – Eintrag in", self.apply("--aktualisieren").stdout)
+        self.assertEqual(lesen()[rel], (summe, "ok"))
+
+    def test_action_stand_vorlagen_und_referenz(self):
+        """#220: gilt auch für pages.yml aus der Vorlage; Aufrufe des Blueprints (#165) bleiben unberührt."""
+        import apply as a
+        self.start("web")
+        self.apply()
+        pages = self.root / ".github" / "workflows" / "pages.yml"
+        text = a.ACTION_STAND.sub(lambda m: f"{m.group(1)}{m.group(2)}{m.group(3)}@{'c' * 40} # v99.0.0", pages.read_text(encoding="utf-8"))
+        pages.write_text(text, encoding="utf-8")
+        r = self.apply("--aktualisieren")
+        self.assertEqual(pages.read_text(encoding="utf-8"), text, "nicht zurückgestuft")
+        self.assertIn("pages.yml: neuere Action im Projekt behalten", r.stdout)
+        self.assertNotIn("pages.yml gibt es schon und weicht ab", r.stdout)
+        aufruf = f"    uses: o/bp/.github/workflows/release.yml@{'d' * 40} # v0.16.0\n".encode()
+        self.assertEqual(a.ohne_action_stand(".github/workflows/release.yml", aufruf), aufruf)
+        sub = f"      - uses: github/codeql-action/init@{'d' * 40} # v4.39.7\r\n".encode()
+        self.assertEqual(a.ohne_action_stand(".github/workflows/x.yml", sub), b"      - uses: github/codeql-action/init@\n")
+        neu = f"      - uses: github/codeql-action/analyze@{'e' * 40} # v4.39.5\n".encode()
+        self.assertIn(b"d" * 40 + b" # v4.39.7", a.neuere_actions_behalten(".github/workflows/x.yml", sub, neu)[0],
+                      "Unterpfade derselben Action bleiben auf einem Stand")
+
+    def test_pages_ordner_docs(self):
+        """#221: «docs» und der Wurzelordner werden nie veröffentlicht; die alte Vorgabe wird umgestellt, wenn Pages aus ist."""
+        import apply as a
+        import ci_plan
+        import konformitaet as k
+        import release as rel
+        for wert, gut in (("site", True), ("", True), ("web/public", True), ("docs/site", True), ("docs", False), ("./docs/", False),
+                          ("Docs", False), (".", False), ("/", False), ("../x", False), ("x/..", False)):
+            self.assertEqual(rel.pages_ordner_problem({"pages": {"ordner": wert}}) == "", gut, wert)
+        self.assertEqual(rel.pages_ordner({}), "site")
+        self.assertEqual(a.context({}, "o/r")["pages_ordner"], "site", "ohne Schlüssel überall «site»")
+        self.assertEqual(ci_plan.pages_pattern({"pages": {"aktiv": True, "ordner": ""}}), ["site/**"])
+
+        self.start("web")
+        cfg_path = self.root / ".github" / "blueprint.toml"
+        neu = cfg_path.read_text(encoding="utf-8")
+        docs = neu.replace('ordner = "site"  ', 'ordner = "docs"  ')
+        self.assertNotEqual(neu, docs)
+        cfg_path.write_text(docs, encoding="utf-8")
+        r = self.apply("--aktualisieren")
+        self.assertIn("GitHub Pages nicht eingerichtet: [pages] ordner = \"docs\" würde interne Doku veröffentlichen", r.stdout)
+        self.assertFalse((self.root / ".github" / "workflows" / "pages.yml").exists())
+        self.assertFalse((self.root / "docs" / "index.html").exists())
+        self.assertEqual(config(self.root)["pages"]["ordner"], "docs", "Pages an: nur gemeldet")
+        bericht = k.check_pages(config(self.root), {"has_pages": True}, None, lambda u: True)[0]
+        self.assertEqual(bericht["status"], k.NICHT)
+        self.assertIn("interne Doku", bericht["hinweis"])
+
+        aus = re.sub(r"(?m)^aktiv = true( +# GitHub Pages über)", r"aktiv = false\1", docs)
+        self.assertNotEqual(aus, docs)
+        cfg_path.write_text(aus, encoding="utf-8")
+        r = self.apply("--aktualisieren")
+        self.assertIn("[pages] ordner von «docs» auf «site» gestellt", r.stdout)
+        self.assertEqual(config(self.root)["pages"], {**config(self.root)["pages"], "aktiv": False, "ordner": "site"})
+        self.assertIn("# nie «docs»", cfg_path.read_text(encoding="utf-8"), "Kommentar bleibt")
+        self.assertNotIn("auf «site» gestellt", self.apply("--aktualisieren").stdout)
 
     def test_dateien_pruefsummen(self):
         """#139 (REV-001, REV-003): DATEIEN hält Prüfsumme und Status fest; Offenes bleibt in der Konformität sichtbar."""

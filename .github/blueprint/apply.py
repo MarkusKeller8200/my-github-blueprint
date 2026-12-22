@@ -381,7 +381,7 @@ def features(cfg: dict) -> set[str]:
     on = set(cfg.get("issues", {}).get("zusatzvorlagen", []))
     if cfg.get("codespaces", {}).get("devcontainer"):
         on.add("codespaces")
-    if cfg.get("pages", {}).get("aktiv"):
+    if cfg.get("pages", {}).get("aktiv") and not release.pages_ordner_problem(cfg):   # «docs» nie veröffentlichen (#221)
         on.add("pages")
     if p.get("verhaltenskodex", True) is not False:                 # Pflicht in jedem Repository («auto» = an)
         on.add("verhaltenskodex")
@@ -548,7 +548,7 @@ def context(cfg: dict, repo: str, root: Path | None = None) -> dict[str, str]:
         "datenschutz_satz": f" **Datenschutz:** {privacy}" if privacy else "",
         "ablauf": ablauf,
         "bereiche": "\n".join(f"        - {b}" for b in i.get("bereiche", ["Allgemein", "anderes"])),
-        "pages_ordner": cfg.get("pages", {}).get("ordner", "docs"),
+        "pages_ordner": release.pages_ordner(cfg),
         "unterstuetzen_knoepfe": knoepfe(cfg) or "Der Knopf **«Sponsor»** oben im Repository führt zu allen Möglichkeiten.",
         "readme_unterstuetzen": ("\n\n## Unterstützen\n\n" + knoepfe(cfg, "docs/") + "\n\nWeitere Wege, auch ohne Geld: "
                                  "[docs/UNTERSTUETZEN.md](docs/UNTERSTUETZEN.md)") if settings.funding(cfg) else "",
@@ -905,6 +905,48 @@ def pins_einsetzen(text: str, pins: dict[str, str] | None = None) -> str:
     return USES.sub(lambda m: f"{m.group(1)}{m.group(2)}@{pins[m.group(2)]}" if m.group(2) in pins else m.group(0), text)
 
 
+# Action-Stand (#220): «uses: owner/action@<Commit-SHA> # v1.2.3». Nur Commit-SHA mit reinem Versionskommentar zählt; ein
+# Tag statt SHA, eine andere Action oder ein anderer Kommentar ist eine Anpassung. Aufrufe des Blueprints (#165) zählen
+# nicht dazu: Ihr Commit muss zu «blueprint_ref» passen.
+ACTION_STAND = re.compile(r"(?m)^(\s*(?:-\s+)?uses:[ \t]*)([\w.-]+/[\w.-]+)((?:/(?!\.github/workflows/)[\w.-]+)*)"
+                          r"@([0-9a-f]{40})([ \t]+#[ \t]*v?(\d+(?:\.\d+)*))?[ \t]*(?=\r?$)")
+
+
+def mit_action_stand(rel: str) -> bool:
+    """Datei, in der Dependabot Actions anhebt: Workflow oder eigene Action."""
+    return rel.startswith((".github/workflows/", ".github/actions/")) and rel.endswith((".yml", ".yaml"))
+
+
+def ohne_action_stand(rel: str, daten: bytes) -> bytes:
+    """Inhalt ohne Action-Stände und mit LF-Zeilenenden, für Prüfsumme und Vergleich (#220)."""
+    daten = daten.replace(b"\r\n", b"\n")
+    if not mit_action_stand(rel):
+        return daten
+    return ACTION_STAND.sub(lambda m: f"{m.group(1)}{m.group(2)}{m.group(3)}@", daten.decode("utf-8")).encode("utf-8")
+
+
+def neuere_actions_behalten(rel: str, projekt: bytes, neu: bytes) -> tuple[bytes, list[str]]:
+    """Neuen Stand einer Datei nie mit einer älteren Action als im Projekt schreiben (#220).
+    → (Inhalt, Meldungen «action vX statt vY»). Verglichen wird die Version im Kommentar, je Repository der Action."""
+    if not mit_action_stand(rel):
+        return neu, []
+    zahl = lambda v: tuple(int(x) for x in v.split("."))
+    stand: dict[str, tuple[tuple[int, ...], str, str]] = {}
+    for m in ACTION_STAND.finditer(projekt.replace(b"\r\n", b"\n").decode("utf-8", errors="replace")):
+        if m.group(6) and zahl(m.group(6)) > stand.get(m.group(2), ((),))[0]:
+            stand[m.group(2)] = (zahl(m.group(6)), m.group(4), m.group(5))
+    behalten: dict[str, None] = {}
+
+    def ersetzen(m: re.Match) -> str:
+        eigen = stand.get(m.group(2))
+        if not eigen or not m.group(6) or eigen[0] <= zahl(m.group(6)):
+            return m.group(0)
+        behalten[f"{m.group(2)} v{'.'.join(map(str, eigen[0]))} statt v{m.group(6)}"] = None
+        return f"{m.group(1)}{m.group(2)}{m.group(3)}@{eigen[1]}{eigen[2]}"
+    text = ACTION_STAND.sub(ersetzen, neu.decode("utf-8"))
+    return (text.encode("utf-8") if behalten else neu), list(behalten)
+
+
 def render(text: str, ctx: dict[str, str]) -> str:
     def repl(m: re.Match) -> str:
         if m.group(1) not in ctx:
@@ -1034,6 +1076,11 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
         content = generated if generated is not None else render((TEMPLATES / src).read_text(encoding="utf-8"), ctx)
         if src.startswith("workflows/"):
             content = pins_einsetzen(content)
+        if update and not force and exists(dst):       # neuere Action im Projekt nicht zurückstufen (#220)
+            daten, behalten = neuere_actions_behalten(dst, (root / dst).read_bytes(), content.encode("utf-8"))
+            content = daten.decode("utf-8")
+            if behalten:
+                rep.warn(f"{dst}: neuere Action im Projekt behalten ({', '.join(behalten)})")
         content = formatieren.datei(dst, content)      # Tabellen nach dem Einsetzen ausrichten (Prettier/Oxfmt, #91)
         if src in GEFUEHRTE_VORLAGEN:
             gefuehrte_vorlage(cfg, src, dst, content, root, ctx, rep, exists(dst), update, force, diff)
@@ -1050,14 +1097,16 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
                 continue
             if update and not force and src.startswith("workflows/"):
                 alt = target.read_text(encoding="utf-8")
-                neu = pins_einsetzen(alt)              # eigene Anpassungen bleiben, nur die Action-Stände kommen nach (#51)
+                # eigene Anpassungen bleiben, nur die Action-Stände kommen nach (#51), nie zurück (#220)
+                neu = neuere_actions_behalten(dst, alt.encode("utf-8"), pins_einsetzen(alt).encode("utf-8"))[0].decode("utf-8")
                 if neu != alt:
                     rep.do(f"Datei {dst}: Action-Stände nachgeführt")
                     if not rep.dry:
                         target.write_text(neu, encoding="utf-8")
                 if neu == content:
                     continue
-                if neu in fruehere_vorlagen(src, ctx, dst):    # unverändert aus einem früheren Stand (#169): ersetzen
+                vergleich = lambda t: ohne_action_stand(dst, t.encode("utf-8"))
+                if vergleich(neu) in [vergleich(t) for t in fruehere_vorlagen(src, ctx, dst)]:    # unverändert aus einem früheren Stand (#169): ersetzen
                     rep.do(f"Datei {dst} auf die neue Vorlage gebracht (war unverändert)")
                     if not rep.dry:
                         target.write_text(content, encoding="utf-8")
@@ -1075,9 +1124,13 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(content, encoding="utf-8")
 
+    if cfg.get("pages", {}).get("aktiv") and (problem := release.pages_ordner_problem(cfg)):
+        rep.warn(f"GitHub Pages nicht eingerichtet: {problem}. In .github/blueprint.toml ordner = \"site\" setzen"
+                 + ("; .github/workflows/pages.yml liegt noch im Projekt und veröffentlicht womöglich weiter – entfernen "
+                    "oder den Ordner ändern" if exists(".github/workflows/pages.yml") else ""))
     # Projektseite für GitHub Pages (#57): Startseite und Knöpfe nur anlegen, wenn es dort noch keine Seite gibt
     if "pages" in features(cfg):
-        ordner = str(cfg.get("pages", {}).get("ordner", "site")).strip("/") or "site"
+        ordner = release.pages_ordner(cfg)
         seite = [(f"{ordner}/index.html", render((TEMPLATES / "site/index.html").read_text(encoding="utf-8"), ctx))] \
             if not exists(f"{ordner}/index.html") else []
         seite += [(f"{ordner}/{svg}", (TEMPLATES / "docs" / svg).read_text(encoding="utf-8")) for key, svg, *_ in KNOEPFE
@@ -1260,7 +1313,7 @@ def _gleich(a: bytes, b: bytes) -> bool:
 
 
 def frueherer_blueprint_inhalt(rel: str, inhalt: bytes) -> bool:
-    """Entspricht «inhalt» (Zeilenenden egal) irgendeinem früheren Stand dieser Datei im Blueprint (Git-Historie aller
+    """Entspricht «inhalt» (Zeilenenden und Action-Stände egal, #220) irgendeinem früheren Stand dieser Datei im Blueprint (Git-Historie aller
     Branches und Tags)? Dann wurde sie im Projekt nicht angepasst und darf ersetzt werden (#138, REV-002). Ohne
     Git-Historie: False – lieber ein Konflikt als eine überschriebene Anpassung."""
     daten = inhalt.replace(b"\r\n", b"\n")
@@ -1269,23 +1322,41 @@ def frueherer_blueprint_inhalt(rel: str, inhalt: bytes) -> bool:
                        capture_output=True, text=True, encoding="utf-8")
     if r.returncode != 0:
         return False
-    if blob in {z.split()[3] for z in r.stdout.splitlines() if z.startswith(":") and len(z.split()) > 4}:
-        return True
+    blobs = list(dict.fromkeys(z.split()[3] for z in r.stdout.splitlines() if z.startswith(":") and len(z.split()) > 4))
     # flacher Klon: die Historie fehlt, der aktuelle Stand nicht
     k = subprocess.run(["git", "-C", str(SOURCE), "rev-parse", f"HEAD:{rel}"], capture_output=True, text=True, encoding="utf-8")
-    return k.returncode == 0 and k.stdout.strip() == blob
+    if k.returncode == 0 and k.stdout.strip() not in blobs:
+        blobs.append(k.stdout.strip())
+    if blob in blobs:
+        return True
+    ohne = ohne_action_stand(rel, inhalt)
+    if ohne == daten:                                   # keine Action mit Commit-SHA: nichts weiter zu vergleichen
+        return False
+    for b in blobs:
+        if set(b) == {"0"}:                             # Commit, der die Datei gelöscht hat
+            continue
+        f = subprocess.run(["git", "-C", str(SOURCE), "cat-file", "blob", b], capture_output=True)
+        if f.returncode == 0 and ohne_action_stand(rel, f.stdout) == ohne:
+            return True
+    return False
 
 
 DATEIEN = ".github/blueprint/DATEIEN"
 DATEIEN_KOPF = ("# Blueprint-Dateien in diesem Projekt (apply.py, #139) – nicht von Hand ändern; eigene Anpassungen in\n"
                 "# [aktualisieren] eigene_dateien eintragen. Je Zeile: SHA-256 des Blueprint-Stands, auf dem die Datei beruht\n"
-                "# (Zeilenenden LF, «-» = unbekannt), Status, Pfad. ok = aktueller Stand · offen = neuer Stand nicht übernommen\n"
+                "# (Zeilenenden LF, Workflows ohne Action-Stände, «-» = unbekannt), Status, Pfad. ok = aktueller Stand · offen = neuer Stand nicht übernommen\n"
                 "# (Konflikt, Workflow ohne Recht) · eigen = bewusst selbst gepflegt\n")
 
 
 def pruefsumme(daten: bytes) -> str:
     """SHA-256 mit LF-Zeilenenden (Windows-Checkouts mit CRLF ergeben dieselbe Prüfsumme)."""
     return hashlib.sha256(daten.replace(b"\r\n", b"\n")).hexdigest()
+
+
+def datei_summe(rel: str, daten: bytes) -> str:
+    """Prüfsumme für DATEIEN: bei Workflows ohne Action-Stände (#220), damit eine Anhebung durch Dependabot nicht als
+    Anpassung gilt."""
+    return pruefsumme(ohne_action_stand(rel, daten))
 
 
 def dateien_lesen(text: str | None) -> dict[str, tuple[str, str]]:
@@ -1417,17 +1488,26 @@ def sync_runtime(cfg: dict, root: Path, rep: Report, update: bool, gone: set[str
     for rel in manifest.runtime_files(cfg):
         dst = root / rel
         neu = runtime_inhalt(cfg, rel, commit)
-        src = _Inhalt(neu)
-        summe = pruefsumme(neu)
+        summe = datei_summe(rel, neu)
         vorhanden = dst.exists() and rel not in gone
+        behalten: list[str] = []
+        if vorhanden and not force:
+            neu, behalten = neuere_actions_behalten(rel, dst.read_bytes(), neu)      # nicht zurückstufen (#220)
+        src = _Inhalt(neu)
         if vorhanden and dst.read_bytes() == neu:
             eintraege[rel] = (summe, "ok")
+            if behalten:
+                rep.warn(f"{rel}: neuere Action im Projekt behalten ({', '.join(behalten)})")
+            if rel in eigene and update:
+                rep.warn(f"{rel} entspricht dem Blueprint – Eintrag in [aktualisieren] eigene_dateien ist nicht mehr nötig")
             continue
         if vorhanden and rel in eigene and not force:
             eintraege[rel] = (basis(rel, dst.read_bytes(), bisher, stand), "eigen")
             if update:
                 rep.warn(f"{rel} ist eine eigene Datei ([aktualisieren] eigene_dateien) – nicht ersetzt "
-                         f"({_diffstat(dst, src)} gegenüber dem neuen Stand)")
+                         f"({_diffstat(dst, src)} gegenüber dem neuen Stand)"
+                         + ("; keine eigene Anpassung gefunden, der Eintrag ist womöglich nicht mehr nötig"
+                            if unveraendert(rel, dst.read_bytes(), bisher, stand) else ""))
             continue
         if rel.startswith(".github/workflows/") and not workflows_schreibbar():
             eintraege[rel] = (basis(rel, dst.read_bytes(), bisher, stand) if vorhanden else "-", "offen")
@@ -1451,6 +1531,8 @@ def sync_runtime(cfg: dict, root: Path, rep: Report, update: bool, gone: set[str
                          "eintragen oder mit --ueberschreiben ersetzen")
                 continue
             rep.do(f"Datei {rel} aktualisiert ({_diffstat(dst, src)})")
+            if behalten:
+                rep.warn(f"{rel}: neuere Action im Projekt behalten ({', '.join(behalten)})")
         else:
             rep.do(f"Datei {rel} kopiert")
         eintraege[rel] = (summe, "ok")
@@ -1464,13 +1546,16 @@ def sync_runtime(cfg: dict, root: Path, rep: Report, update: bool, gone: set[str
 
 def unveraendert(rel: str, inhalt: bytes, bisher: dict[str, tuple[str, str]], stand: str) -> bool:
     """Wurde die Datei im Projekt nicht angepasst (darf ersetzt werden)? Zuerst über DATEIEN (#139), sonst über den
-    früheren Blueprint-Stand (#54) bzw. jeden früheren Stand (#138)."""
+    früheren Blueprint-Stand (#54) bzw. jeden früheren Stand (#138). Nur angehobene Actions zählen nicht als Anpassung
+    (#220): Prüfsummen von vorher enthalten die Action-Stände noch, dann entscheidet die Historie des Blueprints."""
     summe = bisher.get(rel, ("-",))[0]
     if summe != "-":
-        return pruefsumme(inhalt) == summe
+        if summe in (pruefsumme(inhalt), datei_summe(rel, inhalt)):
+            return True
+        return ohne_action_stand(rel, inhalt) != inhalt.replace(b"\r\n", b"\n") and frueherer_blueprint_inhalt(rel, inhalt)
     alt = blueprint_datei(stand, rel)
     if alt is not None:
-        return _gleich(inhalt, alt)
+        return ohne_action_stand(rel, inhalt) == ohne_action_stand(rel, alt)
     return frueherer_blueprint_inhalt(rel, inhalt)
 
 
@@ -1479,7 +1564,7 @@ def basis(rel: str, inhalt: bytes, bisher: dict[str, tuple[str, str]], stand: st
     summe = bisher.get(rel, ("-",))[0]
     if summe != "-":
         return summe
-    return pruefsumme(inhalt) if unveraendert(rel, inhalt, {}, stand) else "-"
+    return datei_summe(rel, inhalt) if unveraendert(rel, inhalt, {}, stand) else "-"
 
 
 def write_dateien(root: Path, rep: Report) -> None:
@@ -1575,17 +1660,32 @@ def migrate_config(alt: str, vorlage: str) -> tuple[str, list[str]]:
     return text, added
 
 
+def pages_vorgabe_umstellen(text: str) -> tuple[str, bool]:
+    """Frühere Vorgabe [pages] ordner = "docs" auf «site» stellen, solange Pages aus ist (#221). Ist Pages an, bleibt der
+    Wert (apply_files und die Konformität melden ihn)."""
+    p = tomllib.loads(text).get("pages", {})
+    if p.get("aktiv") or str(p.get("ordner", "")).strip().strip("/").lower() != "docs":
+        return text, False
+    import start                                       # liegt neben diesem Skript
+    return start.set_value(text, "pages", "ordner", "site"), True
+
+
 def migrate(config_path: Path, rep: Report) -> str | None:
     """Konfiguration des Projekts um neue Abschnitte und Schlüssel der Vorlage ergänzen (nur mit --aktualisieren).
     → ergänzter Text (auch im Probelauf, damit er dieselben Abbrüche meldet wie der echte Lauf, #83) bzw. None."""
     if not config_path.exists():
         return None
     alt = config_path.read_text(encoding="utf-8")
-    neu, added = migrate_config(alt, (SOURCE / ".github" / "blueprint.toml").read_text(encoding="utf-8"))
-    if not added:
+    basis_text, umgestellt = pages_vorgabe_umstellen(alt)
+    neu, added = migrate_config(basis_text, (SOURCE / ".github" / "blueprint.toml").read_text(encoding="utf-8"))
+    if umgestellt:
+        rep.do(".github/blueprint.toml: [pages] ordner von «docs» auf «site» gestellt (alte Vorgabe, Pages ist aus; «docs» "
+               "würde interne Doku veröffentlichen, #221)")
+    if added:
+        rep.do(f".github/blueprint.toml: {len(added)} neue Einstellung(en) mit Vorgabewert ergänzt ({', '.join(added[:8])}"
+               + (f" … +{len(added) - 8}" if len(added) > 8 else "") + ")")
+    if not added and not umgestellt:
         return None
-    rep.do(f".github/blueprint.toml: {len(added)} neue Einstellung(en) mit Vorgabewert ergänzt ({', '.join(added[:8])}"
-           + (f" … +{len(added) - 8}" if len(added) > 8 else "") + ")")
     if not rep.dry:
         config_path.write_text(neu, encoding="utf-8")
     return neu
