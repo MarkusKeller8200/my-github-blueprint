@@ -52,7 +52,7 @@ Diese Workflows laufen im Projekt, sofern eingeschaltet:
 | Pakete aus Releases            | täglich                                  | Holt neue Paketstände aus GitHub-Releases als Pull Request                                                |
 | Aufräumen / Branches aufräumen | sonntags, nach Merge                     | Löscht alte Workflow-Durchläufe und gemergte Branches                                                     |
 
-Abhängigkeiten pflegen Dependabot (öffentliche Pakete) und Renovate (interne Pakete aus eigenen Repositorys). Vom Blueprint aus prüft `konformitaet.py --alle` alle eigenen Repositorys auf einmal.
+Abhängigkeiten pflegen Dependabot (öffentliche und interne Pakete aus einem Paketregister) und «Pakete aus Releases». Vom Blueprint aus prüft `konformitaet.py --alle` alle eigenen Repositorys auf einmal.
 
 ## Arbeitsablauf, Meilensteine und Releases
 
@@ -100,7 +100,7 @@ Die Webseite auf GitHub Pages wird bei jeder Änderung neu gebaut und hat vier S
 
 Der Blueprint regelt GitHub-Repositorys, nicht den Inhalt der Projekte und nicht Auftritte im Internet oder in sozialen Medien (die gehören in ein eigenes Repository).
 
-- **Von Hand ohne API** (Social Preview, «Include in the home page», Renovate-App, Tokens): Die KI setzt diese Punkte künftig auf Rückfrage selbst im eingebauten Browser direkt bei GitHub. In Umsetzung: [#159](https://github.com/MarkusKeller8200/my-github-blueprint/issues/159), [PR #160](https://github.com/MarkusKeller8200/my-github-blueprint/pull/160).
+- **Von Hand ohne API** (Social Preview, «Include in the home page», Tokens): Die KI setzt diese Punkte künftig auf Rückfrage selbst im eingebauten Browser direkt bei GitHub. In Umsetzung: [#159](https://github.com/MarkusKeller8200/my-github-blueprint/issues/159), [PR #160](https://github.com/MarkusKeller8200/my-github-blueprint/pull/160).
 - **Version 0.12.0** liegt als 0.12.0-beta.3 auf main. Sie stammt aus drei bereits gemergten Pull Requests: [#153](https://github.com/MarkusKeller8200/my-github-blueprint/pull/153) Skills statt Spezialagenten (13.12.), [#156](https://github.com/MarkusKeller8200/my-github-blueprint/pull/156) `/milestone move` (15.12.) und [#158](https://github.com/MarkusKeller8200/my-github-blueprint/pull/158) mit #154, #155 und #157 (16.12.). Der Meilenstein 0.12.0 hat keine offenen Issues mehr; die finale 0.12.0 wartet auf deine Freigabe.
 
 Quellen: [README](https://github.com/MarkusKeller8200/my-github-blueprint#readme), [CHANGELOG](https://github.com/MarkusKeller8200/my-github-blueprint/blob/main/CHANGELOG.md), offene Issues im Repository.

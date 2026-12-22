@@ -282,51 +282,28 @@ class Einzelteile(unittest.TestCase):
         aus = {"versionierung": {**eigen["versionierung"], "meilenstein_pflicht": False}}
         self.assertNotIn(regel, {e["regel"] for e in k.check_versioning(aus, Dateien({".github/workflows/installer.yml"}))})
 
-    def test_renovate_interne_pakete(self):
-        import json as j
+    def test_renovate_entfallen(self):
+        """#223: Renovate ist weg; ein leerer Abschnitt stört nicht und verschwindet beim Update, renovate.json ist Ballast."""
         import apply
         import konformitaet as k
-        import von_hand
-        cfg = {"renovate": {"pakete": ["eduksx/core"], "intervall": "weekly"},
-               "dependabot": {"oekosysteme": ["github-actions", "composer"]}}
-        daten = j.loads(apply.renovate_json(cfg))
-        self.assertEqual(daten["packageRules"][0], {"description": daten["packageRules"][0]["description"],
-                                                    "matchPackageNames": ["*"], "enabled": False}, "#129")
-        self.assertEqual(daten["packageRules"][1]["matchPackageNames"], ["eduksx/core"])
-        self.assertFalse(daten["automerge"])
-        self.assertEqual(daten["labels"], ["abhaengigkeiten"])
-        self.assertIn('"labels": ["abhaengigkeiten"],', apply.renovate_json(cfg), "Listen wie Prettier auf einer Zeile")
-        dep = apply.dependabot_yml(cfg)
-        self.assertEqual(dep.count('dependency-name: "eduksx/core"'), 1, "nur bei composer, nicht bei github-actions")
-        self.assertNotIn("ignore:", apply.dependabot_yml({"dependabot": cfg["dependabot"]}), "ohne [renovate] wie bisher")
-        self.assertEqual(apply.renovate_pakete({}), [])
         mit_paket = apply.dependabot_yml({"dependabot": {"oekosysteme": ["github-actions", "npm", "composer"]},
+                                          "renovate": {"pakete": ["eduksx/core"]},
                                           "paket_releases": {"pakete": [{"name": "@eduksx/ui", "repo": "o/ui"}]}})
         self.assertEqual(mit_paket.count('dependency-name: "@eduksx/ui"'), 1, "#188: nur bei npm ausgenommen")
+        self.assertNotIn("eduksx/core", mit_paket)
 
-        class Dateien:
-            def __init__(self, inhalt):
-                self.inhalt = inhalt
+        vorlage = (SOURCE / ".github" / "blueprint.toml").read_text(encoding="utf-8")
+        self.assertNotIn("renovate", vorlage.lower())
+        self.assertEqual(k.schema_befunde({"renovate": {"pakete": [], "intervall": "weekly"}}, vorlage), [])
+        self.assertIn("[renovate] ist entfallen", k.schema_befunde({"renovate": {"pakete": ["a/b"]}}, vorlage)[0])
 
-            def read(self, name):
-                return self.inhalt.get(name)
-        ok = {e["regel"]: e["status"] for e in k.check_renovate(cfg, Dateien({"renovate.json": apply.renovate_json(cfg),
-                                                                               ".github/dependabot.yml": dep}))}
-        self.assertEqual(set(ok.values()), {k.BESTANDEN})
-        ohne_ignore = apply.dependabot_yml({"dependabot": cfg["dependabot"]})
-        schlecht = {e["regel"]: e["status"] for e in k.check_renovate(cfg, Dateien({".github/dependabot.yml": ohne_ignore}))}
-        self.assertEqual(set(schlecht.values()), {k.NICHT}, "composer ohne «ignore» → doppelte PRs")
-        # #147: ohne composer/npm in dependabot.yml (Paketdatei fehlt noch) gibt es keine doppelten PRs
-        nur_actions = apply.dependabot_yml({**cfg, "dependabot": {"oekosysteme": ["github-actions"]}})
-        self.assertNotIn("composer", nur_actions)
-        regel = {e["regel"]: e for e in k.check_renovate(cfg, Dateien({"renovate.json": apply.renovate_json(cfg),
-                                                                       ".github/dependabot.yml": nur_actions}))}
-        self.assertEqual(regel["Dependabot nimmt interne Pakete aus"]["status"], k.BESTANDEN)
-        self.assertIn("nicht anwendbar", regel["Dependabot nimmt interne Pakete aus"]["hinweis"])
-        self.assertEqual(k.check_renovate({}, Dateien({})), [], "ohne [renovate] keine Prüfung")
-        ids = {p["id"] for p in von_hand.liste(cfg, "o/r", True, alle=True)}
-        self.assertIn("renovate_app", ids)
-        self.assertNotIn("renovate_app", {p["id"] for p in von_hand.liste({}, "o/r", True, alle=True)})
+        alt = ('[a]\nx = 1\n\n[renovate]\n# Text\npakete = []   # z. B. ["a/b"]\nintervall = "weekly"\n\n'
+               '# --- Nächster Block ---\n# gehört zu b\n[b]\ny = 2\n')
+        self.assertEqual(apply.renovate_abschnitt_entfernen(alt),
+                         ("[a]\nx = 1\n\n# --- Nächster Block ---\n# gehört zu b\n[b]\ny = 2\n", True))
+        self.assertEqual(apply.renovate_abschnitt_entfernen('[renovate]\npakete = []\n'), ("", True), "am Dateiende")
+        belegt = alt.replace("pakete = []", 'pakete = ["a/b"]')
+        self.assertEqual(apply.renovate_abschnitt_entfernen(belegt), (belegt, False), "mit Paketen: nur melden")
 
     def test_start_bestehende_ci_und_release(self):
         import start
@@ -3317,6 +3294,26 @@ class Ziel(unittest.TestCase):
         self.apply()
         for rel in (".github/workflows/geschuetzte-pfade.yml", ".github/blueprint/geschuetzte_pfade.py"):
             self.assertTrue((self.root / rel).exists(), f"{rel}: eingeschaltet")
+
+    def test_renovate_beim_update(self):
+        """#223: Update entfernt den leeren Abschnitt [renovate]; eine erzeugte renovate.json ist Ballast."""
+        import apply
+        self.start("web")
+        self.apply()
+        cfg_path = self.root / ".github" / "blueprint.toml"
+        cfg_path.write_text(cfg_path.read_text(encoding="utf-8").replace(
+            "[copilot]\n", '[renovate]\npakete = []\nintervall = "weekly"\n\n[copilot]\n', 1), encoding="utf-8")
+        self.assertIn("renovate", config(self.root))
+        datei = self.root / "renovate.json"
+        datei.write_text('{"description": "eigene Einstellungen"}\n', encoding="utf-8")
+        self.assertEqual(apply.entfallene_renovate_datei(self.root), [], "eigene Datei des Projekts bleibt")
+        datei.write_text('{"description": "GitHub-Blueprint, [renovate] in .github/blueprint.toml: nur interne Pakete"}\n', encoding="utf-8")
+        r = self.apply("--aktualisieren")
+        self.assertIn("leerer Abschnitt [renovate] entfernt", r.stdout)
+        self.assertIn("renovate.json – Renovate entfällt", r.stdout)
+        self.assertTrue(datei.exists(), "ohne --aufraeumen nur gemeldet")
+        self.assertNotIn("renovate", config(self.root))
+        self.assertNotIn("[renovate] entfernt", self.apply("--aktualisieren").stdout)
 
     def test_pages_ordner_docs(self):
         """#221: «docs» und der Wurzelordner werden nie veröffentlicht; die alte Vorgabe wird umgestellt, wenn Pages aus ist."""

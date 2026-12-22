@@ -28,9 +28,10 @@ Vorabversion 0.16.0-beta.2; die Projekte erhalten die Korrekturen mit der finale
 | #220  | Eintrag `codeql-erweitert.yml` in `eigene_dateien` entfernen (Architektur, Connectors, Core, Glossary, Registry), zusammen mit dem Update auf 0.16.0                                                              | Offen   |
 | #221  | «docs» und Wurzelordner werden nie veröffentlicht, alte Vorgabe wird umgestellt, begründete Ausnahme                                                                                                              | Im Test |
 
-- #223 wartet, bis Ident, Glossary und Registry von Renovate auf Dependabot umgestellt sind. Dabei klären: bildet der
-  Blueprint `exclude-patterns` und eine Ausnahme von der Wartezeit in `dependabot.yml` ab? Vorlage: EduKSX-Ident, PR 123.
-  Status: Offen.
+- #223 (0.16.0-beta.4): Renovate entfernt; am 22.12. nennt kein Projekt mehr Pakete in `[renovate]`. Status: Im Test.
+  Renovate-App in GitHub deinstallieren (von Hand). Status: Offen.
+- Eigene Pakete ohne Wartezeit und als eigener Pull Request (`exclude`, `exclude-patterns`) bildet der Blueprint nicht ab;
+  Ident, Glossary und Registry haben es von Hand in `dependabot.yml`. Das Update fasst diese Datei nicht an. Status: Offen.
 
 ## Nachtrag 22.12.2026 – Ablauf-Doku beim Update (#217)
 

@@ -22,6 +22,14 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
     MCP-Server stehen mit fester Version in `.github/blueprint/werkzeuge.toml` oder `[agenten] werkzeuge_zusatz`; das
     Ruleset für geschützte Pfade ist aktiv, wenn die Bestätigung eingeschaltet ist
 
+### Entfernt
+
+- **Renovate (#223):** Der Abschnitt `[renovate]` (#129), die Erzeugung von `renovate.json`, die Ausnahme in
+  `dependabot.yml`, die Konformitätsprüfung und der Punkt «Renovate-App» entfallen. Dependabot schlägt auch interne Pakete
+  aus einem Paketregister vor. Das Update entfernt den leeren Abschnitt aus `.github/blueprint.toml`; nennt er noch
+  Pakete, meldet ihn «Konformität prüfen». Eine vom Blueprint erzeugte `renovate.json` gilt als Ballast. Vorabversion
+  0.16.0-beta.4.
+
 ### Behoben
 
 - **Test ausrollen scheiterte mit HTTP 403 (#222):** `test-ausrollen.yml` ruft Komodo neu mit der Kennung

@@ -60,7 +60,7 @@ KIND_LABELS = [
     ("doku", "0075ca", "Dokumentation"),
     ("sicherheit", "b60205", "Sicherheit und Datenschutz"),
     ("duplikat", "cfd3d7", "Gibt es schon"),
-    ("abhaengigkeiten", "0366d6", "Aktualisierung von Abhängigkeiten (Dependabot, Renovate, Pakete aus Releases)"),
+    ("abhaengigkeiten", "0366d6", "Aktualisierung von Abhängigkeiten (Dependabot, Pakete aus Releases)"),
     ("wird nicht umgesetzt", "ffffff", "Bewusst abgelehnt"),
     ("blueprint", "c2e0c6", "Abweichung von den Blueprint-Vorgaben (Workflow «Konformität prüfen»)"),
 ]
@@ -209,62 +209,13 @@ def dependabot_yml(cfg: dict, root: Path | None = None, rep=None) -> str:
         lines += ["    groups:", f"      {eco.replace('-', '_')}:", '        patterns: ["*"]']
         if d.get("commit_praefix"):
             lines += ["    commit-message:", f'      prefix: "{d["commit_praefix"]}"']
-        intern = renovate_pakete(cfg)
         if eco == "npm":                                 # «Pakete aus Releases» schlägt diese Pakete vor (#188)
-            intern = intern + [p["name"] for p in cfg.get("paket_releases", {}).get("pakete", [])
-                               if p.get("name") and p["name"] not in intern]
-        if intern and eco != "github-actions":           # Renovate übernimmt diese Pakete (#129)
-            lines += ["    ignore:", *[f'      - dependency-name: "{p}"' for p in intern]]
+            eigene = dict.fromkeys(p["name"] for p in cfg.get("paket_releases", {}).get("pakete", []) if p.get("name"))
+            if eigene:
+                lines += ["    ignore:", *[f'      - dependency-name: "{p}"' for p in eigene]]
     return "\n".join(lines) + "\n"
 
 
-RENOVATE_ZEITPLAN = {"daily": "before 6am", "weekly": "before 6am on monday",
-                     "monthly": "before 6am on the first day of the month"}
-
-
-def renovate_pakete(cfg: dict) -> list[str]:
-    """Interne Pakete, die Renovate statt Dependabot vorschlägt ([renovate] pakete, #129)."""
-    return [str(p).strip() for p in cfg.get("renovate", {}).get("pakete", []) if str(p).strip()]
-
-
-def renovate_json(cfg: dict) -> str:
-    """renovate.json: nur die genannten Pakete, Label «abhaengigkeiten», kein Automerge, Version in der Paketdatei
-    mitziehen (rangeStrategy bump), ohne Dependency Dashboard (#129)."""
-    r = cfg.get("renovate", {})
-    zeitplan = RENOVATE_ZEITPLAN.get(str(r.get("intervall", "weekly")), RENOVATE_ZEITPLAN["weekly"])
-    daten = {
-        "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-        "description": "GitHub-Blueprint, [renovate] in .github/blueprint.toml: nur interne Pakete; alles andere macht Dependabot",
-        "labels": ["abhaengigkeiten"],
-        "automerge": False,
-        "rangeStrategy": "bump",
-        "dependencyDashboard": False,
-        "timezone": "Europe/Zurich",
-        "schedule": [zeitplan],
-        "packageRules": [
-            {"description": "Alles ausser den internen Paketen bleibt bei Dependabot", "matchPackageNames": ["*"],
-             "enabled": False},
-            {"description": "Interne Pakete", "matchPackageNames": renovate_pakete(cfg), "enabled": True},
-        ],
-    }
-    return json_prettier(daten) + "\n"
-
-
-def json_prettier(wert, einzug: int = 0, spalte: int = 0) -> str:
-    """JSON wie Prettier (Breite 80): Objekte ausgeklappt, Listen aus einfachen Werten auf einer Zeile, wenn sie passen."""
-    pad = " " * einzug
-    if isinstance(wert, dict):
-        teile = [f'{pad}  {json.dumps(k, ensure_ascii=False)}: '
-                 + json_prettier(v, einzug + 2, einzug + 4 + len(json.dumps(k, ensure_ascii=False))) for k, v in wert.items()]
-        return "{\n" + ",\n".join(teile) + f"\n{pad}}}" if teile else "{}"
-    if isinstance(wert, list):
-        if all(not isinstance(x, (dict, list)) for x in wert):
-            kurz = "[" + ", ".join(json.dumps(x, ensure_ascii=False) for x in wert) + "]"
-            if spalte + len(kurz) + 1 <= 80:
-                return kurz
-        teile = [f"{pad}  " + json_prettier(x, einzug + 2, einzug + 2) for x in wert]
-        return "[\n" + ",\n".join(teile) + f"\n{pad}]" if teile else "[]"
-    return json.dumps(wert, ensure_ascii=False)
 AGENTS_START, AGENTS_END = "<!-- blueprint:github-ablauf -->", "<!-- /blueprint:github-ablauf -->"
 
 
@@ -368,6 +319,14 @@ def entfallene_agenten(root: Path) -> list[tuple[str, str]]:
         out.append((rel, f"Rolle entfällt – jetzt Skill «{ersatz}»" if ersatz else
                     "Rolle entfällt – den Code schreibt der Hauptchat"))
     return out
+
+
+def entfallene_renovate_datei(root: Path) -> list[tuple[str, str]]:
+    """Vom Blueprint bis 0.15 erzeugte renovate.json (#223) → [(Pfad, Grund)]; eine eigene Datei des Projekts bleibt."""
+    path = root / "renovate.json"
+    if not path.is_file() or "GitHub-Blueprint, [renovate]" not in path.read_text(encoding="utf-8"):
+        return []
+    return [("renovate.json", "Renovate entfällt – Dependabot schlägt auch interne Pakete vor")]
 
 
 def architektur_repo(cfg: dict) -> str:
@@ -1064,8 +1023,6 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
     items = [(src, dst, cond, None) for src, dst, cond in FILES]
     if cfg.get("dependabot", {}).get("oekosysteme", ["github-actions"]):
         items.append(("(erzeugt)", ".github/dependabot.yml", None, dependabot_yml(cfg, root, rep)))
-    if renovate_pakete(cfg):
-        items.append(("(erzeugt)", "renovate.json", None, renovate_json(cfg)))
     for src, dst, cond, generated in items:
         if cond and cond not in extras:
             continue
@@ -1090,12 +1047,6 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
         target = root / dst
         if exists(dst):
             if target.read_text(encoding="utf-8") == content:
-                continue
-            if dst == ".github/dependabot.yml" and renovate_pakete(cfg) and target.read_text(encoding="utf-8") == \
-                    dependabot_yml({k: v for k, v in cfg.items() if k != "renovate"}, root):
-                rep.do(f"Datei {dst}: interne Pakete für Renovate ausgenommen (#129)")   # unverändert erzeugt
-                if not rep.dry:
-                    target.write_text(content, encoding="utf-8")
                 continue
             if update and not force and src.startswith("workflows/"):
                 alt = target.read_text(encoding="utf-8")
@@ -1672,6 +1623,28 @@ def pages_vorgabe_umstellen(text: str) -> tuple[str, bool]:
     return start.set_value(text, "pages", "ordner", "site"), True
 
 
+def renovate_abschnitt_entfernen(text: str) -> tuple[str, bool]:
+    """Entfallenen Abschnitt [renovate] ohne Pakete entfernen (#223). Nennt er Pakete, bleibt er stehen, und die Konformität
+    meldet ihn: Zuerst müssen die Pakete über Dependabot kommen."""
+    vorher = tomllib.loads(text)
+    if "renovate" not in vorher or vorher["renovate"].get("pakete"):
+        return text, False
+    zeilen = text.splitlines(keepends=True)
+    start_ = next((i for i, z in enumerate(zeilen) if re.match(r"\[renovate\]\s*(#.*)?$", z)), None)
+    if start_ is None:
+        return text, False
+    ende = next((i for i in range(start_ + 1, len(zeilen)) if re.match(r"(#~\s*)?\[", zeilen[i])), len(zeilen))
+    # Kommentare nach dem letzten Wert und einer Leerzeile gehören zum nächsten Abschnitt
+    letzte = max((i for i in range(start_, ende) if zeilen[i].strip() and not zeilen[i].startswith("#")), default=start_)
+    ende = next((i + 1 for i in range(letzte + 1, ende) if not zeilen[i].strip()), ende)
+    neu = "".join(zeilen[:start_] + zeilen[ende:])
+    try:
+        gleich = tomllib.loads(neu) == {k: v for k, v in vorher.items() if k != "renovate"}
+    except tomllib.TOMLDecodeError:
+        gleich = False
+    return (neu, True) if gleich else (text, False)
+
+
 def migrate(config_path: Path, rep: Report) -> str | None:
     """Konfiguration des Projekts um neue Abschnitte und Schlüssel der Vorlage ergänzen (nur mit --aktualisieren).
     → ergänzter Text (auch im Probelauf, damit er dieselben Abbrüche meldet wie der echte Lauf, #83) bzw. None."""
@@ -1679,14 +1652,17 @@ def migrate(config_path: Path, rep: Report) -> str | None:
         return None
     alt = config_path.read_text(encoding="utf-8")
     basis_text, umgestellt = pages_vorgabe_umstellen(alt)
+    basis_text, ohne_renovate = renovate_abschnitt_entfernen(basis_text)
     neu, added = migrate_config(basis_text, (SOURCE / ".github" / "blueprint.toml").read_text(encoding="utf-8"))
     if umgestellt:
         rep.do(".github/blueprint.toml: [pages] ordner von «docs» auf «site» gestellt (alte Vorgabe, Pages ist aus; «docs» "
                "würde interne Doku veröffentlichen, #221)")
+    if ohne_renovate:
+        rep.do(".github/blueprint.toml: leerer Abschnitt [renovate] entfernt (entfallen, #223)")
     if added:
         rep.do(f".github/blueprint.toml: {len(added)} neue Einstellung(en) mit Vorgabewert ergänzt ({', '.join(added[:8])}"
                + (f" … +{len(added) - 8}" if len(added) > 8 else "") + ")")
-    if not added and not umgestellt:
+    if not added and not umgestellt and not ohne_renovate:
         return None
     if not rep.dry:
         config_path.write_text(neu, encoding="utf-8")
@@ -1716,7 +1692,7 @@ def config_template() -> str:
 
 def remove_ballast(cfg: dict, root: Path, rep: Report, do_it: bool, confirmed: bool) -> set[str]:
     """Ballast im Ziel melden; mit --aufraeumen nach Bestätigung entfernen (git rm). → entfernte Pfade."""
-    found = manifest.ballast(root, cfg) + entfallene_agenten(root)
+    found = manifest.ballast(root, cfg) + entfallene_agenten(root) + entfallene_renovate_datei(root)
     if not found:
         return set()
     if not do_it:

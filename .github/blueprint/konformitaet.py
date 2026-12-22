@@ -345,37 +345,6 @@ def check_kurztext(meilensteine: list[dict]) -> dict:
     return _result("Issues und Meilensteine", regel, BESTANDEN, ", ".join(f"«{t}»" for t in offen[:3]))
 
 
-def check_renovate(cfg: dict, files) -> list[dict]:
-    """Renovate für interne Pakete (#129): renovate.json nennt jedes Paket, dependabot.yml nimmt es aus."""
-    pakete = [str(p).strip() for p in cfg.get("renovate", {}).get("pakete", []) if str(p).strip()]
-    if not pakete:
-        return []
-    g = "Abhängigkeiten"
-    text = files.read("renovate.json") or files.read(".github/renovate.json")
-    try:
-        daten = json.loads(text) if text else None
-    except json.JSONDecodeError:
-        daten = None
-    genannt = {n for r in (daten or {}).get("packageRules", []) if r.get("enabled", True)
-               for n in r.get("matchPackageNames", [])}
-    fehlt = [p for p in pakete if p not in genannt]
-    out = [_result(g, "Renovate für interne Pakete", NICHT if daten is None or fehlt else BESTANDEN,
-                   "renovate.json fehlt oder ist ungültig – apply.py anwenden" if daten is None else
-                   ("nicht in renovate.json: " + ", ".join(fehlt)) if fehlt else ", ".join(pakete))]
-    dep = files.read(".github/dependabot.yml") or ""
-    # Nur Ökosysteme ausser github-actions können interne Pakete vorschlagen; ohne sie gibt es keine doppelten PRs (#147)
-    oeko = [o for o in re.findall(r'package-ecosystem:\s*["\']?([\w-]+)', dep) if o != "github-actions"]
-    doppelt = [p for p in pakete if f'dependency-name: "{p}"' not in dep and f"dependency-name: {p}" not in dep]
-    if dep and not oeko:
-        out.append(_result(g, "Dependabot nimmt interne Pakete aus", BESTANDEN,
-                           "nicht anwendbar – Dependabot hat (noch) kein Paket-Ökosystem"))
-        return out
-    out.append(_result(g, "Dependabot nimmt interne Pakete aus", NICHT if dep and doppelt else BESTANDEN,
-                       ("ohne «ignore» in .github/dependabot.yml: " + ", ".join(doppelt) + " – doppelte PRs") if dep and doppelt
-                       else ""))
-    return out
-
-
 def check_versioning(cfg: dict, files) -> list[dict]:
     g = "Versionierung"
     v = cfg.get("versionierung", {})
@@ -645,6 +614,10 @@ def schema_befunde(cfg: dict, vorlage: str) -> list[str]:
         werte = {}
     out = []
     for abschnitt, inhalt in cfg.items():
+        if abschnitt == "renovate" and abschnitt not in schema:      # entfallen (#223); leer steht er noch in Projekten
+            if isinstance(inhalt, dict) and inhalt.get("pakete"):
+                out.append("[renovate] ist entfallen – Pakete über Dependabot vorschlagen lassen und den Abschnitt entfernen")
+            continue
         if abschnitt not in schema:
             tipp = difflib.get_close_matches(abschnitt, list(schema), 1, 0.75)
             out.append(f"[{abschnitt}] ist unbekannt" + (f" – gemeint [{tipp[0]}]?" if tipp else ""))
@@ -1085,7 +1058,7 @@ def run_checks(files, repo: str, blueprint_version: str = "", use_github: bool =
     base = check_blueprint(cfg, files, public, blueprint_version)
     cfg = cfg or {}
     return (check_about(cfg, info, repo) + check_documents(cfg, files, public, info) + check_issues(cfg, files, gh_)
-            + check_versioning(cfg, files) + check_renovate(cfg, files) + check_releases(files, info, gh_) + check_environments(cfg, gh_) + check_schutz(cfg, gh_)
+            + check_versioning(cfg, files) + check_releases(files, info, gh_) + check_environments(cfg, gh_) + check_schutz(cfg, gh_)
             + check_pages(cfg, info, gh_) + check_von_hand(cfg, repo, public) + check_handover(cfg, files)
             + [check_ki_workflows(files), check_werkzeuge(cfg, files)]
             + check_sitemap(cfg, files) + check_pflichtseiten(cfg, files) + base)
