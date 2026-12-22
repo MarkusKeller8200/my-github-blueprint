@@ -5,6 +5,14 @@ Stand: **2026-12-20 (14:45)** – finale Version 0.15.0 «CI sparsam und Abschlu
 `release.yml` den nächsten Meilenstein an; dessen Titel braucht einen Kurztext (M2).
 Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach wird er geschlossen.
 
+## Nachtrag 22.12.2026 – Ablauf-Doku beim Update (#217)
+
+- Ursache: Vorlagen entstanden nur beim ersten Anwenden, Updates meldeten Abweichungen bloss als Hinweis. Behoben für
+  `docs/GITHUB-ABLAUF.md` und den Skill `github-ablauf` in 0.16.0-beta.1. Status: Im Test.
+- Die Projekte erhalten die Korrektur mit der finalen Version 0.16.0 (Kanal «stabil»). Probelauf vom 22.12.: Die Datei
+  wird ersetzt in Architektur, Ident und UI; Konflikt wegen eigener Projekttexte in Connectors, Connectors-Client,
+  Core, Glossary, Registry, Operation und markussxch. Dort von Hand zusammenführen. Status: Offen.
+
 ## Nachtrag 20.12.2026 – Version 0.15.0
 
 - Inhalt (alle Status: Erledigt): CI sparsam Stufe 1–3 (#201–#203), Auflagen-Register und «vermarkten» (#199),

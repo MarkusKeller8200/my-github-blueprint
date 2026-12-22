@@ -6,6 +6,15 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+### Behoben
+
+- **Ablauf-Doku kommt beim Update mit (#217):** `docs/GITHUB-ABLAUF.md` und der Skill `github-ablauf` entstanden bisher
+  nur beim ersten Anwenden; jeder spätere Update-PR nannte die Abweichung bloss als Hinweis. Neu führt
+  `apply.py --aktualisieren` beide wie die Laufzeitdateien nach, mit Prüfsumme in `.github/blueprint/DATEIEN`: Hat das
+  Projekt die Datei nicht angepasst, wird sie ersetzt. Hat es sie angepasst, bleibt sie stehen und steht im Update-PR als
+  Konflikt, bis sie zusammengeführt und in `[aktualisieren] eigene_dateien` eingetragen ist. Projekte ohne Prüfsumme:
+  Verglichen wird mit allen früheren Ständen der Vorlage. Vorabversion 0.16.0-beta.1.
+
 ## [0.15.0] – 2026-12-20
 
 **In Kürze:** CI-Läufe sind deutlich sparsamer, ohne dass vor dem Merge weniger geprüft wird. Die Regeln zum Abschluss

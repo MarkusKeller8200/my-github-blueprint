@@ -3059,6 +3059,61 @@ class Ziel(unittest.TestCase):
         pruef.write_bytes(pruef.read_bytes().replace(b"\n", b"\r\n"))
         self.assertNotIn("Konflikt: .github/blueprint/konformitaet.py", self.apply("--aktualisieren").stdout)
 
+    def test_gefuehrte_vorlagen(self):
+        """#217: GITHUB-ABLAUF.md und Skill github-ablauf kommen beim Update nach; Anpassungen bleiben als Konflikt."""
+        import apply as a
+        self.start("web")
+        self.apply()
+        dfile = self.root / ".github" / "blueprint" / "DATEIEN"
+        cfg_path = self.root / ".github" / "blueprint.toml"
+        lesen = lambda: a.dateien_lesen(dfile.read_text(encoding="utf-8"))
+        ziele = {src: dst for src, dst, _ in a.FILES if src in a.GEFUEHRTE_VORLAGEN}
+        self.assertEqual(set(ziele), set(a.GEFUEHRTE_VORLAGEN))
+        for src, rel in ziele.items():
+            with self.subTest(datei=rel):
+                datei = self.root / rel
+                neu = datei.read_text(encoding="utf-8")
+                self.assertEqual(lesen()[rel], (a.pruefsumme(neu.encode("utf-8")), "ok"))
+                # unveränderter früherer Stand (Prüfsumme passt), auch mit CRLF: ersetzen
+                alt = neu + "\nfrüherer Stand\n"
+                dfile.write_text(a.dateien_text({**lesen(), rel: (a.pruefsumme(alt.encode("utf-8")), "ok")}), encoding="utf-8")
+                datei.write_bytes(alt.replace("\n", "\r\n").encode("utf-8"))
+                self.assertIn(f"{rel} weicht vom Blueprint ab", self.apply().stdout, "ohne --aktualisieren nur melden")
+                self.assertIn("früherer Stand", datei.read_text(encoding="utf-8"))
+                self.assertIn(f"Datei {rel} aktualisiert", self.apply("--aktualisieren").stdout)
+                self.assertEqual(datei.read_text(encoding="utf-8"), neu)
+                self.assertEqual(lesen()[rel][1], "ok")
+                # im Projekt angepasst: Konflikt, bleibt offen, bis entschieden
+                datei.write_text(neu + "\nProjekttext\n", encoding="utf-8")
+                for _ in range(2):
+                    self.assertIn(f"Konflikt: {rel} wurde im Projekt angepasst", self.apply("--aktualisieren").stdout)
+                    self.assertIn("Projekttext", datei.read_text(encoding="utf-8"))
+                    self.assertEqual(lesen()[rel][1], "offen")
+                vorher = cfg_path.read_text(encoding="utf-8")
+                cfg_path.write_text(vorher.replace("eigene_dateien = []", f'eigene_dateien = ["{rel}"]'), encoding="utf-8")
+                r = self.apply("--aktualisieren")
+                self.assertNotIn("Konflikt:", r.stdout)
+                self.assertIn(f"{rel} ist eine eigene Datei", r.stdout)
+                self.assertEqual(lesen()[rel][1], "eigen")
+                cfg_path.write_text(vorher, encoding="utf-8")
+                datei.unlink()                                             # Vorlage soll gelten: löschen und neu anlegen
+                self.apply("--aktualisieren")
+                self.assertEqual((datei.read_text(encoding="utf-8"), lesen()[rel][1]), (neu, "ok"))
+
+    def test_gefuehrte_vorlage_ohne_eintrag(self):
+        """#217: Projekt ohne Eintrag in DATEIEN – ein früherer Stand der Vorlage aus der Git-Historie gilt als unverändert."""
+        from unittest import mock
+        import apply as a
+        src = dst = "docs/GITHUB-ABLAUF.md"
+        vorlage = b"# Ablauf {{name}}\n\nfrueher\n"
+        antwort = lambda cmd, **_: subprocess.CompletedProcess(
+            cmd, 0, "c1\nc2\n" if "log" in cmd else (b"{{gibt_es_nicht_mehr}}\n" if cmd[-1].startswith("c1:") else vorlage))
+        with mock.patch.object(a.subprocess, "run", side_effect=antwort):
+            pruefe = lambda text: a.vorlage_unveraendert(src, {"name": "Test"}, dst, text, {})
+            self.assertTrue(pruefe(b"# Ablauf Test\n\nfrueher\n"))
+            self.assertTrue(pruefe(b"# Ablauf Test\r\n\r\nfrueher\r\n"), "nur Zeilenenden anders")
+            self.assertFalse(pruefe(b"# Ablauf Test\n\nfrueher, angepasst\n"))
+
 
 class Vorlagenkopie(unittest.TestCase):
     """«Use this template»: ganze Kopie des Blueprints → nach --aufraeumen nur noch, was das Projekt braucht."""

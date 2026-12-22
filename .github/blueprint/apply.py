@@ -12,7 +12,8 @@ Ins Ziel kommt nur, was das Projekt braucht (manifest.toml): die Laufzeitdateien
 und die aus .github/blueprint/templates erzeugten Dateien. Werkzeuge für die Einrichtung (apply.py, start.py,
 Vorlagen …) und Dateien des Blueprints selbst bleiben hier. Ballast im Ziel – etwa nach «Use this template» – wird
 gemeldet und mit --aufraeumen nach ausdrücklicher Bestätigung entfernt (git rm, über den Verlauf wiederherstellbar).
-Bestehende Dateien werden NIE überschrieben (ausser --ueberschreiben bzw. --aktualisieren für Laufzeitdateien).
+Bestehende Dateien werden NIE überschrieben (ausser --ueberschreiben bzw. --aktualisieren für Laufzeitdateien
+und die geführten Vorlagen, GEFUEHRTE_VORLAGEN).
 AGENTS.md erhält den Abschnitt «GitHub-Ablauf» zwischen Markierungen (wird beim erneuten Anwenden aktualisiert).
 GitHub (über die gh-CLI): Labels, Meilensteine, Admin-Issue, Repository-Einstellungen; GitHub-Standard-Labels nur
 entfernen, wenn eingeschaltet (es werden nie Issues gelöscht).
@@ -147,6 +148,10 @@ FILES = [
     ("docs/unterstuetzen-github-sponsors.svg", "docs/unterstuetzen-github-sponsors.svg", "sponsor:github"),
     ("docs/unterstuetzen-ko-fi.svg", "docs/unterstuetzen-ko-fi.svg", "sponsor:ko_fi"),
 ]
+# Vorlagen, die der Blueprint im Projekt führt (#217): --aktualisieren ersetzt sie wie die Laufzeitdateien, solange das
+# Projekt sie nicht angepasst hat; sonst Konflikt bzw. [aktualisieren] eigene_dateien. Alle anderen Vorlagen entstehen
+# einmal und gehören danach dem Projekt.
+GEFUEHRTE_VORLAGEN = ("docs/GITHUB-ABLAUF.md", "skills/github-ablauf/SKILL.md")
 # Projektseite (#169): Link zur Unterseite «Repository-Einstellungen», die pages.yml bei jedem Deploy erzeugt
 SEITE_ANKER = '/blob/main/CHANGELOG.md">Änderungen<small>CHANGELOG</small></a></li>\n'
 SEITE_EINSTELLUNGEN_LINK = ('    <li><a href="einstellungen.html">Repository-Einstellungen<small>Vorgaben des Blueprints, '
@@ -940,6 +945,71 @@ def fruehere_vorlagen(src: str, ctx: dict[str, str], dst: str) -> list[str]:
     return out
 
 
+def vorlage_unveraendert(src: str, ctx: dict[str, str], dst: str, inhalt: bytes,
+                         bisher: dict[str, tuple[str, str]]) -> bool:
+    """Wurde eine geführte Vorlage im Projekt nicht angepasst (#217)? Zuerst über die Prüfsumme in DATEIEN; ohne Eintrag
+    (Projekte vor #217), wenn die Datei einem früheren Stand der Vorlage entspricht, erzeugt mit der heutigen
+    Konfiguration. Ohne Git-Historie: False – lieber ein Konflikt als eine überschriebene Anpassung."""
+    summe = bisher.get(dst, ("-",))[0]
+    if summe != "-":
+        return pruefsumme(inhalt) == summe
+    rel = (TEMPLATES / src).relative_to(SOURCE).as_posix()
+    r = subprocess.run(["git", "-C", str(SOURCE), "log", "--all", "--format=%H", "--", rel],
+                       capture_output=True, text=True, encoding="utf-8")
+    for commit in r.stdout.split() if r.returncode == 0 else []:
+        alt = blueprint_datei(commit, rel)
+        if alt is None:
+            continue
+        try:
+            erzeugt = formatieren.datei(dst, render(alt.decode("utf-8").replace("\r\n", "\n"), ctx))
+        except KeyError:                             # Platzhalter von damals gibt es nicht mehr
+            continue
+        if _gleich(erzeugt.encode("utf-8"), inhalt):
+            return True
+    return False
+
+
+def gefuehrte_vorlage(cfg: dict, src: str, dst: str, content: str, root: Path, ctx: dict[str, str], rep: Report,
+                      vorhanden: bool, update: bool, force: bool, diff: bool) -> None:
+    """Eine Vorlage aus GEFUEHRTE_VORLAGEN anlegen bzw. nachführen und ihren Stand für DATEIEN festhalten (#217)."""
+    if getattr(rep, "dateien", None) is None:
+        rep.dateien = {}
+    target = root / dst
+    neu = (pruefsumme(content.encode("utf-8")), "ok")
+    if vorhanden and not force:
+        inhalt = target.read_bytes()
+        if _gleich(inhalt, content.encode("utf-8")):
+            rep.dateien[dst] = neu
+            return
+        bisher = dateien_lesen((root / DATEIEN).read_text(encoding="utf-8") if (root / DATEIEN).exists() else "")
+        original = vorlage_unveraendert(src, ctx, dst, inhalt, bisher)
+        summe = bisher.get(dst, ("-",))[0]
+        if summe == "-" and original:
+            summe = pruefsumme(inhalt)
+        zahl, text = unterschied(inhalt.decode("utf-8"), content, dst, diff)
+        eigen = dst in (cfg.get("aktualisieren", {}).get("eigene_dateien", []) or [])
+        if eigen or not update or not original:
+            rep.dateien[dst] = (summe, "eigen" if eigen else "offen")
+            if eigen:
+                rep.warn(f"{dst} ist eine eigene Datei ([aktualisieren] eigene_dateien) – nicht ersetzt ({zahl})")
+            elif not update:
+                rep.warn(f"{dst} weicht vom Blueprint ab ({zahl}) – nicht ersetzt (--aktualisieren)")
+            else:
+                rep.warn(f"Konflikt: {dst} wurde im Projekt angepasst – nicht ersetzt ({zahl}); Projekttext von Hand mit "
+                         "der Vorlage zusammenführen und die Datei in [aktualisieren] eigene_dateien eintragen, oder sie "
+                         "löschen und apply.py erneut ausführen (dann gilt die Vorlage)")
+            if text:
+                print(text)
+            return
+        rep.do(f"Datei {dst} aktualisiert ({_diffstat(target, _Inhalt(content.encode('utf-8')))})")
+    else:
+        rep.do(f"Datei {dst} {'überschrieben' if vorhanden else 'angelegt'}")
+    rep.dateien[dst] = neu
+    if not rep.dry:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+
+
 def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: bool, gone: set[str] | None = None,
                 diff: bool = False, update: bool = False) -> None:
     """Dateien aus den Vorlagen erzeugen. «gone» = Pfade, die gerade als Ballast entfernt werden (gelten als fehlend)."""
@@ -965,6 +1035,9 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
         if src.startswith("workflows/"):
             content = pins_einsetzen(content)
         content = formatieren.datei(dst, content)      # Tabellen nach dem Einsetzen ausrichten (Prettier/Oxfmt, #91)
+        if src in GEFUEHRTE_VORLAGEN:
+            gefuehrte_vorlage(cfg, src, dst, content, root, ctx, rep, exists(dst), update, force, diff)
+            continue
         target = root / dst
         if exists(dst):
             if target.read_text(encoding="utf-8") == content:
