@@ -5,6 +5,18 @@ Stand: **2026-12-20 (14:45)** – finale Version 0.15.0 «CI sparsam und Abschlu
 `release.yml` den nächsten Meilenstein an; dessen Titel braucht einen Kurztext (M2).
 Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach wird er geschlossen.
 
+## Offen bis zur finalen Version 0.16.0 (Stand 22.12.2026, 15:40)
+
+| Issue | Was fehlt                                                                                                 | Status |
+| ----- | --------------------------------------------------------------------------------------------------------- | ------ |
+| #217  | Testliste nach dem Update der Projekte, Konflikte bei `docs/GITHUB-ABLAUF.md` von Hand zusammenführen     | Offen  |
+| #219  | Update in einem Projekt; Punkt «Schutz der Pfade» bleibt offen, solange die Bestätigung ausgeschaltet ist | Offen  |
+| #220  | Eintrag in `eigene_dateien` in EduKSX-Core entfernen (Arbeit dort)                                        | Offen  |
+| #222  | `test-freigeben` in EduKSX-Registry nach dem Update grün                                                  | Offen  |
+
+Die letzten Punkte brauchen das Update der Projekte, dieses gibt es erst mit der finalen Version. Die Release-Regel verlangt
+aber einen leeren Meilenstein: Vor 0.16.0 entscheiden, wie diese Punkte geprüft werden.
+
 ## Nachtrag 22.12.2026 – KI-Regeln und geschützte Pfade (#219)
 
 Vorabversion 0.16.0-beta.3. Plan mit Status je Punkt: [`docs/plan/PLAN-219-KI-REGELN.md`](docs/plan/PLAN-219-KI-REGELN.md).
@@ -21,17 +33,17 @@ Vorabversion 0.16.0-beta.3. Plan mit Status je Punkt: [`docs/plan/PLAN-219-KI-RE
 
 Vorabversion 0.16.0-beta.2; die Projekte erhalten die Korrekturen mit der finalen 0.16.0 (Kanal «stabil»).
 
-| Issue | Inhalt                                                                                                                                                                                                            | Status  |
-| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| #222  | `test-ausrollen.yml` mit eigener Kennung. Beleg: Glossary ruft denselben Server mit Kennung auf (HTTP 200, 20.12.), Registry seit dem Baustein ohne (403). Letzter Testpunkt erst nach dem Update in der Registry | Im Test |
-| #220  | Angehobene Action ist keine Anpassung mehr. Probelauf mit dem Stand vor dem Update auf 0.15.0: kein Konflikt bei `codeql-erweitert.yml` in Architektur, Connectors, Glossary, Ident, Registry                     | Im Test |
-| #220  | Eintrag `codeql-erweitert.yml` in `eigene_dateien` entfernen (Architektur, Connectors, Core, Glossary, Registry), zusammen mit dem Update auf 0.16.0                                                              | Offen   |
-| #221  | «docs» und Wurzelordner werden nie veröffentlicht, alte Vorgabe wird umgestellt, begründete Ausnahme                                                                                                              | Im Test |
+| Issue | Inhalt                                                                                                                                                                                                            | Status   |
+| ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| #222  | `test-ausrollen.yml` mit eigener Kennung. Beleg: Glossary ruft denselben Server mit Kennung auf (HTTP 200, 20.12.), Registry seit dem Baustein ohne (403). Letzter Testpunkt erst nach dem Update in der Registry | Im Test  |
+| #220  | Angehobene Action ist keine Anpassung mehr. Probelauf mit dem Stand vor dem Update auf 0.15.0: kein Konflikt bei `codeql-erweitert.yml` in Architektur, Connectors, Glossary, Ident, Registry                     | Im Test  |
+| #220  | Eintrag `codeql-erweitert.yml` in `eigene_dateien` entfernen (Architektur, Connectors, Core, Glossary, Registry), zusammen mit dem Update auf 0.16.0                                                              | Offen    |
+| #221  | «docs» und Wurzelordner werden nie veröffentlicht, alte Vorgabe wird umgestellt, begründete Ausnahme                                                                                                              | Erledigt |
 
-- #223 (0.16.0-beta.4): Renovate entfernt; am 22.12. nennt kein Projekt mehr Pakete in `[renovate]`. Status: Im Test.
-  Renovate-App in GitHub deinstallieren (von Hand). Status: Offen.
+- #223 (0.16.0-beta.4): Renovate entfernt; am 22.12. nennt kein Projekt mehr Pakete in `[renovate]`, die
+  Renovate-App ist deinstalliert. Status: Erledigt.
 - Eigene Pakete ohne Wartezeit und als eigener Pull Request (`exclude`, `exclude-patterns`) bildet der Blueprint nicht ab;
-  Ident, Glossary und Registry haben es von Hand in `dependabot.yml`. Das Update fasst diese Datei nicht an. Status: Offen.
+  Ident, Glossary und Registry haben es von Hand in `dependabot.yml`. Das Update fasst diese Datei nicht an. Folge-Issue #227 (`triage`). Status: Offen.
 
 ## Nachtrag 22.12.2026 – Ablauf-Doku beim Update (#217)
 
