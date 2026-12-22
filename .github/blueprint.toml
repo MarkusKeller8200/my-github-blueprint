@@ -283,8 +283,8 @@ regeln = []                       # eigene Leitplanken für AGENTS.md, z. B. ["K
 architektur_repo = ""
 # Gemeinsame Skills (#167) aus einem anderen Repository, z. B. einer Registry: «owner/name» bzw. «owner/name@ref»
 # (Skills dort in .claude/skills/<name>/). Auswahl in skills_gemeinsam, leer = alle. apply.py und der Update-PR holen
-# den aktuellen Stand nach .claude/skills/; geändert werden sie nur in der Quelle. Der Skill «github-ablauf» mit den
-# Abläufen aus AGENTS.md kommt immer.
+# den aktuellen Stand nach .claude/skills/; geändert werden sie nur in der Quelle, Projektname und Datenschutzwerte
+# setzen sie auf dieses Projekt (#238). Der Skill «github-ablauf» mit den Abläufen aus AGENTS.md kommt immer.
 skills_quelle = ""
 skills_gemeinsam = []
 # Werkzeuge Dritter für Agenten (#219), zusätzlich zur Grundliste .github/blueprint/werkzeuge.toml:

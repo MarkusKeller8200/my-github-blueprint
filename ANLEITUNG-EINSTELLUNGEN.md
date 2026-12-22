@@ -62,6 +62,9 @@ nennt `apply.py` den direkten Link; steht es schon im Projekt, kommt kein Hinwei
    - Schritte aufgeführt – stimmen sie, den Workflow **ohne** Häkchen nochmals starten.
    - «Secret … fehlt» – Teil B prüfen (Name exakt?).
    - «admin_issue = 0» oder «Start-Checkliste» – zuerst lokal `apply.py --ziel ../projekt` ausführen.
+   - «API-Limit … erreicht» – das Limit gilt für das ganze Konto, auch für andere Werkzeuge mit demselben Konto. Ab dem
+     genannten Zeitpunkt den Workflow erneut starten, bei mehreren Projekten nacheinander.
+   - «Keine Einstellung geändert …» – nach einem Push ohne geänderte Einstellung; von Hand gestartet prüft er alles.
    - Fehler 403 / «Resource not accessible» – Token hat das Repository oder «Administration» nicht (Teil A).
 
 ## C2 · Meldung an den Blueprint (ab 0.8.0, freiwillig)
