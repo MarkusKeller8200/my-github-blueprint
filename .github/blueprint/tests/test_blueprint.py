@@ -2123,6 +2123,48 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(ns["senden"](url, b"{}", {"User-Agent": ns["KENNUNG"]}), (200, ""))
         self.assertEqual(ns["senden"](url, b"{}", {}), (403, "1010"), "so sah der Fehler in der Registry aus")
 
+    def test_test_ausrollen_ohne_weiterleitung(self):
+        """#230: Eine Weiterleitung gilt als Fehler, ihr Ziel wird nicht aufgerufen."""
+        import contextlib
+        import http.server
+        import io
+        import threading
+        text = (SOURCE / ".github" / "workflows" / "test-ausrollen.yml").read_text(encoding="utf-8")
+        code = text.split("<<'PY'\n", 1)[1].split("          PY\n", 1)[0]
+        ns: dict = {"__name__": "test"}
+        exec(compile("\n".join(z[10:] for z in code.splitlines()), "test-ausrollen", "exec"), ns)
+        aufrufe: list[str] = []
+
+        class Umleitung(http.server.BaseHTTPRequestHandler):
+            def do_POST(self):
+                self.rfile.read(int(self.headers["Content-Length"]))
+                aufrufe.append(f"POST {self.path}")
+                self.send_response(int(self.path.strip("/")))
+                self.send_header("Location", "/anmeldung")
+                self.end_headers()
+
+            def do_GET(self):
+                aufrufe.append(f"GET {self.path}")
+                self.send_response(200)
+                self.end_headers()
+
+            def log_message(self, *a):
+                pass
+        srv = http.server.HTTPServer(("127.0.0.1", 0), Umleitung)
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        for status in (301, 302, 303, 307, 308, 200, 204):
+            self.assertEqual(ns["senden"](f"http://127.0.0.1:{srv.server_port}/{status}", b"{}", {}), (status, ""))
+        self.assertEqual([a for a in aufrufe if a.startswith("GET")], [])
+
+        env = {"KOMODO_WEBHOOK_SECRET": "x", "KOMODO_URL": "https://komodo.example.ch", "KOMODO_TEST_STACKS": "app-test"}
+        aus = io.StringIO()
+        with contextlib.redirect_stdout(aus):
+            self.assertEqual(ns["main"](env, lambda *_: (302, "")), 1)
+            self.assertEqual(ns["main"](env, lambda *_: (204, "")), 0)
+        self.assertIn("✗ app-test: HTTP 302 (Weiterleitung, KOMODO_URL prüfen)", aus.getvalue())
+
     def test_codeql_standard_setup_erkennen(self):
         import ci_plan
         alt = {k: os.environ.get(k) for k in ("GITHUB_REPOSITORY", "BLUEPRINT_ADMIN_TOKEN")}

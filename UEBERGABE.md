@@ -7,12 +7,13 @@ Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach 
 
 ## Offen bis zur finalen Version 0.16.0 (Stand 22.12.2026, 15:40)
 
-| Issue | Was fehlt                                                                                                 | Status |
-| ----- | --------------------------------------------------------------------------------------------------------- | ------ |
-| #217  | Testliste nach dem Update der Projekte, Konflikte bei `docs/GITHUB-ABLAUF.md` von Hand zusammenführen     | Offen  |
-| #219  | Update in einem Projekt; Punkt «Schutz der Pfade» bleibt offen, solange die Bestätigung ausgeschaltet ist | Offen  |
-| #220  | Eintrag in `eigene_dateien` in EduKSX-Core entfernen (Arbeit dort)                                        | Offen  |
-| #222  | `test-freigeben` in EduKSX-Registry nach dem Update grün                                                  | Offen  |
+| Issue | Was fehlt                                                                                                 | Status  |
+| ----- | --------------------------------------------------------------------------------------------------------- | ------- |
+| #217  | Testliste nach dem Update der Projekte, Konflikte bei `docs/GITHUB-ABLAUF.md` von Hand zusammenführen     | Offen   |
+| #219  | Update in einem Projekt; Punkt «Schutz der Pfade» bleibt offen, solange die Bestätigung ausgeschaltet ist | Offen   |
+| #220  | Eintrag in `eigene_dateien` in EduKSX-Core entfernen (Arbeit dort)                                        | Offen   |
+| #230  | Weiterleitung beim Test-Ausrollen gilt nicht mehr als Erfolg (0.16.0-beta.5)                              | Im Test |
+| #222  | `test-freigeben` in EduKSX-Registry nach dem Update grün                                                  | Offen   |
 
 Die Punkte brauchen das Update in einem Projekt. Core, Registry und Operation stehen auf `kanal = "beta"` und erhalten es
 schon mit einer Vorabversion, die übrigen Projekte erst mit der finalen. Vor 0.16.0 also dort prüfen: #219 und #220 in Core,
