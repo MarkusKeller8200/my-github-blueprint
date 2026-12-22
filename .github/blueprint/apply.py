@@ -194,6 +194,15 @@ def vorhandene_oekosysteme(cfg: dict, root: Path | None) -> tuple[list[str], lis
     return keep, skip
 
 
+def eigene_pakete(cfg: dict, eco: str) -> list[str]:
+    """[dependabot] eigene_pakete, die zu diesem Ökosystem passen (#227): Composer «anbieter/paket», npm «@bereich/paket»
+    bzw. Name ohne «/», pip Name ohne «/»."""
+    passt = {"composer": lambda p: "/" in p and not p.startswith("@"), "npm": lambda p: p.startswith("@") or "/" not in p,
+             "pip": lambda p: "/" not in p}.get(eco)
+    namen = [str(p).strip() for p in cfg.get("dependabot", {}).get("eigene_pakete", []) or []]
+    return [p for p in dict.fromkeys(namen) if p and passt(p)] if passt else []
+
+
 def dependabot_yml(cfg: dict, root: Path | None = None, rep=None) -> str:
     d = cfg.get("dependabot", {})
     oeko, skip = vorhandene_oekosysteme(cfg, root)
@@ -204,9 +213,14 @@ def dependabot_yml(cfg: dict, root: Path | None = None, rep=None) -> str:
     for eco in oeko:
         lines += [f'  - package-ecosystem: "{eco}"', '    directory: "/"', "    schedule:", f'      interval: "{d.get("intervall", "weekly")}"',
                   "    labels:", '      - "abhaengigkeiten"']
+        eigene_liste = ", ".join(f'"{p}"' for p in eigene_pakete(cfg, eco))
         if int(d.get("cooldown_tage", 0)) > 0:
             lines += ["    cooldown:", f"      default-days: {int(d['cooldown_tage'])}"]
+            if eigene_liste:
+                lines.append(f"      exclude: [{eigene_liste}]")
         lines += ["    groups:", f"      {eco.replace('-', '_')}:", '        patterns: ["*"]']
+        if eigene_liste:                                 # ohne Gruppe: eigener Pull Request (#227)
+            lines.append(f"        exclude-patterns: [{eigene_liste}]")
         if d.get("commit_praefix"):
             lines += ["    commit-message:", f'      prefix: "{d["commit_praefix"]}"']
         if eco == "npm":                                 # «Pakete aus Releases» schlägt diese Pakete vor (#188)
@@ -1047,6 +1061,13 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
         target = root / dst
         if exists(dst):
             if target.read_text(encoding="utf-8") == content:
+                continue
+            if dst == ".github/dependabot.yml" and cfg.get("dependabot", {}).get("eigene_pakete") \
+                    and target.read_text(encoding="utf-8") == dependabot_yml(
+                        {**cfg, "dependabot": {**cfg["dependabot"], "eigene_pakete": []}}, root):
+                rep.do(f"Datei {dst}: eigene Pakete ohne Wartezeit und als eigener Pull Request (#227)")   # sonst unverändert
+                if not rep.dry:
+                    target.write_text(content, encoding="utf-8")
                 continue
             if update and not force and src.startswith("workflows/"):
                 alt = target.read_text(encoding="utf-8")

@@ -22,6 +22,10 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
     MCP-Server stehen mit fester Version in `.github/blueprint/werkzeuge.toml` oder `[agenten] werkzeuge_zusatz`; das
     Ruleset für geschützte Pfade ist aktiv, wenn die Bestätigung eingeschaltet ist
 
+- **Eigene Pakete in Dependabot (#227):** Mit `[dependabot] eigene_pakete`, z. B. `["eduksx/core"]`, kommen neue Versionen
+  dieser Pakete ohne Wartezeit und als eigener Pull Request. Eine unveränderte `dependabot.yml` führt `apply.py` nach, eine
+  angepasste bleibt stehen. Ohne Eintrag ändert sich nichts. Vorabversion 0.16.0-beta.6.
+
 ### Entfernt
 
 - **Renovate (#223):** Der Abschnitt `[renovate]` (#129), die Erzeugung von `renovate.json`, die Ausnahme in

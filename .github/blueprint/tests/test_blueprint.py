@@ -305,6 +305,23 @@ class Einzelteile(unittest.TestCase):
         belegt = alt.replace("pakete = []", 'pakete = ["a/b"]')
         self.assertEqual(apply.renovate_abschnitt_entfernen(belegt), (belegt, False), "mit Paketen: nur melden")
 
+    def test_dependabot_eigene_pakete(self):
+        """#227: eigene Pakete ohne Wartezeit und ausserhalb der Gruppe, nur im passenden Ökosystem."""
+        import apply
+        oeko = {"oekosysteme": ["github-actions", "composer", "npm", "docker"], "cooldown_tage": 5}
+        ohne = apply.dependabot_yml({"dependabot": oeko})
+        self.assertNotIn("exclude", ohne)
+        self.assertEqual(apply.dependabot_yml({"dependabot": {**oeko, "eigene_pakete": []}}), ohne)
+        mit = apply.dependabot_yml({"dependabot": {**oeko, "eigene_pakete": ["eduksx/core", "@eduksx/ui", "eduksx/core"]}})
+        block = {b.split('"', 2)[1]: b for b in mit.split("package-ecosystem: ")[1:]}
+        self.assertIn('      default-days: 5\n      exclude: ["eduksx/core"]\n', block["composer"])
+        self.assertIn('        patterns: ["*"]\n        exclude-patterns: ["eduksx/core"]\n', block["composer"])
+        self.assertEqual(block["npm"].count('["@eduksx/ui"]'), 2)
+        self.assertNotIn("exclude", block["github-actions"] + block["docker"])
+        ohne_wartezeit = apply.dependabot_yml({"dependabot": {**oeko, "cooldown_tage": 0, "eigene_pakete": ["eduksx/core"]}})
+        self.assertNotIn(" exclude:", ohne_wartezeit)
+        self.assertIn("exclude-patterns", ohne_wartezeit)
+
     def test_start_bestehende_ci_und_release(self):
         import start
         with tempfile.TemporaryDirectory() as tmp:
@@ -3336,6 +3353,26 @@ class Ziel(unittest.TestCase):
         self.apply()
         for rel in (".github/workflows/geschuetzte-pfade.yml", ".github/blueprint/geschuetzte_pfade.py"):
             self.assertTrue((self.root / rel).exists(), f"{rel}: eingeschaltet")
+
+    def test_dependabot_eigene_pakete_nachfuehren(self):
+        """#227: Eine unveränderte dependabot.yml folgt der neuen Einstellung, eine angepasste bleibt stehen."""
+        self.start("web")
+        toml = self.root / ".github" / "blueprint.toml"
+        setze = lambda key, wert: toml.write_text(
+            start.set_value(toml.read_text(encoding="utf-8"), "dependabot", key, wert), encoding="utf-8")
+        setze("oekosysteme", ["github-actions", "composer"])
+        self.apply()
+        datei = self.root / ".github" / "dependabot.yml"
+        datei.unlink()                                  # composer.json gibt es erst seit dem ersten Lauf
+        self.apply()
+        self.assertIn('"composer"', datei.read_text(encoding="utf-8"))
+        setze("eigene_pakete", ["eduksx/core"])
+        self.assertIn("eigene Pakete ohne Wartezeit", self.apply("--aktualisieren").stdout)
+        self.assertIn('exclude-patterns: ["eduksx/core"]', datei.read_text(encoding="utf-8"))
+        angepasst = datei.read_text(encoding="utf-8").replace("exclude-patterns", "# eigene\n        exclude-patterns")
+        datei.write_text(angepasst, encoding="utf-8")
+        self.apply("--aktualisieren")
+        self.assertEqual(datei.read_text(encoding="utf-8"), angepasst)
 
     def test_renovate_beim_update(self):
         """#223: Update entfernt den leeren Abschnitt [renovate]; eine erzeugte renovate.json ist Ballast."""

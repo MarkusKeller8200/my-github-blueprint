@@ -447,6 +447,9 @@ intervall = "weekly"
 # Neue Paketversionen erst nach so vielen Tagen vorschlagen (Schutz vor frisch veröffentlichten, kompromittierten
 # Paketen); Sicherheits-Updates kommen trotzdem sofort. 0 = aus
 cooldown_tage = 5
+# Eigene Pakete aus einem Paketregister (#227): ohne diese Wartezeit und je als eigener Pull Request statt in der Gruppe,
+# z. B. ["eduksx/core"] (Composer) oder ["@eduksx/ui"] (npm). Vor dem Merge die Versionshinweise auf Brüche prüfen
+eigene_pakete = []
 commit_praefix = ""               # Präfix der Commit-Nachrichten, z. B. "CI" oder "deps"; leer = Standard
 
 [copilot]
