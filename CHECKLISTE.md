@@ -40,7 +40,6 @@ Teil B nur für neue Repositorys, Teil C nur für bestehende.
 - [ ] Workflow «Konformität prüfen» monatlich (`[konformitaet] workflow`, Label `blueprint`)?
 - [ ] Workflow «Blueprint aktualisieren» wöchentlich (montags): schlägt neue Blueprint-Stände als Pull Request mit Release-Notes vor; im Projekt angepasste Dateien meldet er als Konflikt, statt sie zu überschreiben (bewusst selbst gepflegte Dateien in `[aktualisieren] eigene_dateien`). Braucht das Secret `BLUEPRINT_ADMIN_TOKEN` mit Schreibrechten (siehe unten); ohne Secret nur ein Hinweis auf den neuen Stand, kein PR. Soll ein Testprojekt auch Vorabversionen des Blueprints bekommen? (`[aktualisieren] workflow`, `kanal = "beta"`, Standard `"stabil"`)
 - [ ] Pakete aus GitHub-Releases (tgz-Adresse in `package.json`, z. B. `@eduksx/ui`) oder eigene Pakete von npm (`"^1.2.3"`, seit #188; Dependabot lässt sie dann aus)? Workflow «Pakete aus Releases» prüft täglich das neueste Release und schlägt neuere Versionen als Pull Request vor, mit den CHANGELOG-Einträgen und «Übernahme nötig» oben – Dependabot erkennt Release-Adressen nicht. Braucht `BLUEPRINT_ADMIN_TOKEN` mit «Contents» und «Pull requests»; ohne Secret nur ein Hinweis. (`[paket_releases] pakete`)
-- [ ] Interne Pakete aus einem eigenen Repository (z. B. `eduksx/core`) über Renovate aktuell halten? Daraus entsteht `renovate.json` (nur diese Pakete, Label `abhaengigkeiten`, kein Automerge), Dependabot nimmt sie aus. Die Renovate-App installiert man von Hand (`von_hand.py`, Kennung `renovate_app`). (`[renovate] pakete`, `intervall`)
 
 ### Issues
 
