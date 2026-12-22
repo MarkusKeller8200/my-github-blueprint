@@ -1,6 +1,7 @@
 # Claude – Einstieg in {{name}}
 
-Bitte zuerst [`AGENTS.md`](AGENTS.md) lesen: Regeln, Freigaben und Leitplanken gelten für alle KI-Agenten.
+Bitte zuerst [`AGENTS.md`](AGENTS.md) lesen: Regeln, Freigaben und Leitplanken gelten für alle KI-Agenten,
+besonders der Abschnitt «KI-Agenten: Sicherheit».
 
 Danach den Stand übernehmen:
 

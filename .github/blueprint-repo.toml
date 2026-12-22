@@ -106,6 +106,13 @@ aufbewahrung_tage = "auto"        # Artefakte/Protokolle; auto: öffentlich 90, 
 fork_freigabe = "all_external_contributors"  # öffentlich: Workflows aus Forks erst nach Freigabe
 oidc_claims = []                  # leer = Standard-Subject; z. B. ["repo", "context"] für Cloud-Anmeldung ohne Schlüssel
 
+[geschuetzte_pfade]
+# Der Blueprint verteilt seine Dateien in alle Projekte: gleiche Bestätigung wie dort (#219)
+aktiv = true
+pflicht = true
+pfade = []
+bestaetigen = []
+
 [pages]
 aktiv = true                      # GitHub Pages über Workflow blueprint-site.yml
 ordner = ".github/blueprint-site"

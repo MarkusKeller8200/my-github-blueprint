@@ -5,6 +5,16 @@ Stand: **2026-12-20 (14:45)** – finale Version 0.15.0 «CI sparsam und Abschlu
 `release.yml` den nächsten Meilenstein an; dessen Titel braucht einen Kurztext (M2).
 Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach wird er geschlossen.
 
+## Nachtrag 22.12.2026 – KI-Regeln und geschützte Pfade (#219)
+
+Vorabversion 0.16.0-beta.3. Plan mit Status je Punkt: [`docs/plan/PLAN-219-KI-REGELN.md`](docs/plan/PLAN-219-KI-REGELN.md).
+
+- Regeln in `AGENTS.md`, Workflow «geschuetzte-pfade», Ruleset, zwei Konformitätsprüfungen. Status: Im Test.
+- Update in einem Projekt ausprobieren (letzter Testpunkt von #219). Status: Offen.
+- Ruleset im Blueprint selbst anlegen (`apply.py --config .github/blueprint-repo.toml --nur-github`, nur nach Freigabe),
+  sobald die Bestätigung einmal echt funktioniert hat. Status: Offen.
+- Connectors im Claude-Konto einmal von Hand gegen KW8 durchsehen. Status: Offen.
+
 ## Nachtrag 22.12.2026 – Drei Fehler für 0.16.0 (#220, #221, #222)
 
 Vorabversion 0.16.0-beta.2; die Projekte erhalten die Korrekturen mit der finalen 0.16.0 (Kanal «stabil»).
@@ -123,6 +133,9 @@ Schliessen erst nach abgehakter Testliste. Finale Versionen nur nach ausdrückli
 
 ## Entscheide
 
+- Entscheid 2026-12-22 (Kacheln, #219): KW-E2 = Weg B (Pflichtprüfung mit Bestätigung); KW-E3 = Grundliste der Werkzeuge
+  zentral im Blueprint, mit begründeten Zusätzen je Repository.
+- Entscheid 2026-12-22 (Kachel, #221): Pages darf mit Begründung in jedem Repository ausbleiben, auch in öffentlichen.
 - Entscheid 2026-12-20 (Kacheln K1–K6, #210/#211): Abschlussregeln wie in
   `docs/entscheide/ENTSCHEIDE-ABSCHLUSSREGELN-2026-12.md`; Sammlungen bleiben Vorrat, als erledigt nur mit
   Versions-Meilenstein; keine repo-übergreifenden Issues und PRs. #207 und #208 in 0.15.0 aufgenommen (Kachel).
