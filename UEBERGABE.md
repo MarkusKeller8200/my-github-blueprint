@@ -44,8 +44,8 @@ Vorabversion 0.16.0-beta.2; die Projekte erhalten die Korrekturen mit der finale
 
 - #223 (0.16.0-beta.4): Renovate entfernt; am 22.12. nennt kein Projekt mehr Pakete in `[renovate]`, die
   Renovate-App ist deinstalliert. Status: Erledigt.
-- Eigene Pakete ohne Wartezeit und als eigener Pull Request (`exclude`, `exclude-patterns`) bildet der Blueprint nicht ab;
-  Ident, Glossary und Registry haben es von Hand in `dependabot.yml`. Das Update fasst diese Datei nicht an. Folge-Issue #227 (`triage`). Status: Offen.
+- #227 (0.16.0-beta.6): `[dependabot] eigene_pakete` für Pakete ohne Wartezeit und als eigener Pull Request. Ident, Glossary
+  und Registry haben dieselben Einträge von Hand; ihre angepasste `dependabot.yml` bleibt stehen. Status: Im Test.
 
 ## Nachtrag 22.12.2026 – Ablauf-Doku beim Update (#217)
 
