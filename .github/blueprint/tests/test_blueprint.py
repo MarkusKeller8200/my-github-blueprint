@@ -913,6 +913,45 @@ class Einzelteile(unittest.TestCase):
         wf = (SOURCE / ".github" / "workflows" / "projekte-uebersicht.yml").read_text(encoding="utf-8")
         self.assertIn('if [ -s "$RUNNER_TEMP/uebersicht.md" ]', wf, "ohne Ergebnis Issue und Seite nicht anfassen")
 
+    def test_remote_dateien_nur_einmal_abfragen(self):
+        """#242: je Pfad eine Abfrage; API-Limit und andere Fehler werden nicht gemerkt."""
+        import konformitaet as k
+        from unittest import mock
+        aufrufe = []
+
+        def gh(path, *a):
+            aufrufe.append(path.split("/contents/")[1])
+            if "fehlt" in path:
+                raise RuntimeError("gh: Not Found (HTTP 404)")
+            if "gesperrt" in path:
+                raise RuntimeError("gh: API rate limit exceeded (HTTP 403)")
+            if path.endswith("ordner"):
+                return [{"name": "b", "type": "file"}, {"name": "a", "type": "file"}]
+            return {"type": "file", "content": "eA=="}
+
+        with mock.patch.object(k, "gh", side_effect=gh):
+            files = k.RemoteFiles("o/r")
+            for _ in range(2):
+                self.assertEqual(files.read("da"), "x")
+                self.assertEqual(files.read_streng("da"), "x")
+                self.assertEqual(files.listdir("ordner"), ["a", "b"])
+                self.assertIsNone(files.read("fehlt"))
+                self.assertIsNone(files.read_streng("fehlt"))
+                self.assertIsNone(files.read("gesperrt"))
+                with self.assertRaisesRegex(RuntimeError, "o/r: gesperrt nicht lesbar"):
+                    files.read_streng("gesperrt")
+        self.assertEqual(sorted(set(aufrufe)), ["da", "fehlt", "gesperrt", "ordner"])
+        self.assertEqual([aufrufe.count(p) for p in ("da", "ordner", "fehlt", "gesperrt")], [1, 1, 1, 4])
+
+    def test_uebersicht_buendelt_meldungen(self):
+        """#242: Nur Meldungen warten und lösen sich ab; die Prüfung selbst wird nie abgebrochen."""
+        wf = (SOURCE / ".github" / "workflows" / "projekte-uebersicht.yml").read_text(encoding="utf-8")
+        warten, pruefen = wf.split("jobs:", 1)[1].split("\n  uebersicht:", 1)
+        self.assertIn("cancel-in-progress: true", warten)
+        self.assertIn("'meldung' || github.run_id", warten)
+        self.assertIn("needs: buendeln", pruefen)
+        self.assertIn("cancel-in-progress: false", pruefen)
+
     def test_site_bauen_version_und_release_notes(self):
         import site_bauen
         with tempfile.TemporaryDirectory() as d:
