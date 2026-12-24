@@ -89,24 +89,36 @@ class LocalFiles:
 
 
 class RemoteFiles:
-    """Dateien über die Contents-API (Standard-Branch)."""
+    """Dateien über die Contents-API (Standard-Branch). Jeder Pfad wird nur einmal abgefragt (#242): die Regeln lesen
+    dieselben Workflows mehrfach. Gemerkt werden Inhalte und «nicht vorhanden»; andere Fehler (API-Limit, kein Zugriff)
+    nicht, damit ein späterer Zugriff erneut fragt."""
     def __init__(self, repo: str):
-        self.repo = repo
+        self.repo, self.cache = repo, {}
+
+    def _contents(self, rel: str):
+        if rel not in self.cache:
+            try:
+                self.cache[rel] = gh(f"repos/{self.repo}/contents/{urllib.parse.quote(rel)}")
+            except RuntimeError as e:
+                if "HTTP 404" not in str(e):
+                    raise
+                self.cache[rel] = e
+        data = self.cache[rel]
+        if isinstance(data, RuntimeError):
+            raise RuntimeError(str(data))
+        return data
 
     def read(self, rel: str) -> str | None:
         try:
-            data = gh(f"repos/{self.repo}/contents/{urllib.parse.quote(rel)}")
+            return self.read_streng(rel)
         except RuntimeError:
             return None
-        if not isinstance(data, dict) or data.get("type") != "file":
-            return None
-        return base64.b64decode(data.get("content", "")).decode("utf-8", "replace")
 
     def read_streng(self, rel: str) -> str | None:
         """Wie read, aber None nur, wenn die Datei nachweislich fehlt (HTTP 404); jeder andere Fehler (API-Limit,
         kein Zugriff) wirft RuntimeError – sonst gälte ein Projekt fälschlich als nicht eingerichtet (#115)."""
         try:
-            data = gh(f"repos/{self.repo}/contents/{urllib.parse.quote(rel)}")
+            data = self._contents(rel)
         except RuntimeError as e:
             if "HTTP 404" in str(e):
                 return None
@@ -117,7 +129,7 @@ class RemoteFiles:
 
     def listdir(self, rel: str) -> list[str]:
         try:
-            data = gh(f"repos/{self.repo}/contents/{urllib.parse.quote(rel)}")
+            data = self._contents(rel)
         except RuntimeError:
             return []
         return sorted(x["name"] for x in data if x.get("type") == "file") if isinstance(data, list) else []

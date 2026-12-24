@@ -13,6 +13,9 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   und wie er sich nachholen lässt; das gilt auch, wenn das Limit erst unterwegs erreicht wird. Hat sich nach einem Push
   keine Einstellung geändert, fragt der Lauf nichts ab. Von Hand gestartet und nach einem Blueprint-Update prüft er alles.
   Vorabversion 0.17.0-beta.1.
+- **«Projekte-Übersicht» verbrauchte das API-Limit (#242):** Jede Datei eines Projekts wird pro Lauf nur noch einmal
+  abgefragt. Meldungen der Projekte werden gebündelt: Die Prüfung startet, wenn 10 Minuten lang keine weitere Meldung
+  eingetroffen ist. Die Seite «Projekte» ist darum etwas später nachgeführt. Vorabversion 0.17.0-beta.2.
 - **Gemeinsame Skills nannten das Quell-Projekt (#238):** Skills aus `[agenten] skills_quelle` nennen in Name und
   Beschreibung das eigene Projekt, und die Projektwerte im Datenschutz-Skill stammen aus der eigenen Konfiguration. Schon
   übernommene Skills korrigiert der nächste Update-PR. Vorabversion 0.17.0-beta.1.
