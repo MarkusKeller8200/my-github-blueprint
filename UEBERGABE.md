@@ -7,7 +7,7 @@ Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach 
 
 ## Version 0.17.0 (in Arbeit)
 
-Vorabversionen 0.17.0-beta.1 bis beta.3; die Projekte erhalten die Korrekturen mit der finalen 0.17.0 (Kanal «stabil»).
+Vorabversionen 0.17.0-beta.1 bis beta.4; die Projekte erhalten die Korrekturen mit der finalen 0.17.0 (Kanal «stabil»).
 
 | Punkt                                                                                                                                                     | Status  |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
@@ -15,6 +15,8 @@ Vorabversionen 0.17.0-beta.1 bis beta.3; die Projekte erhalten die Korrekturen m
 | #238 Gemeinsame Skills nennen das eigene Projekt; auch die Projektwerte im Datenschutz-Skill stammen aus dem eigenen Projekt                              | Im Test |
 | #242 «Projekte-Übersicht»: je Datei eine Abfrage, Meldungen 10 Minuten bündeln                                                                            | Im Test |
 | #246 Einheitlicher Einstieg `docker/lokal.sh` (Vorlage, Vertrag, Hinweis der Konformität); Pilot im Glossary als eigenes Issue                            | Im Test |
+| #247 Wächter für den Entwicklungsrechner (`waechter/`): baut `main` bzw. PRs mit Label `dev-pc` lokal, sichert die Daten von `main`                       | Im Test |
+| #247 Wächter auf dem Rechner einrichten, sobald das erste Modul den Einstieg hat (Pilot EduKSX-Glossary#920); danach die übrigen Module                   | Offen   |
 | Übernommene Skills in Architektur, Connectors, Core, Glossary, Ident und UI korrigieren: kommt mit dem Update-PR auf 0.17.0, nichts von Hand              | Offen   |
 
 - Befund zu #237: Ein Lauf braucht rund 20 Abfragen, das Limit liegt bei mindestens 5000 je Stunde und Konto. Die neun Läufe allein
@@ -162,6 +164,8 @@ Schliessen erst nach abgehakter Testliste. Finale Versionen nur nach ausdrückli
 
 ## Entscheide
 
+- Entscheid 2026-12-25 (Kacheln, #247): Wächter auf dem Rechner statt Runner; Auslöser `main` und PR-Label `dev-pc`. Vor einem PR
+  wird die Datenbank von `main` gesichert und danach zurückgeholt; Windows-Hinweis nach jedem Build, dazu Protokoll.
 - Entscheid 2026-12-22 (Kacheln, #219): KW-E2 = Weg B (Pflichtprüfung mit Bestätigung); KW-E3 = Grundliste der Werkzeuge
   zentral im Blueprint, mit begründeten Zusätzen je Repository.
 - Entscheid 2026-12-22 (Kachel, #221): Pages darf mit Begründung in jedem Repository ausbleiben, auch in öffentlichen.
