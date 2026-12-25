@@ -1,0 +1,11 @@
+# Einstellungen des Wächters (waechter/README.md). Liegt auf dem Rechner, nicht im Repository; wird vor jeder Runde gelesen.
+abstand_sekunden = 30
+label = "dev-pc"
+
+# Je Modul ein Eintrag. Es braucht im Repository docker/lokal.sh nach dem Vertrag (docs/GITHUB-ABLAUF.md §6).
+# «arbeitsordner» ist freiwillig: Von dort liest der Wächter die Dateien aus [lokal] dateien, z. B. docker/.env.
+# Pfade in einfache Anführungszeichen setzen.
+
+# [[modul]]
+# repo = "konto/Modul"
+# arbeitsordner = 'D:\Projekte\Modul'

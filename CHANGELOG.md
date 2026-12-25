@@ -14,6 +14,11 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   prüfen» weist auf einen fehlenden oder unvollständigen Einstieg hin, ohne ihn als Fehler zu werten. Vorabversion
   0.17.0-beta.3.
 
+- **Wächter für den Entwicklungsrechner (#247):** `waechter/` rollt neue Stände der Module ohne Zutun im lokalen Docker
+  aus, ohne Lauf auf GitHub. Standard ist `main`, ein PR mit dem Label `dev-pc` übernimmt den Container; die Daten von
+  `main` werden davor gesichert und danach zurückgeholt. Gehört nur zum Blueprint und kommt nicht in Projekte.
+  Vorabversion 0.17.0-beta.4.
+
 ### Behoben
 
 - **«Einstellungen anwenden» scheiterte am API-Limit (#237):** Ist das Limit des Kontos erreicht, wartet der Lauf bis zu

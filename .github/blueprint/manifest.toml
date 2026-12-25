@@ -53,6 +53,10 @@ art = "blueprint"
 nur_gleich = true       # Entscheide zum Blueprint selbst, nur im Blueprint
 
 [[eintrag]]
+muster = "waechter/*"
+art = "blueprint"          # läuft auf dem Entwicklungsrechner (#247), kommt nie in Projekte
+
+[[eintrag]]
 muster = "CI-VERBRAUCH.md"
 art = "blueprint"
 nur_gleich = true       # Messbericht zum CI-Verbrauch, nur im Blueprint
