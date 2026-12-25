@@ -296,6 +296,21 @@ Zeitplan und «Run workflow» prüfen immer alles. Fehlt der Schritt, meldet «K
 Hinweis. `pruefungen` hält sich selbst an die Regeln: Im Entwurf läuft nur das erste Betriebssystem, mit
 `[ci] befehl_entwurf` ein schnellerer Befehl; Schalter `[ci] entwurf_schnell`.
 
+**Lokal in Docker (#246):** Hat das Projekt einen Container, gibt es für den eigenen Rechner überall denselben Einstieg
+`docker/lokal.sh` (Abschnitt `[lokal]`, unter Windows in der Git Bash). Nur mit erfundenen Daten; dev, test und prod
+behalten ihren Weg mit allen Prüfungen. Eigene Skripte für den Doppelklick rufen diesen Einstieg nur auf.
+
+| Punkt         | Vertrag                                                                                                   |
+| ------------- | --------------------------------------------------------------------------------------------------------- |
+| `--ohne-pull` | Baut den ausgecheckten Stand und ersetzt danach den Container. Holt nichts von GitHub.                    |
+| `--nur-bauen` | Baut nur das Image, der laufende Container bleibt unberührt.                                              |
+| Ablauf        | Keine Rückfrage, keine Tests und Prüfungen. Schlägt das Bauen fehl, läuft der bisherige Container weiter. |
+| Daten         | Volumes bleiben erhalten.                                                                                 |
+| Rückgabewert  | 0 nur, wenn der Container gesund läuft (bei `--nur-bauen`: wenn das Image gebaut ist).                    |
+| Letzte Zeile  | `Bereit: <Adresse> (Stand <Commit>)`                                                                      |
+
+Fehlt der Einstieg, meldet «Konformität prüfen» einen Hinweis. Bibliotheken ohne Container setzen `[lokal] aktiv = false`.
+
 **Regel – Zeitlimit je Job:** Jeder Job hat `timeout-minutes` (z. B. 15 für Tests, 5 für kleine Aufgaben). Ohne
 Zeitlimit bricht GitHub einen hängenden Schritt erst nach 6 Stunden ab und blockiert so Runner und Merge. «Konformität
 prüfen» nennt Jobs ohne Zeitlimit als Hinweis; Aufrufe wiederverwendbarer Workflows (`uses:` auf Job-Ebene) sind

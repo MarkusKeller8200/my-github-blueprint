@@ -2945,6 +2945,49 @@ class Ziel(unittest.TestCase):
                          .get("fehler"), "true")
         self.assertEqual(ci_plan.plan_container({}, {})["aktiv"], "false")
 
+    def test_lokal_einstieg(self):
+        """#246: docker/lokal.sh nur mit [lokal] aktiv = true, mit den Werten des Projekts; eigene Datei bleibt."""
+        self.start("web")
+        self.apply()
+        ziel = self.root / "docker" / "lokal.sh"
+        self.assertFalse(ziel.exists(), "Vorgabe «auto» legt nichts an")
+        path = self.root / ".github" / "blueprint.toml"
+        text = path.read_text(encoding="utf-8")
+        for key, wert in (("aktiv", True), ("projekt", "test-modul"), ("compose", ["docker/compose.yaml", "docker/mit leer.yaml"])):
+            text = start.set_value(text, "lokal", key, wert)
+        path.write_text(text, encoding="utf-8")
+        self.apply()
+        sh = ziel.read_text(encoding="utf-8")
+        self.assertIn("PROJEKT=test-modul\n", sh)
+        self.assertIn("COMPOSE_DATEIEN=(docker/compose.yaml 'docker/mit leer.yaml')", sh)
+        self.assertNotIn("{{", sh)
+        run("bash", "-n", str(ziel))
+        r = run("bash", str(ziel), "--quatsch", check=False)
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("Unbekannte Angabe", r.stderr)
+        ziel.write_text("eigen\n", encoding="utf-8")
+        self.apply("--aktualisieren")
+        self.assertEqual(ziel.read_text(encoding="utf-8"), "eigen\n")
+
+    def test_konformitaet_lokal(self):
+        """#246: fehlender oder unvollständiger Einstieg ist ein Hinweis, nie «nicht bestanden»."""
+        import konformitaet as k
+        class Files(dict):
+            def listdir(self, rel):
+                return sorted(n.rsplit("/", 1)[-1] for n in self if (n.rsplit("/", 1)[0] if "/" in n else ".") == rel)
+            def read(self, rel):
+                return self.get(rel)
+        r = k.check_lokal({}, Files({"Dockerfile": ""}))
+        self.assertEqual(r["status"], k.NA)
+        self.assertIn("Hinweis: docker/lokal.sh fehlt", r["hinweis"])
+        self.assertIn("Hinweis", k.check_lokal({}, Files({"docker/compose.lokal.yaml": ""}))["hinweis"])
+        self.assertNotIn("Hinweis", k.check_lokal({}, Files({"README.md": ""}))["hinweis"])
+        self.assertIn("Hinweis", k.check_lokal({"lokal": {"aktiv": True}}, Files({}))["hinweis"])
+        self.assertNotIn("Hinweis", k.check_lokal({"lokal": {"aktiv": False}}, Files({"Dockerfile": ""}))["hinweis"])
+        self.assertIn("--nur-bauen", k.check_lokal({}, Files({"docker/lokal.sh": "--ohne-pull Bereit: x"}))["hinweis"])
+        vorlage = (BP / "templates/docker/lokal.sh").read_text(encoding="utf-8")
+        self.assertEqual(k.check_lokal({}, Files({"docker/lokal.sh": vorlage}))["status"], k.BESTANDEN)
+
     def test_arbeitsweise(self):
         self.start("web")
         self.apply()

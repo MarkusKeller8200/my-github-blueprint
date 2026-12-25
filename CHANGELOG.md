@@ -6,6 +6,14 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+
+- **Einheitlicher Einstieg für lokales Docker (#246):** `docker/lokal.sh` baut den ausgecheckten Stand und ersetzt den
+  lokalen Container, in jedem Projekt mit demselben Aufruf und Vertrag (`docs/GITHUB-ABLAUF.md` §6), ohne Tests und
+  Rückfragen. Vorlage und Label `dev-pc` kommen mit `[lokal] aktiv = true`; eine vorhandene Datei bleibt. «Konformität
+  prüfen» weist auf einen fehlenden oder unvollständigen Einstieg hin, ohne ihn als Fehler zu werten. Vorabversion
+  0.17.0-beta.3.
+
 ### Behoben
 
 - **«Einstellungen anwenden» scheiterte am API-Limit (#237):** Ist das Limit des Kontos erreicht, wartet der Lauf bis zu

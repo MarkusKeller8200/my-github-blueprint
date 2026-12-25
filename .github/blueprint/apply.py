@@ -69,6 +69,7 @@ OPTIONAL_LABELS = {
     "gui": ("gui", "1d76db", "Oberfläche, GUI-Bausteine, Farbkonzept"),
     "uebersetzung": ("uebersetzung", "c5def5", "Texte und Übersetzungen der Oberfläche"),
 }
+LOKAL_LABEL = ("dev-pc", "0e8a16", "Pull Request läuft statt main im lokalen Docker auf dem Entwicklungsrechner")
 CODEQL_LABEL = ("codeql", "5319e7", "Fund aus dem Code Scanning (CodeQL), automatisch angelegt")
 
 # Vorgaben je nach projekt.art für «Fehler melden» (issues.plattformen / issues.varianten = "auto")
@@ -144,6 +145,7 @@ FILES = [
     ("docker/basis/Dockerfile", "docker/basis/Dockerfile", "container_basis"),
     ("docker/basis/entrypoint.sh", "docker/basis/entrypoint.sh", "container_basis"),
     ("docker/basis/healthcheck.sh", "docker/basis/healthcheck.sh", "container_basis"),
+    ("docker/lokal.sh", "docker/lokal.sh", "lokal"),                                    # lokal bauen und starten (#246)
     ("README.md", "README.md", None),
     ("docs/unterstuetzen-github-sponsors.svg", "docs/unterstuetzen-github-sponsors.svg", "sponsor:github"),
     ("docs/unterstuetzen-ko-fi.svg", "docs/unterstuetzen-ko-fi.svg", "sponsor:ko_fi"),
@@ -378,6 +380,8 @@ def features(cfg: dict) -> set[str]:
         on.add("container")
         if cfg.get("container", {}).get("basis", False):
             on.add("container_basis")
+    if cfg.get("lokal", {}).get("aktiv", "auto") is True:           # einheitlicher Einstieg docker/lokal.sh (#246)
+        on.add("lokal")
     if personendaten(cfg):
         on.add("datenschutz")
     if p.get("nur_doku", False):
@@ -553,11 +557,23 @@ def context(cfg: dict, repo: str, root: Path | None = None) -> dict[str, str]:
                           "erfüllt. Vor dem Echtbetrieb werden alle Einwände, besonders die des Datenschutzes, in einer "
                           "abschliessenden Prüfung erneut aufgenommen.")
                          if cfg.get("datenschutz", {}).get("daten") == "besonders schützenswert" else "",
+        **lokal_werte(cfg, repo),
         **extra_context(cfg, repo, root, langs, tp, tp_file, manifeste, extras),
         "sicherheit_github": (f"Am einfachsten über **Security → Report a vulnerability** "
                               f"(https://github.com/{repo}/security/advisories/new) – privat, nur für die Betreuer:innen sichtbar. Alternativ"
                               if cfg.get("repository", {}).get("sichtbarkeit") == "oeffentlich" else "Melden"),
     }
+
+
+def lokal_werte(cfg: dict, repo: str) -> dict[str, str]:
+    """Werte aus [lokal] für docker/lokal.sh (#246), fertig für die Shell geschützt."""
+    import shlex
+    lo = cfg.get("lokal", {})
+    projekt = str(lo.get("projekt", "") or "").strip() or re.sub(r"[^a-z0-9_-]+", "-", repo.rsplit("/", 1)[-1].lower()).strip("-_")
+    return {"lokal_projekt": shlex.quote(projekt or "projekt"),
+            "lokal_compose": " ".join(shlex.quote(str(d)) for d in lo.get("compose", []) or ["compose.yaml"]),
+            "lokal_dienst": shlex.quote(str(lo.get("dienst", "") or "app")),
+            "lokal_port": str(int(lo.get("port", 80) or 80))}
 
 
 def extra_context(cfg: dict, repo: str, root: Path | None, langs: list[str], tp: dict, tp_file: str,
@@ -1985,6 +2001,8 @@ def apply_github(cfg: dict, repo: str, root: Path, config_path: Path, rep: Repor
     wanted += [OPTIONAL_LABELS[x] for x in issues_cfg.get("zusatzvorlagen", []) if x in OPTIONAL_LABELS]
     if cfg.get("codeql", {}).get("workflow", "auto") is not False and cfg.get("codeql", {}).get("issues", True):
         wanted.append(CODEQL_LABEL)
+    if cfg.get("lokal", {}).get("aktiv", "auto") is True or (root / "docker/lokal.sh").exists():
+        wanted.append(LOKAL_LABEL)
     wanted += [(l["name"], l.get("farbe", "ededed"), l.get("beschreibung", "")) for l in issues_cfg.get("zusatzlabels", [])]
     for name, color, desc in wanted:
         if name in existing:

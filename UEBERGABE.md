@@ -7,13 +7,14 @@ Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach 
 
 ## Version 0.17.0 (in Arbeit)
 
-Vorabversionen 0.17.0-beta.1 und beta.2; die Projekte erhalten die Korrekturen mit der finalen 0.17.0 (Kanal «stabil»).
+Vorabversionen 0.17.0-beta.1 bis beta.3; die Projekte erhalten die Korrekturen mit der finalen 0.17.0 (Kanal «stabil»).
 
 | Punkt                                                                                                                                                     | Status  |
 | --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
 | #237 «Einstellungen anwenden»: beim API-Limit bis 5 Minuten warten, sonst Grund, Zeitpunkt und Nachholen nennen; ohne geänderte Einstellung keine Abfrage | Im Test |
 | #238 Gemeinsame Skills nennen das eigene Projekt; auch die Projektwerte im Datenschutz-Skill stammen aus dem eigenen Projekt                              | Im Test |
 | #242 «Projekte-Übersicht»: je Datei eine Abfrage, Meldungen 10 Minuten bündeln                                                                            | Im Test |
+| #246 Einheitlicher Einstieg `docker/lokal.sh` (Vorlage, Vertrag, Hinweis der Konformität); Pilot im Glossary als eigenes Issue                            | Im Test |
 | Übernommene Skills in Architektur, Connectors, Core, Glossary, Ident und UI korrigieren: kommt mit dem Update-PR auf 0.17.0, nichts von Hand              | Offen   |
 
 - Befund zu #237: Ein Lauf braucht rund 20 Abfragen, das Limit liegt bei mindestens 5000 je Stunde und Konto. Die neun Läufe allein
