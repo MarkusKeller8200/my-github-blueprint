@@ -999,6 +999,30 @@ def check_pflichtseiten(cfg: dict, files) -> list[dict]:
     return [_result(g, regel, BESTANDEN, "W1–W8 als Seiten vorhanden")]
 
 
+def check_lokal(cfg: dict, files) -> dict:
+    """Hinweis (#246): Projekt mit Container, aber ohne den einheitlichen Einstieg docker/lokal.sh. Nie «nicht
+    bestanden»: er dient nur dem eigenen Rechner. [lokal] aktiv = false: bewusst ohne lokalen Container (Bibliothek)."""
+    regel = "Einheitlicher Einstieg für lokales Docker (docker/lokal.sh)"
+    aktiv = cfg.get("lokal", {}).get("aktiv", "auto")
+    if aktiv is False:
+        return _result("Blueprint", regel, NA, "kein lokaler Container ([lokal] aktiv = false)")
+    text = files.read("docker/lokal.sh")
+    if text is None:
+        wurzel = {*files.listdir("."), *(f"docker/{n}" for n in files.listdir("docker"))}
+        container = any(re.fullmatch(r"(docker/)?(Dockerfile|(docker-)?compose[\w.-]*\.ya?ml)", n) for n in wurzel)
+        if aktiv is not True and not container:
+            return _result("Blueprint", regel, NA, "kein Dockerfile und keine Compose-Datei gefunden")
+        return _result("Blueprint", regel, NA, "Hinweis: docker/lokal.sh fehlt – [lokal] in .github/blueprint.toml ausfüllen "
+                       "und apply.py ausführen; ohne lokalen Container aktiv = false (docs/GITHUB-ABLAUF.md §6)")
+    fehlt = [o for o in ("--ohne-pull", "--nur-bauen") if o not in text]
+    if "Bereit: " not in text:
+        fehlt.append("letzte Zeile «Bereit: …»")
+    if fehlt:
+        return _result("Blueprint", regel, NA, "Hinweis: docker/lokal.sh erfüllt den Vertrag nicht, es fehlt: "
+                       + ", ".join(fehlt) + " (docs/GITHUB-ABLAUF.md §6)")
+    return _result("Blueprint", regel, BESTANDEN, "docker/lokal.sh")
+
+
 def check_blueprint(cfg: dict | None, files, public: bool, blueprint_version: str) -> list[dict]:
     g = "Blueprint"
     if cfg is None:
@@ -1045,6 +1069,7 @@ def check_blueprint(cfg: dict | None, files, public: bool, blueprint_version: st
     out.append(check_timeout(files))
     out.append(check_ci_sparen(files))
     out.append(check_referenz(cfg, files, stand))
+    out.append(check_lokal(cfg, files))
     pin = cfg.get("actions", {}).get("sha_pinning", "auto")
     needed = public if pin == "auto" else bool(pin)
     unpinned = []
