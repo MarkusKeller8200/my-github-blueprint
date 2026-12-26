@@ -9,15 +9,17 @@ Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach 
 
 Vorabversionen 0.17.0-beta.1 bis beta.4; die Projekte erhalten die Korrekturen mit der finalen 0.17.0 (Kanal «stabil»).
 
-| Punkt                                                                                                                                                     | Status  |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| #237 «Einstellungen anwenden»: beim API-Limit bis 5 Minuten warten, sonst Grund, Zeitpunkt und Nachholen nennen; ohne geänderte Einstellung keine Abfrage | Im Test |
-| #238 Gemeinsame Skills nennen das eigene Projekt; auch die Projektwerte im Datenschutz-Skill stammen aus dem eigenen Projekt                              | Im Test |
-| #242 «Projekte-Übersicht»: je Datei eine Abfrage, Meldungen 10 Minuten bündeln                                                                            | Im Test |
-| #246 Einheitlicher Einstieg `docker/lokal.sh` (Vorlage, Vertrag, Hinweis der Konformität); Pilot im Glossary als eigenes Issue                            | Im Test |
-| #247 Wächter für den Entwicklungsrechner (`waechter/`): baut `main` bzw. PRs mit Label `dev-pc` lokal, sichert die Daten von `main`                       | Im Test |
-| #247 Wächter auf dem Rechner einrichten, sobald das erste Modul den Einstieg hat (Pilot EduKSX-Glossary#920); danach die übrigen Module                   | Offen   |
-| Übernommene Skills in Architektur, Connectors, Core, Glossary, Ident und UI korrigieren: kommt mit dem Update-PR auf 0.17.0, nichts von Hand              | Offen   |
+| Punkt                                                                                                                                                     | Status   |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| #237 «Einstellungen anwenden»: beim API-Limit bis 5 Minuten warten, sonst Grund, Zeitpunkt und Nachholen nennen; ohne geänderte Einstellung keine Abfrage | Im Test  |
+| #238 Gemeinsame Skills nennen das eigene Projekt; auch die Projektwerte im Datenschutz-Skill stammen aus dem eigenen Projekt                              | Im Test  |
+| #242 «Projekte-Übersicht»: je Datei eine Abfrage, Meldungen 10 Minuten bündeln                                                                            | Im Test  |
+| #246 Einheitlicher Einstieg `docker/lokal.sh` (Vorlage, Vertrag, Hinweis der Konformität); Pilot im Glossary als eigenes Issue                            | Im Test  |
+| #247 Wächter für den Entwicklungsrechner (`waechter/`): baut `main` bzw. PRs mit Label `dev-pc` lokal, sichert die Daten von `main`                       | Im Test  |
+| #247 Wächter auf dem Rechner eingerichtet, Glossary, Registry und UI angeschlossen; Wechsel auf einen PR und zurück erprobt                               | Erledigt |
+| #247 Letzter Testpunkt: Der Wächter läuft nach einem Neustart des Rechners von selbst                                                                     | Offen    |
+| Ident (EduKSX-Ident#222) und Connectors (EduKSX-Connectors#346) erhalten den Einstieg, danach im Wächter eintragen (beide `triage`)                       | Offen    |
+| Übernommene Skills in Architektur, Connectors, Core, Glossary, Ident und UI korrigieren: kommt mit dem Update-PR auf 0.17.0, nichts von Hand              | Offen    |
 
 - Befund zu #237: Ein Lauf braucht rund 20 Abfragen, das Limit liegt bei mindestens 5000 je Stunde und Konto. Die neun Läufe allein
   erklären das erreichte Limit nicht; es zählt alles mit, was über dasselbe Konto läuft, auch die Arbeit der
