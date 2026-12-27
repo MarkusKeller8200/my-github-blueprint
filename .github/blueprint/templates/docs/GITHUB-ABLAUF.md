@@ -33,6 +33,9 @@ Versionsnummer für einen bewusst freigegebenen Stand steht.
 - Der Workflow `issue-milestone.yml` ordnet neue Issues ohne Meilenstein nach ihrem Label der passenden Sammlung zu.
 - Release-Meilensteine heissen z. B. «0.2.0 – Thema». Jede offizielle Version hat einen gleichlautenden
   Meilenstein. Es gibt kein eigenes Planungs-Issue; die Issues im Meilenstein genügen.
+- Hat ein Projekt mehrere einzeln versionierte Module, sind auch Meilensteine je Modul erlaubt: «Escola-API 1.20.0»,
+  auf Wunsch mit «– Thema». Der Modulname ist ein Wort ohne Leerzeichen. Für das Release des Projekts selbst zählt nur
+  der Meilenstein ohne Modulnamen.
 - Meilensteine lassen sich mit Kommentaren `/milestone list|create|close|reopen|move` auf dem Admin-Issue verwalten
   (`.github/blueprint/MILESTONE-ADMIN.md`).
 
@@ -247,6 +250,18 @@ Wartefrist `cooldown_tage` gilt nur für gewöhnliche Updates). Den Pull Request
 bzw. Patch-Version ausrollen; nicht auf den Wochenlauf warten. Meldet «Abhängigkeiten prüfen» einen Fund ohne
 Dependabot-PR, das Paket von Hand aktualisieren. Einzelheiten zu Funden gehören nicht in öffentliche Issues.
 
+**Baustein – Composer in der CI (#245):** GitHub drosselt Downloads von Paketen gelegentlich kurz (HTTP 429). Die Action
+des Blueprints wiederholt den Befehl dann höchstens dreimal; jeder andere Fehler bricht sofort ab. Aufruf nach dem Einrichten
+von PHP, gepinnt auf den Commit einer Blueprint-Version; neue Stände bringt Dependabot:
+
+```yaml
+- uses: MarkusKeller8200/my-github-blueprint/.github/actions/composer@<Commit> # vX.Y.Z
+  with:
+    speicher: tests # Zwischenspeicher für Downloads; in Jobs mit Zugangsdaten weglassen
+```
+
+Weitere Angaben: `befehle` (einer je Zeile, Vorgabe `install --no-interaction --no-progress`) und `verzeichnis`.
+
 **Regel – geschützte Pfade (#219), Vorgabe aus:** Ein Agent nennt vor dem Merge jede geänderte geschützte Datei einzeln.
 Zusätzlich lässt sich mit `[geschuetzte_pfade] aktiv = true` eine Bestätigung auf GitHub verlangen: Ändert ein Pull Request auf den Hauptzweig Dateien, die Workflows, KI-Agenten oder
 Werkzeuge steuern, listet ein Kommentar sie auf, und die Prüfung «Geschützte Pfade» wartet. Die verantwortliche Person
@@ -263,6 +278,8 @@ zählen nicht. Das gilt auch für Update-PRs des Blueprints und Dependabot-PRs f
   sichtbar.
 - Grenzen: Ein persönliches Token (PAT) in der Hand eines Agenten ist nicht erkennbar. Wer Schreibrecht hat, könnte im
   eigenen Branch einen Workflow anlegen, der dieselbe Prüfung grün setzt. Deshalb vor dem Merge immer die Dateiliste ansehen.
+- Ausgelöst wird die Prüfung über den Workflow «geschuetzte-pfade-start»; ein Pull Request aus einem Fork braucht dafür
+  zuerst die Freigabe der Workflows.
 - Störung (die Prüfung erscheint nicht): Workflow «geschuetzte-pfade» von Hand starten, er prüft alle offenen Pull Requests.
 
 **Regel – Werkzeuge Dritter (#219):** MCP-Server im Repository (`.mcp.json`, `.vscode/mcp.json`, `.cursor/mcp.json`) stehen
@@ -422,12 +439,12 @@ Bedingungen für den Pull Request «Version X.Y.Z»:
 
 ### Issue schliessen
 
-| Nr. | Regel                                                                                                                                                                            |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| I1  | Die Testliste ist vollständig abgehakt.                                                                                                                                          |
-| I2  | Kein Status-Label (`triage`, `_1`, `_2`, `_3`) mehr, insbesondere nicht `_3 Beta-Test`.                                                                                          |
-| I3  | Als erledigt geschlossen wird nur mit Versions-Meilenstein. Sammlungen (Fehler, Verbesserungen, Funktionen) bleiben als Vorrat; «Nicht geplant» und «Duplikat» sind ausgenommen. |
-| I4  | Referenzierte MD-Dateien (Konzept, Plan, Übergabe) zeigen den Stand nach der Umsetzung, bevor geschlossen wird.                                                                  |
+| Nr. | Regel                                                                                                                                                                                                                                |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| I1  | Die Testliste ist vollständig abgehakt.                                                                                                                                                                                              |
+| I2  | Kein Status-Label (`triage`, `_1`, `_2`, `_3`) mehr, insbesondere nicht `_3 Beta-Test`.                                                                                                                                              |
+| I3  | Als erledigt geschlossen wird nur mit Versions-Meilenstein («1.2.0 – Thema» oder je Modul «Escola-API 1.20.0»). Sammlungen (Fehler, Verbesserungen, Funktionen) bleiben als Vorrat; «Nicht geplant» und «Duplikat» sind ausgenommen. |
+| I4  | Referenzierte MD-Dateien (Konzept, Plan, Übergabe) zeigen den Stand nach der Umsetzung, bevor geschlossen wird.                                                                                                                      |
 
 ### Chat oder Thread abschliessen
 

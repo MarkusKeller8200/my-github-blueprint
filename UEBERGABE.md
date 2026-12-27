@@ -7,19 +7,24 @@ Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach 
 
 ## Version 0.17.0 (in Arbeit)
 
-Vorabversionen 0.17.0-beta.1 bis beta.4; die Projekte erhalten die Korrekturen mit der finalen 0.17.0 (Kanal «stabil»).
+Vorabversionen 0.17.0-beta.1 bis beta.5; die Projekte erhalten die Korrekturen mit der finalen 0.17.0 (Kanal «stabil»).
 
-| Punkt                                                                                                                                                     | Status   |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| #237 «Einstellungen anwenden»: beim API-Limit bis 5 Minuten warten, sonst Grund, Zeitpunkt und Nachholen nennen; ohne geänderte Einstellung keine Abfrage | Im Test  |
-| #238 Gemeinsame Skills nennen das eigene Projekt; auch die Projektwerte im Datenschutz-Skill stammen aus dem eigenen Projekt                              | Im Test  |
-| #242 «Projekte-Übersicht»: je Datei eine Abfrage, Meldungen 10 Minuten bündeln                                                                            | Im Test  |
-| #246 Einheitlicher Einstieg `docker/lokal.sh` (Vorlage, Vertrag, Hinweis der Konformität); Pilot im Glossary als eigenes Issue                            | Im Test  |
-| #247 Wächter für den Entwicklungsrechner (`waechter/`): baut `main` bzw. PRs mit Label `dev-pc` lokal, sichert die Daten von `main`                       | Im Test  |
-| #247 Wächter auf dem Rechner eingerichtet, Glossary, Registry und UI angeschlossen; Wechsel auf einen PR und zurück erprobt                               | Erledigt |
-| #247 Letzter Testpunkt: Der Wächter läuft nach einem Neustart des Rechners von selbst                                                                     | Offen    |
-| Ident (EduKSX-Ident#222) und Connectors (EduKSX-Connectors#346) erhalten den Einstieg, danach im Wächter eintragen (beide `triage`)                       | Offen    |
-| Übernommene Skills in Architektur, Connectors, Core, Glossary, Ident und UI korrigieren: kommt mit dem Update-PR auf 0.17.0, nichts von Hand              | Offen    |
+| Punkt                                                                                                                                                               | Status   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| #237 «Einstellungen anwenden»: beim API-Limit bis 5 Minuten warten, sonst Grund, Zeitpunkt und Nachholen nennen; ohne geänderte Einstellung keine Abfrage           | Im Test  |
+| #238 Gemeinsame Skills nennen das eigene Projekt; auch die Projektwerte im Datenschutz-Skill stammen aus dem eigenen Projekt                                        | Im Test  |
+| #242 «Projekte-Übersicht»: je Datei eine Abfrage, Meldungen 10 Minuten bündeln                                                                                      | Im Test  |
+| #246 Einheitlicher Einstieg `docker/lokal.sh` (Vorlage, Vertrag, Hinweis der Konformität); Pilot im Glossary als eigenes Issue                                      | Im Test  |
+| #247 Wächter für den Entwicklungsrechner (`waechter/`): baut `main` bzw. PRs mit Label `dev-pc` lokal, sichert die Daten von `main`                                 | Im Test  |
+| #247 Wächter auf dem Rechner eingerichtet, Glossary, Registry und UI angeschlossen; Wechsel auf einen PR und zurück erprobt                                         | Erledigt |
+| #247 Letzter Testpunkt: Der Wächter läuft nach einem Neustart des Rechners von selbst                                                                               | Offen    |
+| #233 Geschützte Pfade: Auslöser über `workflow_run`, weil GitHub `pull_request_target` in öffentlichen Repositorys seit dem 2.12.2026 blockiert; Vorgabe bleibt aus | Im Test  |
+| #240 Pages: Hochladen und Veröffentlichen als zwei Jobs                                                                                                             | Im Test  |
+| #241 Dependabot nennt den Unterordner der Paketdatei                                                                                                                | Im Test  |
+| #244 Meilensteine je Modul («Escola-API 1.20.0») gelten als Versions-Meilenstein                                                                                    | Im Test  |
+| #245 Baustein `.github/actions/composer` (Wiederholung bei HTTP 429), aus EduKSX-Core                                                                               | Im Test  |
+| Ident (EduKSX-Ident#222) und Connectors (EduKSX-Connectors#346) erhalten den Einstieg, danach im Wächter eintragen (beide `triage`)                                 | Offen    |
+| Übernommene Skills in Architektur, Connectors, Core, Glossary, Ident und UI korrigieren: kommt mit dem Update-PR auf 0.17.0, nichts von Hand                        | Offen    |
 
 - Befund zu #237: Ein Lauf braucht rund 20 Abfragen, das Limit liegt bei mindestens 5000 je Stunde und Konto. Die neun Läufe allein
   erklären das erreichte Limit nicht; es zählt alles mit, was über dasselbe Konto läuft, auch die Arbeit der

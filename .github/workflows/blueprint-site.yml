@@ -16,24 +16,22 @@ on:
       - "CHANGELOG.md"
   workflow_dispatch:
 
-permissions:
-  contents: read
-  issues: read
-  pages: write
-  id-token: write
+permissions: {}
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
+# Zwei Jobs (#240): Scheitert «deploy», genügt «Re-run failed jobs»; ein zweites Artefakt entsteht dabei nicht.
 jobs:
-  deploy:
+  build:
     if: ${{ github.repository == 'MarkusKeller8200/my-github-blueprint' }}
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: read
+      pages: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -49,11 +47,22 @@ jobs:
       - name: Seite bauen (Version, Release-Notes, Projekte)
         run: python3 .github/blueprint/site_bauen.py --ziel _site --uebersicht "$RUNNER_TEMP/uebersicht.md"
       - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: _site
-      # Deploy einmal wiederholen (#133): «Fetching artifact metadata failed» ist meist ein kurzer Fehler bei GitHub. Nach
-      # einem Fehlschlag nicht «Re-run» (dann gibt es zwei Artefakte «github-pages»), sondern «Run workflow».
+
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      # einmal wiederholen (#133): «Fetching artifact metadata failed» ist meist ein kurzer Fehler bei GitHub
       - id: versuch
         continue-on-error: true
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

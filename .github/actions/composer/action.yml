@@ -1,0 +1,58 @@
+name: Composer
+description: >-
+  Composer mit Wiederholung bei HTTP 429 und auf Wunsch mit Zwischenspeicher für Downloads (#245). Braucht PHP und
+  Composer im Job. Aus einem Projekt per Referenz aufrufen und auf den Commit einer Blueprint-Version pinnen.
+
+inputs:
+  befehle:
+    description: Composer-Befehle, einer je Zeile, ohne «composer»
+    required: false
+    default: install --no-interaction --no-progress
+  verzeichnis:
+    description: Ordner mit composer.json
+    required: false
+    default: "."
+  speicher:
+    description: Name des Zwischenspeichers, z. B. «tests». Leer = ohne; in Jobs mit Zugangsdaten immer leer lassen
+    required: false
+    default: ""
+
+outputs:
+  treffer:
+    description: «true», wenn der Zwischenspeicher genau passte
+    value: ${{ steps.speicher.outputs.cache-hit }}
+
+runs:
+  using: composite
+  steps:
+    - name: Ordner für Downloads
+      id: ordner
+      if: ${{ inputs.speicher != '' }}
+      shell: bash
+      run: |
+        echo "pfad=$(composer config --global cache-files-dir)" >> "$GITHUB_OUTPUT"
+        echo "woche=$(date -u +%G-%V)" >> "$GITHUB_OUTPUT"
+
+    # Nur die heruntergeladenen Archive, nicht vendor/: Composer löst weiterhin selbst auf. Ein Speicherstand ändert sich
+    # nie mehr, darum je Woche ein neuer mit den Paketen von dann
+    - name: Zwischenspeicher
+      id: speicher
+      if: ${{ inputs.speicher != '' }}
+      uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.ordner.outputs.pfad }}
+        key: composer-${{ inputs.speicher }}-${{ steps.ordner.outputs.woche }}-${{ hashFiles(format('{0}/composer.json', inputs.verzeichnis)) }}
+        restore-keys: composer-${{ inputs.speicher }}-
+
+    - name: Composer
+      shell: bash
+      working-directory: ${{ inputs.verzeichnis }}
+      env:
+        BEFEHLE: ${{ inputs.befehle }}
+        SKRIPT: ${{ github.action_path }}/composer.sh
+      run: |
+        while IFS= read -r befehl; do
+          [ -n "$befehl" ] || continue
+          read -r -a teile <<< "$befehl"
+          bash "$SKRIPT" "${teile[@]}" < /dev/null
+        done <<< "$BEFEHLE"

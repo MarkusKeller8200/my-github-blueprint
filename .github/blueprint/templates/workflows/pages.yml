@@ -15,25 +15,23 @@ on:
     - cron: "17 6 2 * *" # am 2. jedes Monats, nach «Konformität prüfen»
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-  issues: read # Labels und Meilensteine für die Einstellungen-Seite
-  actions: read
-  deployments: read
+permissions: {}
 
 concurrency:
   group: pages
   cancel-in-progress: false
 
+# Zwei Jobs (#240): Scheitert «deploy», genügt «Re-run failed jobs»; ein zweites Artefakt entsteht dabei nicht.
 jobs:
-  deploy:
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
+  build:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: read
+      issues: read # Labels und Meilensteine für die Einstellungen-Seite
+      actions: read
+      deployments: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -43,8 +41,20 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: python3 .github/blueprint/konformitaet.py --seite "{{pages_ordner}}/einstellungen.html"
-      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: "{{pages_ordner}}"
+
+  deploy:
+    needs: build
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
