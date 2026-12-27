@@ -179,17 +179,34 @@ OEKOSYSTEM_DATEIEN = {
     "maven": ["pom.xml"], "gradle": ["build.gradle", "build.gradle.kts"], "cargo": ["Cargo.toml"], "gomod": ["go.mod"],
     "swift": ["Package.swift"], "docker": ["Dockerfile"], "bundler": ["Gemfile"],
 }
+OHNE_PAKETE = {"vendor", "node_modules", "tests", "test", "fixtures"}      # hier sucht Dependabot nicht (#241)
 
 
-def vorhandene_oekosysteme(cfg: dict, root: Path | None) -> tuple[list[str], list[str]]:
+def paket_ordner(root: Path, eco: str) -> list[str]:
+    """Ordner mit den Paketdateien eines Ökosystems, wie Dependabot sie erwartet (#241): «/», wenn sie im Hauptordner
+    liegen, sonst die Unterordner bis zwei Ebenen tief, z. B. «/oberflaeche». Ohne vendor/, node_modules/, Testdaten und
+    versteckte Ordner."""
+    muster = OEKOSYSTEM_DATEIEN.get(eco, [])
+    if any(any(root.glob(m)) for m in muster):
+        return ["/"]
+    funde = set()
+    for m in muster:
+        for f in (*root.glob(f"*/{m}"), *root.glob(f"*/*/{m}")):
+            teile = f.relative_to(root).parts[:-1]
+            if f.is_file() and not any(t.startswith(".") or t in OHNE_PAKETE for t in teile):
+                funde.add("/" + "/".join(teile))
+    return sorted(funde)
+
+
+def vorhandene_oekosysteme(cfg: dict, root: Path | None, nur_wurzel: bool = False) -> tuple[list[str], list[str]]:
     """(Ökosysteme mit passenden Dateien im Projekt, übersprungene). Ohne Projektordner bzw. bei unbekannten: behalten."""
     wanted = list(cfg.get("dependabot", {}).get("oekosysteme", ["github-actions"]))
     if root is None:
         return wanted, []
     keep, skip = [], []
     for eco in wanted:
-        muster = OEKOSYSTEM_DATEIEN.get(eco)
-        if muster is None or eco == "github-actions" or any(any(root.glob(m)) for m in muster):
+        ordner = paket_ordner(root, eco)
+        if eco not in OEKOSYSTEM_DATEIEN or eco == "github-actions" or (ordner == ["/"] if nur_wurzel else ordner):
             keep.append(eco)                    # Workflows bringt der Blueprint selbst mit
         else:
             skip.append(eco)
@@ -205,15 +222,19 @@ def eigene_pakete(cfg: dict, eco: str) -> list[str]:
     return [p for p in dict.fromkeys(namen) if p and passt(p)] if passt else []
 
 
-def dependabot_yml(cfg: dict, root: Path | None = None, rep=None) -> str:
+def dependabot_yml(cfg: dict, root: Path | None = None, rep=None, nur_wurzel: bool = False) -> str:
+    """Inhalt von dependabot.yml. nur_wurzel: wie vor #241 erzeugt (zum Erkennen unveränderter Dateien)."""
     d = cfg.get("dependabot", {})
-    oeko, skip = vorhandene_oekosysteme(cfg, root)
+    oeko, skip = vorhandene_oekosysteme(cfg, root, nur_wurzel)
     if skip and rep is not None:
         rep.warn(f"Dependabot: {', '.join(skip)} ohne passende Dateien im Projekt – vorerst nicht eingetragen "
                  "(kommt dazu, sobald die Paketdatei existiert und apply.py erneut läuft)")
     lines = ["# Dependabot (GitHub-Blueprint, [dependabot] in .github/blueprint.toml)", "version: 2", "updates:"]
     for eco in oeko:
-        lines += [f'  - package-ecosystem: "{eco}"', '    directory: "/"', "    schedule:", f'      interval: "{d.get("intervall", "weekly")}"',
+        ordner = paket_ordner(root, eco) if root is not None and eco != "github-actions" else []
+        ort = [f'    directory: "{ordner[0] if ordner else "/"}"'] if len(ordner) < 2 else \
+            ["    directories:", *[f'      - "{o}"' for o in ordner]]
+        lines += [f'  - package-ecosystem: "{eco}"', *ort, "    schedule:", f'      interval: "{d.get("intervall", "weekly")}"',
                   "    labels:", '      - "abhaengigkeiten"']
         eigene_liste = ", ".join(f'"{p}"' for p in eigene_pakete(cfg, eco))
         if int(d.get("cooldown_tage", 0)) > 0:
@@ -1083,10 +1104,12 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
         if exists(dst):
             if target.read_text(encoding="utf-8") == content:
                 continue
-            if dst == ".github/dependabot.yml" and cfg.get("dependabot", {}).get("eigene_pakete") \
-                    and target.read_text(encoding="utf-8") == dependabot_yml(
-                        {**cfg, "dependabot": {**cfg["dependabot"], "eigene_pakete": []}}, root):
-                rep.do(f"Datei {dst}: eigene Pakete ohne Wartezeit und als eigener Pull Request (#227)")   # sonst unverändert
+            ohne_eigene = {**cfg, "dependabot": {**cfg.get("dependabot", {}), "eigene_pakete": []}}
+            if dst == ".github/dependabot.yml" and target.read_text(encoding="utf-8") in [
+                    dependabot_yml(c, root, nur_wurzel=w) for c in (cfg, ohne_eigene) for w in (False, True)]:
+                grund = ("eigene Pakete ohne Wartezeit und als eigener Pull Request (#227)"
+                         if cfg.get("dependabot", {}).get("eigene_pakete") else "Ordner der Paketdateien nachgeführt (#241)")
+                rep.do(f"Datei {dst}: {grund}")                                # war sonst unverändert
                 if not rep.dry:
                     target.write_text(content, encoding="utf-8")
                 continue

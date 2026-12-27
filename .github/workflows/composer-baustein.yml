@@ -1,0 +1,76 @@
+name: composer-baustein
+
+# Prüft den Baustein .github/actions/composer (#245) mit einem kleinen Beispielprojekt: zuerst mit leerem, dann mit
+# gefülltem Zwischenspeicher. Eigener Workflow, damit eine Störung bei Packagist kein Release aufhält.
+# Läuft nur im Repository my-github-blueprint selbst.
+on:
+  push:
+    branches: [main]
+    paths:
+      [".github/actions/composer/**", ".github/workflows/composer-baustein.yml"]
+  pull_request:
+    paths:
+      [".github/actions/composer/**", ".github/workflows/composer-baustein.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: composer-baustein-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  leer:
+    if: ${{ github.repository == 'MarkusKeller8200/my-github-blueprint' }}
+    name: Leerer Speicher
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Beispielprojekt
+        run: |
+          mkdir beispiel
+          echo '{"require": {"psr/log": "^3.0"}}' > beispiel/composer.json
+      - id: composer
+        uses: ./.github/actions/composer
+        with:
+          verzeichnis: beispiel
+          speicher: probe-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Ergebnis
+        env:
+          TREFFER: ${{ steps.composer.outputs.treffer }}
+          ERWARTET: "false"
+        run: |
+          test -f beispiel/vendor/autoload.php
+          echo "Treffer: ${TREFFER:-false}, erwartet: $ERWARTET"
+          [ "${TREFFER:-false}" = "$ERWARTET" ]
+
+  gefuellt:
+    needs: leer
+    name: Gefüllter Speicher
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Beispielprojekt
+        run: |
+          mkdir beispiel
+          echo '{"require": {"psr/log": "^3.0"}}' > beispiel/composer.json
+      - id: composer
+        uses: ./.github/actions/composer
+        with:
+          verzeichnis: beispiel
+          speicher: probe-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Ergebnis
+        env:
+          TREFFER: ${{ steps.composer.outputs.treffer }}
+          ERWARTET: "true"
+        run: |
+          test -f beispiel/vendor/autoload.php
+          echo "Treffer: ${TREFFER:-false}, erwartet: $ERWARTET"
+          [ "${TREFFER:-false}" = "$ERWARTET" ]

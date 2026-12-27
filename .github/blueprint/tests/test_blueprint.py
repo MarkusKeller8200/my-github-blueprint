@@ -1045,6 +1045,55 @@ class Einzelteile(unittest.TestCase):
             self.assertEqual(apply.vorhandene_oekosysteme(cfg, root)[0], ["github-actions", "composer"])
             self.assertNotIn("npm", apply.dependabot_yml(cfg, root))
 
+    def test_dependabot_unterordner(self):
+        """#241: Paketdatei im Unterordner → dieser Ordner; im Hauptordner bleibt alles gleich."""
+        import apply
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            cfg = {"dependabot": {"oekosysteme": ["github-actions", "npm"]}}
+            for ordner in ("node_modules/x", "tests/fixtures", ".versteckt"):
+                (root / ordner).mkdir(parents=True)
+                (root / ordner / "package.json").write_text("{}", encoding="utf-8")
+            self.assertNotIn("npm", apply.dependabot_yml(cfg, root), "fremde Pakete und Testdaten zählen nicht")
+            alt = apply.dependabot_yml(cfg, root, nur_wurzel=True)
+            (root / "oberflaeche").mkdir()
+            (root / "oberflaeche" / "package.json").write_text("{}", encoding="utf-8")
+            self.assertEqual(apply.dependabot_yml(cfg, root, nur_wurzel=True), alt, "Stand vor #241 erkennbar")
+            text = apply.dependabot_yml(cfg, root)
+            self.assertIn('package-ecosystem: "npm"\n    directory: "/oberflaeche"\n', text)
+            self.assertIn('package-ecosystem: "github-actions"\n    directory: "/"\n', text)
+            (root / "werkzeuge" / "a").mkdir(parents=True)
+            (root / "werkzeuge" / "a" / "package.json").write_text("{}", encoding="utf-8")
+            self.assertIn('    directories:\n      - "/oberflaeche"\n      - "/werkzeuge/a"\n', apply.dependabot_yml(cfg, root))
+            (root / "package.json").write_text("{}", encoding="utf-8")
+            text = apply.dependabot_yml(cfg, root)
+            self.assertIn('package-ecosystem: "npm"\n    directory: "/"\n', text)
+            self.assertNotIn("oberflaeche", text)
+
+    def test_composer_baustein(self):
+        """#245: nach HTTP 429 höchstens drei weitere Versuche, jeder andere Fehler bricht sofort ab."""
+        ordner = SOURCE / ".github" / "actions" / "composer"
+        gedrosselt = 'The "https://codeload.github.com/x" file could not be downloaded (HTTP/2 429 )'
+
+        def lauf(fehler, meldung):
+            with tempfile.TemporaryDirectory() as tmp:
+                falsch = Path(tmp) / "composer"
+                falsch.write_text('#!/usr/bin/env bash\necho "$*" >> "$ORDNER/aufrufe"\n'
+                                  '[ "$(wc -l < "$ORDNER/aufrufe")" -gt "$FEHLER" ] && exit 0\necho "$MELDUNG" >&2\nexit 100\n')
+                falsch.chmod(0o755)
+                r = subprocess.run(["bash", str(ordner / "composer.sh"), "install", "--no-progress"], capture_output=True, text=True,
+                                   env={**os.environ, "PATH": f"{tmp}:{os.environ['PATH']}", "ORDNER": tmp, "FEHLER": str(fehler),
+                                        "MELDUNG": meldung, "COMPOSER_PAUSEN": "0 0 0"})
+                aufrufe = (Path(tmp) / "aufrufe").read_text().splitlines()
+                self.assertEqual(set(aufrufe), {"install --no-progress"})
+                return r.returncode, len(aufrufe)
+        self.assertEqual(lauf(1, gedrosselt), (0, 2))
+        self.assertEqual(lauf(9, gedrosselt), (100, 4))
+        self.assertEqual(lauf(9, "could not be resolved (HTTP/2 404 )"), (100, 1))
+        action = (ordner / "action.yml").read_text(encoding="utf-8")
+        speicher = re.search(r"(?ms)^  speicher:\n(.*?)^\S", action).group(1)
+        self.assertIn('default: ""', speicher, "ohne Angabe kein gemeinsamer Zwischenspeicher")
+
     def test_migration_alte_konfiguration(self):
         import apply
         alt = (BP / "tests" / "fixtures" / "blueprint-vor-17.toml").read_text(encoding="utf-8")
@@ -1831,6 +1880,18 @@ class Einzelteile(unittest.TestCase):
                          "vom Workflow geführte Issues ausgenommen")
         self.assertEqual(st.entscheiden({**sammlung, "milestone": {"title": "0.4"}}, True)[0], "meilenstein")
         self.assertEqual(st.entscheiden({**sammlung, "milestone": {"title": "Version 1.0.0"}}, True)[0], "meilenstein")
+        # je Modul (#244)
+        for titel in ("Escola-API 1.20.0", "Testplattform-DEV 0.1.0", "Escola-API 1.20.0 – Thema"):
+            self.assertEqual(st.entscheiden({**version, "milestone": {"title": titel}}, True)[0], "nichts", titel)
+        for titel in ("Fehler", "Escola-API", "Escola-API 1.20", "Umstieg auf PHP 8.4.0", "Escola-API 1.20.0-beta.1"):
+            self.assertEqual(st.entscheiden({**version, "milestone": {"title": titel}}, True)[0], "meilenstein", titel)
+        import milestone_admin as ma
+        ms = [{"number": i, "state": "open", "title": t} for i, t in enumerate(
+            ("Escola-API 1.20.0", "Anderes-API 1.21.0", "1.22.0 – Thema", "Escola-API 1.23.0 – Thema"))]
+        self.assertEqual(ma.next_milestone(ms[0], ms)["number"], 3, "bleibt beim Modul")
+        self.assertIsNone(ma.next_milestone(ms[2], ms))
+        import release
+        self.assertIsNone(release.meilenstein_zu("1.20.0", ms), "Modul zählt nicht als Release des Projekts")
 
     def test_issue_status_bereinigen(self):
         """#211 (A5): geschlossene Issues mit Status-Label; Probelauf ändert nichts, --ausfuehren entfernt."""
@@ -3452,7 +3513,12 @@ class Ziel(unittest.TestCase):
         self.assertEqual(g.pfad_text(datei("a`\n@x")), "- `a??@x`: geändert", "Dateiname schleust kein Markdown ein")
 
         text = (SOURCE / ".github" / "workflows" / "geschuetzte-pfade.yml").read_text(encoding="utf-8")
-        self.assertIn("pull_request_target:", text)
+        self.assertNotIn("pull_request_target:", text, "in öffentlichen Repositorys blockiert (#233)")
+        start = (SOURCE / ".github" / "workflows" / "geschuetzte-pfade-start.yml").read_text(encoding="utf-8")
+        name = re.search(r"(?m)^name: (.+)$", start).group(1)
+        self.assertIn(f"workflow_run:\n    workflows: [{name}]", text)
+        self.assertIn("permissions: {}", start)
+        self.assertNotIn("uses:", start, "der Auslöser führt nichts aus dem Pull Request aus")
         self.assertIn("ref: ${{ github.event.repository.default_branch }}", text)
         self.assertNotIn("pull_request.head", text, "nie Code aus dem Pull Request")
         self.assertIn(g.KONTEXT, text)
@@ -3558,6 +3624,21 @@ class Ziel(unittest.TestCase):
         datei.write_text(angepasst, encoding="utf-8")
         self.apply("--aktualisieren")
         self.assertEqual(datei.read_text(encoding="utf-8"), angepasst)
+
+    def test_dependabot_unterordner_nachfuehren(self):
+        """#241: Eine unveränderte dependabot.yml erhält beim Update den Unterordner der Paketdatei."""
+        self.start("web")
+        toml = self.root / ".github" / "blueprint.toml"
+        toml.write_text(start.set_value(toml.read_text(encoding="utf-8"), "dependabot", "oekosysteme",
+                                        ["github-actions", "npm"]), encoding="utf-8")
+        (self.root / "package.json").unlink(missing_ok=True)
+        self.apply()
+        datei = self.root / ".github" / "dependabot.yml"
+        self.assertNotIn('"npm"', datei.read_text(encoding="utf-8"))
+        (self.root / "oberflaeche").mkdir()
+        (self.root / "oberflaeche" / "package.json").write_text("{}", encoding="utf-8")
+        self.assertIn("Ordner der Paketdateien nachgeführt", self.apply("--aktualisieren").stdout)
+        self.assertIn('directory: "/oberflaeche"', datei.read_text(encoding="utf-8"))
 
     def test_renovate_beim_update(self):
         """#223: Update entfernt den leeren Abschnitt [renovate]; eine erzeugte renovate.json ist Ballast."""

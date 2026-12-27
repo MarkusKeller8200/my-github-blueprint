@@ -118,6 +118,10 @@ muster = ".github/actions/**"
 art = "blueprint"          # Actions zum Aufrufen per Referenz (#165), z. B. blueprint-skripte; nie kopiert
 
 [[eintrag]]
+muster = ".github/workflows/composer-baustein.yml"
+art = "blueprint"          # prüft .github/actions/composer (#245)
+
+[[eintrag]]
 muster = ".github/workflows/blueprint-site.yml"
 art = "blueprint"
 
@@ -350,6 +354,11 @@ frueher = true
 
 [[eintrag]]
 muster = ".github/workflows/geschuetzte-pfade.yml"
+art = "laufzeit"
+wenn = ["geschuetzte_pfade"]
+
+[[eintrag]]
+muster = ".github/workflows/geschuetzte-pfade-start.yml"
 art = "laufzeit"
 wenn = ["geschuetzte_pfade"]
 

@@ -1,0 +1,21 @@
+name: geschuetzte-pfade-start
+
+# GitHub-Blueprint (#233): meldet dem Workflow «geschuetzte-pfade», dass sich ein Pull Request geändert hat. Dieser
+# prüft danach mit dem Stand des Standard-Branches (workflow_run). Hier läuft nichts, darum ohne Rechte und ohne
+# Checkout. Fehlt der Lauf, bleibt die Prüfung «Geschützte Pfade» aus, und der Merge ist mit pflicht = true gesperrt.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, edited, ready_for_review]
+
+permissions: {}
+
+concurrency:
+  group: geschuetzte-pfade-start-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  start:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: echo "Pull Request geändert, «geschuetzte-pfade» prüft"

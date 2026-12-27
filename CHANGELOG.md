@@ -19,7 +19,26 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   `main` werden davor gesichert und danach zurückgeholt. Gehört nur zum Blueprint und kommt nicht in Projekte.
   Vorabversion 0.17.0-beta.4.
 
+- **Composer-Baustein für die CI (#245):** Die Action `.github/actions/composer` wiederholt Composer-Befehle bei
+  gedrosselten Downloads (HTTP 429) höchstens dreimal und speichert die Archive auf Wunsch zwischen. Projekte rufen sie per
+  Referenz auf, ohne Kopie; ohne Angabe eines Namens gibt es keinen gemeinsamen Zwischenspeicher. Beschrieben in
+  `docs/GITHUB-ABLAUF.md` §6. Vorabversion 0.17.0-beta.5.
+
+- **Dependabot in Unterordnern (#241):** Liegt eine Paketdatei nicht im Hauptordner, sondern z. B. in
+  `oberflaeche/package.json`, nennt `dependabot.yml` diesen Ordner. Projekte mit der Paketdatei im Hauptordner bleiben
+  gleich, eine unveränderte `dependabot.yml` wird beim Update nachgeführt. Vorabversion 0.17.0-beta.5.
+
 ### Behoben
+
+- **Prüfung der geschützten Pfade startete nicht (#233):** GitHub blockiert den Auslöser `pull_request_target` in
+  öffentlichen Repositorys seit dem 2.12.2026; jeder Lauf endete mit `startup_failure`. Der neue Workflow
+  `geschuetzte-pfade-start.yml` meldet die Änderung, geprüft wird weiterhin mit dem Stand des Hauptzweigs. Die Bestätigung
+  bleibt ab Werk aus. Vorabversion 0.17.0-beta.5.
+- **Pages: «No artifacts named github-pages» (#240):** Hochladen und Veröffentlichen sind zwei Jobs. Scheitert das
+  Veröffentlichen, genügt «Re-run failed jobs». Ein unveränderter `pages.yml` wird beim Update ersetzt. Vorabversion
+  0.17.0-beta.5.
+- **Meilensteine je Modul (#244):** «Escola-API 1.20.0» gilt als Versions-Meilenstein; ein so abgeschlossenes Issue bleibt
+  geschlossen. `/milestone move` bleibt beim selben Modul. Vorabversion 0.17.0-beta.5.
 
 - **«Einstellungen anwenden» scheiterte am API-Limit (#237):** Ist das Limit des Kontos erreicht, wartet der Lauf bis zu
   5 Minuten auf die Freigabe und holt die Einstellungen nach. Dauert es länger, endet er rot und nennt Grund, Zeitpunkt

@@ -58,6 +58,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
+import issue_status  # noqa: E402  (Versions-Meilensteine, #244)
 import release  # noqa: E402  (SemVer, Versionsdatei, Release-Gate)
 
 BESTANDEN, NICHT, NA, OFFEN = "bestanden", "nicht bestanden", "nicht anwendbar", "nicht prüfbar"
@@ -333,7 +334,7 @@ def check_issues(cfg: dict, files, gh_: GitHub | None) -> list[dict]:
         titles = {m["title"] for m in ms}
         want = SAMMLUNGEN if cfg.get("meilensteine", {}).get("sammlungen", True) else []
         miss = [t for t in want if t not in titles]
-        rel = [t for t in titles if re.match(r"^\d+\.\d+\.\d+", t)]
+        rel = [t for t in titles if re.match(r"^\d+\.\d+\.\d+", t) or issue_status.VERSIONS_MEILENSTEIN.match(t)]   # auch je Modul (#244)
         hint = ("fehlt: " + ", ".join(miss)) if miss else ("kein Release-Meilenstein «X.Y.Z – Thema»" if not rel else "")
         out.append(_result(g, "Meilensteine (Sammlungen und Release)", NICHT if miss or not rel else BESTANDEN, hint))
         out.append(check_kurztext(ms))
@@ -344,7 +345,8 @@ KURZTEXT = re.compile(r"^\d+\.\d+\.\d+\s*[–—-]\s*\S")
 
 
 def check_kurztext(meilensteine: list[dict]) -> dict:
-    """Offene Release-Meilensteine heissen «X.Y.Z – Kurztext zum Hauptfokus» (#211, docs/GITHUB-ABLAUF.md §7, M2)."""
+    """Offene Release-Meilensteine heissen «X.Y.Z – Kurztext zum Hauptfokus» (#211, docs/GITHUB-ABLAUF.md §7, M2).
+    Bei Meilensteinen je Modul («Escola-API 1.20.0», #244) nennt das Modul den Inhalt; der Kurztext ist freiwillig."""
     regel = "Release-Meilensteine mit Kurztext"
     offen = [str(m.get("title", "")) for m in meilensteine if m.get("state", "open") == "open"
              and re.match(r"^\d+\.\d+\.\d+(?:\s|$)", str(m.get("title", "")))]
