@@ -1,31 +1,24 @@
 # Übergabe an einen neuen Chat – my-github-blueprint
 
-Stand: **2026-12-20 (14:45)** – finale Version 0.15.0 «CI sparsam und Abschlussregeln» (Freigabe Markus 20.12.):
-#198, #199, #201–#203, #207, #208, #210 und #211 getestet, abgehakt und geschlossen. Nach dem Release legt
-`release.yml` den nächsten Meilenstein an; dessen Titel braucht einen Kurztext (M2).
+Stand: **2026-12-28 (01:15)** – finale Version 0.17.0 (Auftrag Markus 28.12.): alle Issues im Meilenstein umgesetzt,
+abgehakt und geschlossen. Offen ist im Blueprint nur noch #82 (führt der Workflow selbst).
 Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach wird er geschlossen.
 
-## Version 0.17.0 (in Arbeit)
+## Version 0.17.0 (28.12.2026)
 
-Vorabversionen 0.17.0-beta.1 bis beta.5; die Projekte erhalten die Korrekturen mit der finalen 0.17.0 (Kanal «stabil»).
+| Punkt                                                                                                                                                                 | Status   |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| #233, #237, #238, #240–#242, #244–#247 umgesetzt und geschlossen, finale Version                                                                                      | Erledigt |
+| Update-PR auf 0.17.0 in den Projekten prüfen und mergen, nacheinander (API-Limit). Er korrigiert auch die gemeinsamen Skills (#238)                                   | Offen    |
+| EduKSX-Suite: `npm` in `[dependabot] oekosysteme` ergänzen; dann nennt `dependabot.yml` den Ordner `/oberflaeche` (#241)                                              | Offen    |
+| EduKSX-Connectors: nach dem Update ein Issue im Meilenstein einer API schliessen, es muss geschlossen bleiben (#244)                                                  | Offen    |
+| EduKSX-Core: eigene Action `abhaengigkeiten` durch den Baustein `composer` ersetzen, danach Glossary, Registry, Ident, Connectors (#245). Noch nutzt ihn kein Projekt | Offen    |
+| Ident (EduKSX-Ident#222) und Connectors (EduKSX-Connectors#346) erhalten den Einstieg `docker/lokal.sh`, danach im Wächter eintragen (beide `triage`)                 | Offen    |
 
-| Punkt                                                                                                                                                               | Status   |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| #237 «Einstellungen anwenden»: beim API-Limit bis 5 Minuten warten, sonst Grund, Zeitpunkt und Nachholen nennen; ohne geänderte Einstellung keine Abfrage           | Im Test  |
-| #238 Gemeinsame Skills nennen das eigene Projekt; auch die Projektwerte im Datenschutz-Skill stammen aus dem eigenen Projekt                                        | Im Test  |
-| #242 «Projekte-Übersicht»: je Datei eine Abfrage, Meldungen 10 Minuten bündeln                                                                                      | Im Test  |
-| #246 Einheitlicher Einstieg `docker/lokal.sh` (Vorlage, Vertrag, Hinweis der Konformität); Pilot im Glossary als eigenes Issue                                      | Im Test  |
-| #247 Wächter für den Entwicklungsrechner (`waechter/`): baut `main` bzw. PRs mit Label `dev-pc` lokal, sichert die Daten von `main`                                 | Im Test  |
-| #247 Wächter auf dem Rechner eingerichtet, Glossary, Registry und UI angeschlossen; Wechsel auf einen PR und zurück erprobt                                         | Erledigt |
-| #247 Letzter Testpunkt: Der Wächter läuft nach einem Neustart des Rechners von selbst                                                                               | Offen    |
-| #233 Geschützte Pfade: Auslöser über `workflow_run`, weil GitHub `pull_request_target` in öffentlichen Repositorys seit dem 2.12.2026 blockiert; Vorgabe bleibt aus | Im Test  |
-| #240 Pages: Hochladen und Veröffentlichen als zwei Jobs                                                                                                             | Im Test  |
-| #241 Dependabot nennt den Unterordner der Paketdatei                                                                                                                | Im Test  |
-| #244 Meilensteine je Modul («Escola-API 1.20.0») gelten als Versions-Meilenstein                                                                                    | Im Test  |
-| #245 Baustein `.github/actions/composer` (Wiederholung bei HTTP 429), aus EduKSX-Core                                                                               | Im Test  |
-| Ident (EduKSX-Ident#222) und Connectors (EduKSX-Connectors#346) erhalten den Einstieg, danach im Wächter eintragen (beide `triage`)                                 | Offen    |
-| Übernommene Skills in Architektur, Connectors, Core, Glossary, Ident und UI korrigieren: kommt mit dem Update-PR auf 0.17.0, nichts von Hand                        | Offen    |
-
+- #233: GitHub blockiert `pull_request_target` in öffentlichen Repositorys seit dem 2.12.2026. Neue Workflows nutzen diesen
+  Auslöser nicht mehr. Die Bestätigung selbst ist nur mit automatischen Tests geprüft; vor dem Einschalten einmal mit einem
+  echten Pull Request erproben.
+- #237: Das Warten beim API-Limit ist getestet, im Betrieb aber noch nicht aufgetreten.
 - Befund zu #237: Ein Lauf braucht rund 20 Abfragen, das Limit liegt bei mindestens 5000 je Stunde und Konto. Die neun Läufe allein
   erklären das erreichte Limit nicht; es zählt alles mit, was über dasselbe Konto läuft, auch die Arbeit der
   Agenten. Projekte darum weiterhin nacheinander aktualisieren.
@@ -37,14 +30,14 @@ Vorabversionen 0.17.0-beta.1 bis beta.5; die Projekte erhalten die Korrekturen m
 | #217, #219–#223, #227, #230 getestet und geschlossen, finale Version freigegeben                                                                                                                                                                                                                    | Erledigt |
 | Update auf 0.16.0 in markussxch                                                                                                                                                                                                                                                                     | Erledigt |
 | Update auf 0.16.0 in Architektur, Connectors, Connectors-Client, Core, Glossary, Ident, Operation, Registry, UI (je Repository ein Thread). Bei Konflikt in `docs/GITHUB-ABLAUF.md` zuerst prüfen, ob die Datei eigene Texte enthält; sonst löschen und `apply.py --aktualisieren` erneut ausführen | Erledigt |
-| Bestätigung der geschützten Pfade einschalten und erproben (#233, `triage`); vorher beheben: Der Workflow startet bei Pull Requests nicht (`startup_failure`)                                                                                                                                       | Offen    |
+| Bestätigung der geschützten Pfade (#233): Start behoben in 0.17.0, Entscheid 28.12.: bleibt überall aus                                                                                                                                                                                             | Erledigt |
 
 ## Nachtrag 22.12.2026 – KI-Regeln und geschützte Pfade (#219)
 
 Vorabversion 0.16.0-beta.3. Plan mit Status je Punkt: [`docs/plan/PLAN-219-KI-REGELN.md`](docs/plan/PLAN-219-KI-REGELN.md).
 
 - Bestätigung der geschützten Pfade ist gebaut, aber ab Werk **aus** (Wunsch Markus 22.12.: Mehraufwand). Einschalten je
-  Repository mit `[geschuetzte_pfade] aktiv = true`; Entscheid und Erprobung in #233 (`triage`). Status: Offen.
+  Repository mit `[geschuetzte_pfade] aktiv = true`; Entscheid in #233 (28.12.): bleibt aus. Status: Erledigt.
 - Regeln in `AGENTS.md`, Workflow «geschuetzte-pfade», Ruleset, zwei Konformitätsprüfungen. Status: Erledigt (Bestätigung aus, #233).
 - Update in einem Projekt ausprobieren (Core, Registry). Status: Erledigt.
 - Nur falls eingeschaltet: Ruleset im Blueprint selbst anlegen (`apply.py --config .github/blueprint-repo.toml --nur-github`, nur nach Freigabe),
@@ -171,6 +164,7 @@ Schliessen erst nach abgehakter Testliste. Finale Versionen nur nach ausdrückli
 
 ## Entscheide
 
+- Entscheid 2026-12-28 (Kachel, #233): Bestätigung für geschützte Pfade bleibt überall ausgeschaltet.
 - Entscheid 2026-12-25 (Kacheln, #247): Wächter auf dem Rechner statt Runner; Auslöser `main` und PR-Label `dev-pc`. Vor einem PR
   wird die Datenbank von `main` gesichert und danach zurückgeholt; Windows-Hinweis nach jedem Build, dazu Protokoll.
 - Entscheid 2026-12-22 (Kacheln, #219): KW-E2 = Weg B (Pflichtprüfung mit Bestätigung); KW-E3 = Grundliste der Werkzeuge

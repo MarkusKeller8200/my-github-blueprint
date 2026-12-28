@@ -6,6 +6,12 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.17.0] – 2026-12-28
+
+**In Kürze:** Korrekturen aus dem Update der Projekte auf 0.16.0 (API-Limit, Projektname in gemeinsamen Skills, Pages,
+geschützte Pfade) und Neues für lokales Docker, Composer in der CI, Dependabot in Unterordnern und Meilensteine je Modul.
+Beim Update prüfen: npm- und Composer-Projekte in Unterordnern brauchen ihren Eintrag in `[dependabot] oekosysteme`.
+
 ### Hinzugefügt
 
 - **Einheitlicher Einstieg für lokales Docker (#246):** `docker/lokal.sh` baut den ausgecheckten Stand und ersetzt den
