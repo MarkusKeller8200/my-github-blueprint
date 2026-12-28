@@ -22,7 +22,7 @@ Der Agent nennt vor dem Merge jede geänderte geschützte Datei; keine Technik e
 | P4  | Konformität: Workflows mit Modellaufruf nur mit erlaubten Auslösern, eigenen Rechten und Zeitlimit                                               | KW6                | Erledigt |
 | P5  | Liste zugelassener Werkzeuge Dritter und Abgleich mit den MCP-Einstellungen im Repository                                                        | KW8                | Erledigt |
 | P6  | Update in einem Projekt ausprobieren                                                                                                             | –                  | Erledigt |
-| P7  | Bestätigung (P2, P3) einschalten und mit einem echten Pull Request erproben (#233)                                                               | KW5                | Offen    |
+| P7  | Bestätigung (P2, P3): Start behoben, Entscheid 28.12.2026: bleibt überall aus (#233)                                                             | KW5                | Erledigt |
 
 ## So läuft die Bestätigung (P2)
 
