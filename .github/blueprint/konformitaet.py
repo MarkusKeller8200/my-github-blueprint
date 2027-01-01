@@ -1220,6 +1220,8 @@ def einstellungen_liste(cfg: dict, public: bool) -> list[dict]:
         ("Automatik", "Blueprint aktualisieren", "aktualisieren.workflow", True,
          cfg.get("aktualisieren", {}).get("workflow", True), ""),
         ("Automatik", "Update-Kanal", "aktualisieren.kanal", "stabil", cfg.get("aktualisieren", {}).get("kanal", "stabil"), ""),
+        ("Automatik", "Update-PR selbst mergen", "aktualisieren.auto_merge", True,
+         cfg.get("aktualisieren", {}).get("auto_merge", True), ""),
         ("Automatik", "Selbst gepflegte Blueprint-Dateien", "aktualisieren.eigene_dateien", [],
          list(cfg.get("aktualisieren", {}).get("eigene_dateien", [])), ""),
     ]

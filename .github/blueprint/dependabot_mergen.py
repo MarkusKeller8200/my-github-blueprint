@@ -135,8 +135,13 @@ def pruefen(repo: str, pr: dict, cfg: dict) -> str:
                                  gh(f"repos/{repo}/commits/{sha}/status") or {},
                                  list(cfg.get("repository", {}).get("pflicht_pruefungen", []) or [])):
         return grund
-    for versuch in range(3):                             # GitHub berechnet «mergeable» erst auf Anfrage
-        stand = gh(f"repos/{repo}/pulls/{pr['number']}") or {}
+    return grund_mergebar(repo, pr["number"], sha)
+
+
+def grund_mergebar(repo: str, nummer: int, sha: str) -> str:
+    """Warum GitHub den Pull Request in diesem Stand nicht mergen lässt; leer = mergebar."""
+    for _ in range(3):                                   # GitHub berechnet «mergeable» erst auf Anfrage
+        stand = gh(f"repos/{repo}/pulls/{nummer}") or {}
         if stand.get("mergeable") is not None:
             break
         time.sleep(5)

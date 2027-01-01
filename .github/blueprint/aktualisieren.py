@@ -90,7 +90,7 @@ def release_notes(changelog: str, alt: str, neu: str) -> str:
     return "\n\n".join(teile)
 
 
-def pr_text(alt: str, neu: str, source: str, notes: str, ausgabe: str, workflows: bool) -> str:
+def pr_text(alt: str, neu: str, source: str, notes: str, ausgabe: str, workflows: bool, auto_merge: bool = False) -> str:
     zeilen = ausgabe.splitlines()
     konflikte = [z[2:] for z in zeilen if z.startswith(("⚠ Konflikt:", "⚠ Offen:"))]
     hinweise = [z[2:] for z in zeilen if z.startswith("⚠ ") and not z.startswith(("⚠ Konflikt:", "⚠ Offen:"))]
@@ -108,6 +108,9 @@ def pr_text(alt: str, neu: str, source: str, notes: str, ausgabe: str, workflows
     teile += ["## Änderungen", "", *([f"- {s}" for s in schritte] or ["- (keine Dateien)"]), ""]
     if hinweise:
         teile += ["<details><summary>Hinweise von apply.py</summary>", "", *[f"- {h}" for h in hinweise], "", "</details>", ""]
+    if auto_merge and workflows and not konflikte and SEMVER.match(neu):
+        teile += ["Dieser PR wird von selbst gemergt, sobald alle Prüfungen grün sind und das Projekt eigene Prüfungen hat. "
+                  "Abschalten: `[aktualisieren] auto_merge = false`.", ""]
     if not workflows:
         teile += ["> Workflow-Dateien sind nicht dabei: der Lauf hatte nur den `GITHUB_TOKEN`. Mit dem Secret "
                   "`BLUEPRINT_ADMIN_TOKEN` (zusätzlich «Contents», «Pull requests», «Workflows»: Read and write) kommen "
@@ -184,7 +187,8 @@ def main() -> int:
         return 1
     if nachholen:               # Probelauf gegen den Standard-Branch zeigt, was der vorhandene Branch enthält
         ausgabe = re.sub(r"(?m)^\(Probelauf\) ", "", ausgabe)
-    text = pr_text(alt, neu, source, notes, ausgabe, workflows)
+    text = pr_text(alt, neu, source, notes, ausgabe, workflows,
+                   cfg.get("aktualisieren", {}).get("auto_merge", True) is True)
     if dry:
         summary(f"### Blueprint aktualisieren {alt} → {neu} (Probelauf)\n\n{text}")
         return 0

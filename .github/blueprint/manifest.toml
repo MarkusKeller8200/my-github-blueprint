@@ -14,7 +14,7 @@
 #
 # Bedingungen (manifest.py → BEDINGUNGEN): sammlungen, milestone_admin, ci, codeql, fremdkomponenten, aufraeumen,
 # vorabversionen, release_dateien, release_workflow, installer, konformitaet, einstellungen, aktualisieren, paket_releases, web (art web bzw. beides),
-# test_ausrollen, audit, geschuetzte_pfade, dependabot_mergen
+# test_ausrollen, audit, geschuetzte_pfade, dependabot_mergen, update_mergen
 
 # --- nur Blueprint -------------------------------------------------------------------------------------------
 [[eintrag]]
@@ -354,7 +354,17 @@ wenn = ["dependabot_mergen"]
 [[eintrag]]
 muster = ".github/blueprint/dependabot_mergen.py"
 art = "laufzeit"
-wenn = ["dependabot_mergen"]
+wenn = ["dependabot_mergen", "update_mergen"]    # update_mergen.py nutzt dieselben Prüfungen
+
+[[eintrag]]
+muster = ".github/workflows/blueprint-mergen.yml"
+art = "laufzeit"
+wenn = ["update_mergen"]
+
+[[eintrag]]
+muster = ".github/blueprint/update_mergen.py"
+art = "laufzeit"
+wenn = ["update_mergen"]
 
 [[eintrag]]
 muster = ".github/workflows/aufraeumen.yml"

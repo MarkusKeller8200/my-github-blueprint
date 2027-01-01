@@ -23,6 +23,10 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   alle Prüfungen grün sind. Ab Werk aus, einschalten mit `[dependabot] auto_merge = true`; Dependabot schlägt
   Hauptversionen dann einzeln vor. Nicht dabei: eigene Pakete, 0.x-Sprünge und neue Docker-Versionen. Braucht
   `BLUEPRINT_ADMIN_TOKEN`. Vorabversion 0.18.0-beta.2.
+- **Update-PRs selbst mergen (#269):** `blueprint-mergen.yml` mergt den Update-PR des Blueprints, wenn alle Prüfungen grün
+  sind und nichts von Hand zu klären ist. Ab Werk ein, abschalten mit `[aktualisieren] auto_merge = false`. Nur finale
+  Versionen; ohne eigene Prüfungen des Projekts bleibt der PR offen. Braucht `BLUEPRINT_ADMIN_TOKEN`. Vorabversion
+  0.18.0-beta.2.
 - **Gescheiterte Meldungen sichtbar (#265):** Kommt die Meldung eines Projekts nicht beim Blueprint an, zeigt «Konformität
   prüfen» eine Warnung, und die Projekte-Übersicht nennt das Projekt. Vorabversion 0.18.0-beta.2.
 - **Ausbleibende Update-PRs sichtbar (#266):** Die Projekte-Übersicht nennt Projekte mit älterem Stand und ohne offenen

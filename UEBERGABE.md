@@ -21,6 +21,7 @@ Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach 
 | #266 Ausbleibende Update-PRs in der Projekte-Übersicht                                            | Im Test |
 | #267 Warnung ab 60 Tagen vor dem Ablauf der Tokens                                                | Im Test |
 | #268 `__pycache__` in Projekten ignorieren und beim Update entfernen                              | Im Test |
+| #269 Update-PRs selbst mergen, ab Werk ein (Entscheid Markus 01.01.2027)                          | Im Test |
 | #263 in einem Projekt erproben: Probelauf, dann `auto_merge = true` (Entscheid Markus 01.01.2027) | Offen   |
 | Finale Version 0.18.0                                                                             | Offen   |
 | `__pycache__` in EduKSX-Codex eingecheckt (EduKSX-Codex#83): Ursache im Blueprint nicht geprüft   | Offen   |

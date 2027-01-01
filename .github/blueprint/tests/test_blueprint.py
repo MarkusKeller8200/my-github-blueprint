@@ -913,6 +913,73 @@ jq -c --arg p "$2" '.[$p]' {d}/daten.json | jq -r "${{@: -1}}"
         self.assertIn("2027-12-06", seite)
         self.assertRegex(k.release_datum("0.17.0"), r"^2026-12-28$")
 
+    def test_update_mergen(self):
+        """#269: Update-PR nur mergen, wenn final, unverändert, ohne offene Dateien und mit eigenen grünen Prüfungen."""
+        import base64
+        import contextlib
+        import io
+        from unittest import mock
+        import aktualisieren as a
+        import manifest
+        import update_mergen as u
+        ok = "0" * 64 + "  ok  .github/workflows/release.yml\n"
+
+        def fall(v="0.18.0", dateien=ok, autor=u.AUTOR, commits=1, lauf=".github/workflows/ci.yml", check="success",
+                 status="completed", cfg="", dry="", body="", fremd=False, token="t", mehr=()):
+            merges = []
+            pr = lambda nr, ver: {"number": nr, "title": f"Blueprint {ver} übernehmen", "draft": False, "body": body,
+                                  "head": {"ref": f"blueprint/{ver}", "sha": f"s{nr}", "repo": {"full_name": "x/r" if fremd else "o/r"}}}
+
+            def gh(pfad, *args, token=""):
+                if pfad.endswith("/merge"):
+                    merges.append((pfad, args, token))
+                    return {}
+                if "pulls?state=open" in pfad:
+                    return [pr(8, x) for x in mehr] + [pr(5, v), {**pr(6, "9.9.9"), "title": "Mein PR"}]
+                if "/commits?" in pfad:
+                    return [{"commit": {"author": {"email": autor}}}] * commits
+                if "/contents/" in pfad:
+                    return {"content": base64.b64encode(("# Kopf · offen\n" + dateien).encode()).decode()}
+                if "/actions/runs" in pfad:
+                    return {"workflow_runs": [{"path": lauf, "status": status, "conclusion": "success"}]}
+                if "check-runs" in pfad:
+                    return {"check_runs": [{"name": "ci", "status": "completed", "conclusion": check}]}
+                return {} if pfad.endswith("/status") else {"head": {"sha": "s5"}, "mergeable": True, "mergeable_state": "clean"}
+            aus = io.StringIO()
+            with tempfile.TemporaryDirectory() as t, mock.patch("dependabot_mergen.gh", side_effect=gh), \
+                    mock.patch.object(u, "gh", side_effect=gh), mock.patch.object(u, "ROOT", Path(t)), \
+                    contextlib.redirect_stdout(aus), mock.patch.dict(os.environ, {
+                        "GITHUB_REPOSITORY": "o/r", "MERGE_TOKEN": token, "PROBELAUF": dry, "GITHUB_STEP_SUMMARY": ""}):
+                (Path(t) / ".github").mkdir()
+                (Path(t) / ".github" / "blueprint.toml").write_text(cfg, encoding="utf-8")
+                u.main()
+            return merges, aus.getvalue()
+        merges, _ = fall(mehr=["0.17.0"])
+        self.assertEqual([(m[0], m[2]) for m in merges], [("repos/o/r/pulls/5/merge", "t")], "nur der neueste Update-PR")
+        self.assertIn("sha=s5", merges[0][1])
+        self.assertIn("commit_title=Blueprint 0.18.0 übernehmen (#5)", merges[0][1])
+        bleibt = {"Vorabversion": dict(v="0.18.0-beta.2"), "von Hand ergänzt": dict(commits=2), "anderes": dict(autor="m@x"),
+                  "zu klären: a.yml": dict(dateien=ok + "-  offen  a.yml\n"), "zu klären (": dict(body="## ⚠ Konflikte und"),
+                  "nicht grün": dict(check="failure"), "läuft noch": dict(status="in_progress"), "würde gemergt": dict(dry="1"),
+                  "keine eigenen": dict(lauf=".github/workflows/release.yml"), "nicht aus diesem": dict(fremd=True),
+                  "auto_merge ist aus": dict(cfg="[aktualisieren]\nauto_merge = false\n"), "Secret": dict(token="")}
+        for grund, werte in bleibt.items():
+            merges, text = fall(**werte)
+            self.assertEqual(merges, [], grund)
+            self.assertIn("von Hand ergänzt" if grund == "anderes" else grund, text)
+        for pfad in (".github/workflows/pages.yml", ".github/workflows/pruefungen.yml", "dynamic/github-code-scanning/codeql"):
+            self.assertEqual(fall(lauf=pfad)[0], [], pfad)
+        self.assertEqual(len(fall(lauf=".github/workflows/pruefungen.yml", cfg="[ci]\naktiv = true\n")[0]), 1)
+        text = lambda neu, ausgabe="": a.pr_text("0.17.0", neu, "o/bp", "", ausgabe, True, True)
+        self.assertIn("von selbst gemergt", text("0.18.0"))
+        self.assertNotIn("von selbst gemergt", text("0.18.0-beta.2"))
+        self.assertNotIn("von selbst gemergt", text("0.18.0", "⚠ Konflikt: a"))
+        dateien = manifest.runtime_files({})
+        for name in ("blueprint/update_mergen.py", "blueprint/dependabot_mergen.py", "workflows/blueprint-mergen.yml"):
+            self.assertIn(f".github/{name}", dateien)
+        self.assertNotIn(".github/workflows/dependabot-mergen.yml", dateien)
+        self.assertNotIn(".github/blueprint/update_mergen.py", manifest.runtime_files({"aktualisieren": {"auto_merge": False}}))
+
     def test_pycache_entfernen(self):
         """#268: eingecheckte Python-Dateien der Blueprint-Skripte entfernen und künftig ignorieren."""
         import apply

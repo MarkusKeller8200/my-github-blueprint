@@ -392,6 +392,9 @@ workflow = true
 # Kanal (#120): «stabil» = nur finale Blueprint-Versionen; «beta» = auch Vorabversionen X.Y.Z-beta.N (nur für ein
 # Testprojekt, Beta gehört auf TEST, nie in alle Projekte).
 kanal = "stabil"
+# Update-PR selbst mergen (#269): nur finale Versionen, alle Prüfungen grün, nichts von Hand zu klären. Ohne eigene
+# Prüfungen des Projekts (z. B. [ci] aktiv = true) bleibt er offen. Abschalten: false
+auto_merge = true
 # Eigene Dateien (#139): Blueprint-Dateien, die das Projekt bewusst selbst pflegt (z. B. nach einem Konflikt von Hand
 # zusammengeführt). Updates ersetzen sie nicht und melden sie nicht als offen, nur als Hinweis im Update-PR.
 eigene_dateien = []               # z. B. [".github/workflows/pruefungen.yml"]
