@@ -1597,6 +1597,12 @@ def token_faellig(ablauf: str, heute: datetime.date | None = None) -> bool:
     return (datetime.date.fromisoformat(ablauf) - heute).days <= TOKEN_WARNTAGE
 
 
+def ablauf_text(name: str, ablauf: str) -> str:
+    if ablauf == UNGUELTIG:
+        return f"{name}: gilt nicht mehr"
+    return f"{name}: " + (f"läuft am {ablauf} ab" if ablauf else "ohne Ablauf bzw. Ablauf nicht lesbar")
+
+
 def tokens_pruefen(repo: str, blueprint: str) -> list[str]:
     """Namen der Secrets, die bald ablaufen oder nicht mehr gelten; das Datum steht im Protokoll des Laufs."""
     admin, melde = os.environ.get("BLUEPRINT_ADMIN_TOKEN", ""), os.environ.get("BLUEPRINT_MELDE_TOKEN", "")
@@ -1604,8 +1610,9 @@ def tokens_pruefen(repo: str, blueprint: str) -> list[str]:
     for name, token, ziel in (("BLUEPRINT_MELDE_TOKEN", melde if melde != admin else "", blueprint),
                               ("BLUEPRINT_ADMIN_TOKEN", admin, repo)):
         ablauf = token_ablauf(token, ziel)
+        if token:
+            print(ablauf_text(name, ablauf))
         if token_faellig(ablauf):
-            print(f"{name}: " + ("gilt nicht mehr" if ablauf == UNGUELTIG else f"läuft am {ablauf} ab"))
             faellig.append(name)
     return faellig
 
@@ -1975,6 +1982,8 @@ def main(argv: list[str]) -> int:
             print("::error title=Projekte-Übersicht::BLUEPRINT_LESE_TOKEN gilt nicht mehr – Token erneuern und das Secret "
                   "ersetzen.")
             return 1
+        if actions:
+            print(ablauf_text("BLUEPRINT_LESE_TOKEN", ablauf), file=sys.stderr)
         try:
             rows = uebersicht(args.alle, bp_version)
         except RuntimeError as e:

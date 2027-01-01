@@ -6,6 +6,13 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+## [0.18.0] – 2027-01-01
+
+**In Kürze:** Update-PRs des Blueprints mergen sich bei grünen Prüfungen selbst, erledigte Branches und überholte Pull
+Requests verschwinden, und die Projekte-Übersicht zeigt gescheiterte Meldungen, ausbleibende Updates und ablaufende Tokens.
+Beim Update prüfen: Wer Update-PRs weiter von Hand mergen will, setzt `[aktualisieren] auto_merge = false`. Eigene
+Pages-Startseiten brauchen die Marken `blueprint:neuerungen`.
+
 ### Hinzugefügt
 
 - **Probe-Modul in der CI (#254):** Der Workflow `probe-modul.yml` erzeugt jeden Dienstag und auf Wunsch ein neues Modul aus
