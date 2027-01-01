@@ -3110,7 +3110,7 @@ class Ziel(unittest.TestCase):
         self.apply()
         self.assert_schlank()
         self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "issue-status.yml", "milestone-admin.yml", "pruefungen.yml",
-                                            "fremdkomponenten.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml",
+                                            "fremdkomponenten.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml", "blueprint-mergen.yml",
                                             "abhaengigkeiten-pruefen.yml"})
         cfg = config(self.root)
         self.assertEqual(len(cfg.get("umgebungen", [])), 2, "Web mit Server: Umgebungen test/produktion aktiv (#5)")
@@ -3123,7 +3123,7 @@ class Ziel(unittest.TestCase):
         self.apply()
         self.assert_schlank()
         self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "issue-status.yml", "milestone-admin.yml", "pruefungen.yml",
-                                            "fremdkomponenten.yml", "installer.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml",
+                                            "fremdkomponenten.yml", "installer.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml", "blueprint-mergen.yml",
                                             "abhaengigkeiten-pruefen.yml"})
         cfg = config(self.root)
         self.assertEqual(cfg.get("umgebungen", []), [], "Desktop ohne Server: keine Umgebungen (#5)")
@@ -3148,7 +3148,7 @@ class Ziel(unittest.TestCase):
         (self.root / ".github" / "blueprint.toml").write_text(start.set_value(text, "ci", "aktiv", False), encoding="utf-8")
         r = self.apply()
         self.assert_schlank()
-        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "issue-status.yml", "milestone-admin.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml",
+        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "issue-status.yml", "milestone-admin.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml", "blueprint-mergen.yml",
                                             "abhaengigkeiten-pruefen.yml"}, "Pakete vorhanden: tägliche Prüfung (#208)")
         self.assertIn("release_nach nennt «pruefungen», diesen Workflow gibt es im Ziel nicht", r.stdout, "#21")
 
