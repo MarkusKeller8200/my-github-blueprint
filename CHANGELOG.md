@@ -12,6 +12,36 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   Laravel, `eduksx/core` und dem Blueprint und prüft es mit Konformitätstest, PHPStan, Pint und dem Profil `eduksx-modul`.
   So fällt auf, wenn die drei nicht mehr zusammenpassen. Das Probe-Modul wird nicht veröffentlicht; der Workflow gehört nur
   zum Blueprint. Vorabversion 0.18.0-beta.1.
+- **Version und Neuerungen auf der Pages-Startseite (#261):** Beim Veröffentlichen setzt «pages» die neueste Version mit
+  Datum und Neuerungen aus dem CHANGELOG in die Startseite ein. Eine eigene Startseite braucht dafür die Marken
+  `<!-- blueprint:neuerungen --><!-- /blueprint:neuerungen -->`. Private Projekte zeigen nur Version und Datum. Abschalten:
+  `[pages] neuerungen = false`. Vorabversion 0.18.0-beta.2.
+- **Lange offene Pull Requests in der Projekte-Übersicht (#262):** Issue und Webseite zeigen je Projekt, wie viele Pull
+  Requests länger als 14 Tage offen sind. Für private Projekte braucht `BLUEPRINT_LESE_TOKEN` zusätzlich «Pull requests:
+  Read»; sie erscheinen nur als Summe. Vorabversion 0.18.0-beta.2.
+- **Kleine Dependabot-Updates selbst mergen (#263):** `dependabot-mergen.yml` mergt täglich Updates ohne Hauptversion, wenn
+  alle Prüfungen grün sind. Ab Werk aus, einschalten mit `[dependabot] auto_merge = true`; Dependabot schlägt
+  Hauptversionen dann einzeln vor. Nicht dabei: eigene Pakete, 0.x-Sprünge und neue Docker-Versionen. Braucht
+  `BLUEPRINT_ADMIN_TOKEN`. Vorabversion 0.18.0-beta.2.
+- **Update-PRs selbst mergen (#269):** `blueprint-mergen.yml` mergt den Update-PR des Blueprints, wenn alle Prüfungen grün
+  sind und nichts von Hand zu klären ist. Ab Werk ein, abschalten mit `[aktualisieren] auto_merge = false`. Nur finale
+  Versionen; ohne eigene Prüfungen des Projekts bleibt der PR offen. Braucht `BLUEPRINT_ADMIN_TOKEN`. Vorabversion
+  0.18.0-beta.2.
+- **Gescheiterte Meldungen sichtbar (#265):** Kommt die Meldung eines Projekts nicht beim Blueprint an, zeigt «Konformität
+  prüfen» eine Warnung, und die Projekte-Übersicht nennt das Projekt. Vorabversion 0.18.0-beta.2.
+- **Ausbleibende Update-PRs sichtbar (#266):** Die Projekte-Übersicht nennt Projekte mit älterem Stand und ohne offenen
+  Update-PR, mit dem Grund. Wer Updates von Hand macht, setzt `[aktualisieren] workflow = false`. Private Projekte
+  erscheinen nur als Anzahl. Vorabversion 0.18.0-beta.2.
+- **Warnung vor dem Ablauf der Tokens (#267):** Ab 60 Tagen vor dem Ablauf warnen «Konformität prüfen» und die
+  Projekte-Übersicht. Gilt `BLUEPRINT_LESE_TOKEN` nicht mehr, wird der Lauf der Übersicht rot. Vorabversion 0.18.0-beta.2.
+
+### Geändert
+
+- **Branches geschlossener Pull Requests aufräumen (#259):** `branch-aufraeumen.yml` löscht sonntags auch Branches, deren Pull
+  Request seit 7 Tagen ohne Merge geschlossen ist, und solche, deren Stand unter einem anderen Namen gemergt wurde. Mit
+  neuen Commits oder ohne Pull Request bleibt ein Branch. Vorabversion 0.18.0-beta.2.
+- **Überholte Update-PRs schliessen (#260):** «Blueprint aktualisieren» schliesst ältere Update-PRs mit einem Kommentar, wenn es
+  einen neueren gibt oder das Projekt den Stand schon hat. Vorabversion 0.18.0-beta.2.
 
 ### Behoben
 
@@ -23,6 +53,8 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   Vorabversion 0.18.0-beta.1.
 - **`--aufraeumen` meldete eigene Actions (#257):** Dateien unter `.github/actions/` und `waechter/` gelten nur noch als
   Ballast, wenn sie unverändert aus dem Blueprint stammen. Vorabversion 0.18.0-beta.1.
+- **Erzeugte Python-Dateien eingecheckt (#268):** `.github/blueprint/__pycache__` wird in Projekten ignoriert, und das Update
+  entfernt dort bereits eingecheckte Dateien. Vorabversion 0.18.0-beta.2.
 
 ## [0.17.0] – 2026-12-28
 

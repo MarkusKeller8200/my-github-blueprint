@@ -721,6 +721,344 @@ class Einzelteile(unittest.TestCase):
                     mock.patch.dict(os.environ, {"GITHUB_REPOSITORY": "o/r"}):
                 self.assertEqual(a.main(), 0, "PR gibt es: nichts klonen, nichts anlegen")
 
+    def test_ueberholte_update_prs(self):
+        """#260: nur ältere Update-PRs dieses Workflows aus demselben Repository; Lesefehler schliessen nichts."""
+        from unittest import mock
+        import aktualisieren as a
+        def pr(nr, v, titel=None, repo="o/r"):
+            return {"number": nr, "title": titel or f"Blueprint {v} übernehmen", "head": {"ref": f"blueprint/{v}", "repo": {"full_name": repo}}}
+        prs = [pr(1, "0.15.0"), pr(2, "0.17.0"), pr(3, "0.17.0-beta.2"), pr(4, "0.18.0"), pr(5, "0.14.0", "Eigenes"),
+               pr(6, "0.14.0", repo="fork/r"), {"number": 7, "title": "x", "head": {"ref": "claude/x", "repo": None}}]
+        nummern = lambda *x: [p["number"] for p in a.ueberholte(prs, "O/r", *x)]
+        self.assertEqual(nummern("0.17.0"), [1, 3])
+        self.assertEqual(nummern("0.17.0", True), [1, 2, 3], "Projekt hat den Stand schon")
+        aufrufe = []
+        def gh(*args):
+            aufrufe.append(args)
+            return subprocess.CompletedProcess([], 0, json.dumps([prs]) if "state=open" in args[0] else "{}", "")
+        with mock.patch.object(a, "gh", side_effect=gh):
+            a.ueberholte_schliessen("o/r", "0.17.0", dry=True)
+            self.assertEqual(len(aufrufe), 1, "Probelauf schliesst nichts")
+            a.ueberholte_schliessen("o/r", "0.17.0")
+        self.assertEqual([x[0] for x in aufrufe if "state=closed" in x], ["repos/o/r/pulls/1", "repos/o/r/pulls/3"])
+        with mock.patch.object(a, "gh", return_value=subprocess.CompletedProcess([], 1, "", "x")) as g:
+            a.ueberholte_schliessen("o/r", "0.17.0")
+            self.assertEqual(g.call_count, 1)
+
+    def test_branch_aufraeumen(self):
+        """#259: geschlossene PRs erst nach 7 Tagen; neue Commits, offene PRs und abgelehnte neuere Stände bleiben."""
+        if os.name == "nt" or not shutil.which("jq"):
+            self.skipTest("braucht bash und jq")
+        text = (SOURCE / ".github" / "workflows" / "branch-aufraeumen.yml").read_text(encoding="utf-8")
+        skript = re.sub(r"(?m)^ {10}", "", text.split("        run: |\n", 1)[1])
+        sha = {n: f"{i:040x}" for i, n in enumerate(
+            ["main", "alt", "frisch", "weiter", "ohne", "offen", "basis", "gemergt", "anders", "blueprint/0.16.0", "blueprint/0.17.0-beta.1",
+             "blueprint/0.17.0", "blueprint/0.18.0"], 1)}
+        zu = lambda n, tag="2020-01-01T00:00:00Z", s=None, m=None: {"number": 9, "merged_at": m, "closed_at": tag, "head": {"ref": n, "sha": s or sha[n]}}
+        daten = {"repos/o/r": {"default_branch": "main"},
+                 "repos/o/r/branches?per_page=100": [{"name": n, "protected": False} for n in sha],
+                 "repos/o/r/pulls?state=open&per_page=100": [{"head": {"ref": "offen"}, "base": {"ref": "basis"}}]}
+        geschlossen = {n: zu(n) for n in sha if n.startswith("blueprint/")} | {
+            "alt": zu("alt"), "frisch": zu("frisch", "2999-01-01T00:00:00Z"), "weiter": zu("weiter", s="f" * 40), "basis": zu("basis")}
+        for n, s in sha.items():
+            daten[f"repos/o/r/branches/{n}"] = {"commit": {"sha": s}, "protected": False}
+            daten[f"repos/o/r/pulls?state=closed&head=o%3A{n}&per_page=100"] = [geschlossen[n]] if n in geschlossen else []
+            daten[f"repos/o/r/commits/{s}/pulls?per_page=100"] = [zu("x", s=s, m="2020")] if n in ("gemergt", "anders") else []
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "daten.json").write_text(json.dumps(daten), encoding="utf-8")
+            (Path(d) / "gh").write_text(f"""#!/bin/bash
+case "$*" in *contents/.github/blueprint/VERSION*) echo "0.17.0 abc"; exit 0;; *DELETE*) echo "$4" >> {d}/weg; exit 0;; esac
+jq -c --arg p "$2" '.[$p]' {d}/daten.json | jq -r "${{@: -1}}"
+""", encoding="utf-8")
+            (Path(d) / "gh").chmod(0o755)
+            env = {**os.environ, "PATH": f"{d}:{os.environ['PATH']}", "GITHUB_REPOSITORY": "o/r", "GITHUB_REPOSITORY_OWNER": "o",
+                   "GITHUB_STEP_SUMMARY": f"{d}/s", "EVENT": "schedule", "HEAD_REF": "", "PROBELAUF": ""}
+            r = subprocess.run(["bash", "-c", skript], env=env, capture_output=True, text=True, encoding="utf-8")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            weg = [z.split("heads/")[1] for z in (Path(d) / "weg").read_text(encoding="utf-8").split()]
+            self.assertEqual(weg, ["alt", "gemergt", "anders", "blueprint/0.16.0", "blueprint/0.17.0-beta.1", "blueprint/0.17.0"], r.stdout)
+            (Path(d) / "weg").unlink()
+            r = subprocess.run(["bash", "-c", skript], env={**env, "EVENT": "pull_request", "HEAD_REF": "alt"}, capture_output=True, text=True)
+            self.assertFalse((Path(d) / "weg").exists(), "beim Schliessen selbst wird nichts gelöscht")
+
+    def test_startseite_neuerungen(self):
+        """#261: Version und Neuerungen auf der Startseite; privat nur Version und Datum, eigene Seiten bleiben."""
+        import konformitaet as k
+        log = ("## [Unveröffentlicht]\n\n- geheim\n\n## [1.2.0] – 2026-12-05\n\n### Neu\n\n- **Titel (#1):** a <b> mit `code`\n"
+               "  und Folgezeile\n- " + "Satz eins ist da. " * 30 + "\n\n## [1.1.0] – 2026-11-01\n\n- alt\n")
+        neu = k.neuerungen_html(log, "o/r", True)
+        self.assertIn("<strong>Version 1.2.0</strong> vom 5.12.2026", neu)
+        self.assertIn("<li><strong>Titel (#1):</strong> a &lt;b&gt; mit <code>code</code> und Folgezeile</li>", neu)
+        self.assertNotIn("geheim", neu)
+        self.assertNotIn("alt", neu)
+        self.assertTrue(all(len(z) < 260 for z in neu.splitlines()), "lange Punkte gekürzt")
+        privat = k.neuerungen_html(log, "o/r", False)
+        self.assertIn("1.2.0", privat)
+        self.assertNotIn("Titel", privat)
+        self.assertNotIn("o/r", privat)
+        self.assertEqual(k.neuerungen_html("## [Unveröffentlicht]\n", "o/r", True), "")
+        self.assertIn("<p>Kurz gesagt.</p>", k.neuerungen_html("## [1.0.0] – 2026-01-01\n\n**In Kürze:** Kurz\ngesagt.\n\n- x\n", "o/r", True))
+        vorlage = (BP / "templates" / "site" / "index.html").read_text(encoding="utf-8")
+        eins = k.startseite_nachfuehren(vorlage, neu)
+        self.assertLess(eins.index("Aktuelle Version"), eins.index("<h2>Links</h2>"))
+        self.assertEqual(k.startseite_nachfuehren(eins, neu), eins, "zweiter Lauf ändert nichts")
+        self.assertIsNone(k.startseite_nachfuehren("<h2>Links</h2>", neu))
+        self.assertIn("1.2.0", k.startseite_nachfuehren(f"<p>{k.NEU_START}{k.NEU_ENDE}</p>", neu))
+        with tempfile.TemporaryDirectory() as d:
+            index = Path(d) / "index.html"
+            for cfg in ({"pages": {"neuerungen": False}}, {"projekt": {"schutzbedarf": "vertraulich"}}):
+                index.write_text(vorlage, encoding="utf-8")
+                if cfg.get("projekt") and not k.release.vertraulich(cfg):
+                    cfg = {"datenschutz": {"schutzbedarf": "vertraulich"}}
+                k.startseite_schreiben(index, cfg, log, "o/r", True)
+                self.assertEqual(index.read_text(encoding="utf-8"), vorlage)
+
+    def test_uebersicht_lange_offene_prs(self):
+        """#262: Pull Requests über 14 Tage je Projekt, private nur als Summe."""
+        import konformitaet as k
+        import site_bauen
+        from unittest import mock
+        jetzt = k.datetime.datetime(2027, 1, 20, tzinfo=k.datetime.timezone.utc)
+        with mock.patch.object(k, "gh", return_value=[{"created_at": "2027-01-01T00:00:00Z"}, {"created_at": "2027-01-10T00:00:00Z"}]):
+            self.assertEqual(k.prs_offen("o/a", jetzt), {"offen": 2, "alt": 1})
+        with mock.patch.object(k, "gh", side_effect=RuntimeError("403")):
+            self.assertIsNone(k.prs_offen("o/a", jetzt))
+        z = {k.BESTANDEN: 20, k.NICHT: 0, k.NA: 0, k.OFFEN: 0}
+        rows = [{"repo": "o/a", "privat": False, "stand": "1.0.0", "zahlen": z, "offen": [], "prs": {"offen": 5, "alt": 3}},
+                {"repo": "o/geheim", "privat": True, "stand": "1.0.0", "zahlen": z, "offen": [], "prs": {"offen": 4, "alt": 2}}]
+        body = k.uebersicht_markdown(rows, "1.0.0", "anzahl", "jetzt")
+        self.assertIn("| – | 3 von 5 | – |", body)
+        self.assertIn("2 Pull Requests länger als 14 Tage offen", body)
+        self.assertNotIn("geheim", body)
+        self.assertFalse(k.hat_befunde(body), "kein Befund, nur ein Hinweis")
+        seite = site_bauen.uebersicht_html(site_bauen.uebersicht_lesen(body))
+        self.assertIn('3 <span class="muted">von 5 offenen</span>', seite)
+        self.assertIn("2 Pull Requests länger als 14 Tage offen", seite)
+
+    def test_uebersicht_update_meldung_token(self):
+        """#265–#267: gescheiterte Meldung, ausbleibender Update-PR und ablaufende Tokens, private nur als Anzahl."""
+        import konformitaet as k
+        import site_bauen
+        from unittest import mock
+        tag = k.datetime.date
+        heute = tag(2027, 1, 20)
+        lauf = lambda c="success", d="2027-01-18", s="completed": {"id": 7, "status": s, "conclusion": c, "created_at": d + "T05:00:00Z"}
+
+        def update(antwort, prs=(), stand="0.16.0", cfg=None):
+            def gh(pfad, *a):
+                if "/pulls?" in pfad:
+                    return [{"head": {"ref": r}} for r in prs]
+                if isinstance(antwort, str):
+                    raise RuntimeError(antwort)
+                return {"workflow_runs": [antwort] if antwort else []}
+            with mock.patch.object(k, "gh", side_effect=gh), mock.patch.object(k, "vorabversion", return_value=""):
+                return k.update_hinweis("o/a", cfg or {}, stand, "0.17.0", "2027-01-15", heute)
+        self.assertIn("am 2027-01-18 gescheitert", update(lauf("failure")))
+        self.assertEqual(update(lauf("failure"), prs=["blueprint/0.17.0"]), "")
+        self.assertEqual(update(lauf("failure"), stand="0.17.0"), "")
+        self.assertEqual(update(lauf("failure"), cfg={"aktualisieren": {"workflow": False}}), "")
+        self.assertIn("kein Update-PR offen", update(lauf(), prs=["dependabot/x"]))
+        self.assertEqual(update(lauf(d="2027-01-15")), "", "nächster Lauf steht noch aus")
+        self.assertEqual(update(lauf(None, s="in_progress")), "")
+        self.assertIn("läuft nicht mehr", update(lauf(d="2027-01-04")))
+        self.assertIn("noch nie", update(None))
+        self.assertIn("fehlt", update("gh: Not Found (HTTP 404)"))
+        with self.assertRaises(RuntimeError):
+            update("gh: Forbidden (HTTP 403)")
+
+        def meldung(run, *schritte):
+            with mock.patch.object(k, "gh", side_effect=lambda p, *a: {"workflow_runs": [run]} if "/workflows/" in p else
+                                   {"jobs": [{"steps": [{"name": n, "conclusion": c} for n, c in schritte]}]}):
+                return k.melde_hinweise("o/a")
+        melde, token = k.SCHRITT_MELDUNG, k.SCHRITT_TOKEN + "BLUEPRINT_MELDE_TOKEN"
+        self.assertEqual(meldung(lauf(), (melde, "skipped"), (token, "skipped")), [])
+        self.assertEqual(len(meldung(lauf(), (melde, "success"), (token, "success"))), 2)
+        self.assertIn("gescheitert", meldung(lauf("failure"))[0])
+        self.assertEqual(meldung(lauf(None, s="in_progress"), (melde, "success")), [])
+        wf = (SOURCE / ".github" / "workflows" / "konformitaet.yml").read_text(encoding="utf-8")
+        for name in (melde, token, k.SCHRITT_TOKEN + "BLUEPRINT_ADMIN_TOKEN"):
+            self.assertIn(f"- name: {name}\n", wf, "Übersicht liest die Schrittnamen")
+
+        antwort = lambda out, rc=0: mock.patch.object(k.subprocess, "run", return_value=mock.Mock(stdout=out, stderr="", returncode=rc))
+        kopf = "HTTP/2.0 200 OK\r\nGithub-Authentication-Token-Expiration: 2027-03-07 12:00:00 +0100\r\n\r\n{}"
+        with antwort(kopf):
+            self.assertEqual(k.token_ablauf("t", "o/a"), "2027-03-07")
+            with mock.patch.dict(os.environ, {"BLUEPRINT_ADMIN_TOKEN": "a", "BLUEPRINT_MELDE_TOKEN": "a"}), \
+                    mock.patch.object(k, "token_faellig", side_effect=bool):
+                self.assertEqual(k.tokens_pruefen("o/a", "o/bp"), ["BLUEPRINT_ADMIN_TOKEN"], "Rückfall nicht doppelt")
+        with antwort("HTTP/2.0 401 Unauthorized\r\n\r\n{}", 1):
+            self.assertEqual(k.token_ablauf("t", "o/a"), k.UNGUELTIG)
+            with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "GH_TOKEN": "t"}), mock.patch("builtins.print"):
+                self.assertEqual(k.main(["--alle", "o"]), 1, "ungültiges Lese-Token macht den Lauf rot")
+        with antwort("HTTP/2.0 200 OK\r\n\r\n{}"):
+            self.assertEqual(k.token_ablauf("t", "o/a"), "")
+        self.assertEqual(k.token_ablauf("", "o/a"), "")
+        self.assertTrue(k.token_faellig("2027-03-07", tag(2027, 2, 2)))
+        self.assertFalse(k.token_faellig("2027-03-07", tag(2027, 1, 2)))
+        self.assertTrue(k.token_faellig(k.UNGUELTIG))
+        self.assertFalse(k.token_faellig(""))
+
+        z = {k.BESTANDEN: 20, k.NICHT: 0, k.NA: 0, k.OFFEN: 0}
+        rows = [{"repo": "o/a", "privat": False, "stand": "1.0.0", "zahlen": z, "offen": [], "hinweise": ["x <b>"]},
+                {"repo": "o/geheim", "privat": True, "stand": "1.0.0", "zahlen": z, "offen": [], "hinweise": ["Privates"]}]
+        body = k.uebersicht_markdown(rows, "1.0.0", "anzahl", "jetzt", "2027-12-06")
+        self.assertIn("- o/a: x <b>", body)
+        self.assertIn("1 mit Hinweisen zu Updates", body)
+        self.assertNotIn("geheim", body)
+        self.assertNotIn("Privates", body)
+        self.assertTrue(k.hat_befunde(body))
+        self.assertTrue(k.hat_befunde(k.uebersicht_markdown(rows[1:], "1.0.0", "anzahl", "jetzt")))
+        seite = site_bauen.uebersicht_html(site_bauen.uebersicht_lesen(body))
+        self.assertIn("x &lt;b&gt;", seite)
+        self.assertIn("2027-12-06", seite)
+        self.assertRegex(k.release_datum("0.17.0"), r"^2026-12-28$")
+
+    def test_update_mergen(self):
+        """#269: Update-PR nur mergen, wenn final, unverändert, ohne offene Dateien und mit eigenen grünen Prüfungen."""
+        import base64
+        import contextlib
+        import io
+        from unittest import mock
+        import aktualisieren as a
+        import manifest
+        import update_mergen as u
+        ok = "0" * 64 + "  ok  .github/workflows/release.yml\n"
+
+        def fall(v="0.18.0", dateien=ok, autor=u.AUTOR, commits=1, lauf=".github/workflows/ci.yml", check="success",
+                 status="completed", cfg="", dry="", body="", fremd=False, token="t", mehr=()):
+            merges = []
+            pr = lambda nr, ver: {"number": nr, "title": f"Blueprint {ver} übernehmen", "draft": False, "body": body,
+                                  "head": {"ref": f"blueprint/{ver}", "sha": f"s{nr}", "repo": {"full_name": "x/r" if fremd else "o/r"}}}
+
+            def gh(pfad, *args, token=""):
+                if pfad.endswith("/merge"):
+                    merges.append((pfad, args, token))
+                    return {}
+                if "pulls?state=open" in pfad:
+                    return [pr(8, x) for x in mehr] + [pr(5, v), {**pr(6, "9.9.9"), "title": "Mein PR"}]
+                if "/commits?" in pfad:
+                    return [{"commit": {"author": {"email": autor}}}] * commits
+                if "/contents/" in pfad:
+                    return {"content": base64.b64encode(("# Kopf · offen\n" + dateien).encode()).decode()}
+                if "/actions/runs" in pfad:
+                    return {"workflow_runs": [{"path": lauf, "status": status, "conclusion": "success"}]}
+                if "check-runs" in pfad:
+                    return {"check_runs": [{"name": "ci", "status": "completed", "conclusion": check}]}
+                return {} if pfad.endswith("/status") else {"head": {"sha": "s5"}, "mergeable": True, "mergeable_state": "clean"}
+            aus = io.StringIO()
+            with tempfile.TemporaryDirectory() as t, mock.patch("dependabot_mergen.gh", side_effect=gh), \
+                    mock.patch.object(u, "gh", side_effect=gh), mock.patch.object(u, "ROOT", Path(t)), \
+                    contextlib.redirect_stdout(aus), mock.patch.dict(os.environ, {
+                        "GITHUB_REPOSITORY": "o/r", "MERGE_TOKEN": token, "PROBELAUF": dry, "GITHUB_STEP_SUMMARY": ""}):
+                (Path(t) / ".github").mkdir()
+                (Path(t) / ".github" / "blueprint.toml").write_text(cfg, encoding="utf-8")
+                u.main()
+            return merges, aus.getvalue()
+        merges, _ = fall(mehr=["0.17.0"])
+        self.assertEqual([(m[0], m[2]) for m in merges], [("repos/o/r/pulls/5/merge", "t")], "nur der neueste Update-PR")
+        self.assertIn("sha=s5", merges[0][1])
+        self.assertIn("commit_title=Blueprint 0.18.0 übernehmen (#5)", merges[0][1])
+        bleibt = {"Vorabversion": dict(v="0.18.0-beta.2"), "von Hand ergänzt": dict(commits=2), "anderes": dict(autor="m@x"),
+                  "zu klären: a.yml": dict(dateien=ok + "-  offen  a.yml\n"), "zu klären (": dict(body="## ⚠ Konflikte und"),
+                  "nicht grün": dict(check="failure"), "läuft noch": dict(status="in_progress"), "würde gemergt": dict(dry="1"),
+                  "keine eigenen": dict(lauf=".github/workflows/release.yml"), "nicht aus diesem": dict(fremd=True),
+                  "auto_merge ist aus": dict(cfg="[aktualisieren]\nauto_merge = false\n"), "Secret": dict(token="")}
+        for grund, werte in bleibt.items():
+            merges, text = fall(**werte)
+            self.assertEqual(merges, [], grund)
+            self.assertIn("von Hand ergänzt" if grund == "anderes" else grund, text)
+        for pfad in (".github/workflows/pages.yml", ".github/workflows/pruefungen.yml", "dynamic/github-code-scanning/codeql"):
+            self.assertEqual(fall(lauf=pfad)[0], [], pfad)
+        self.assertEqual(len(fall(lauf=".github/workflows/pruefungen.yml", cfg="[ci]\naktiv = true\n")[0]), 1)
+        text = lambda neu, ausgabe="": a.pr_text("0.17.0", neu, "o/bp", "", ausgabe, True, True)
+        self.assertIn("von selbst gemergt", text("0.18.0"))
+        self.assertNotIn("von selbst gemergt", text("0.18.0-beta.2"))
+        self.assertNotIn("von selbst gemergt", text("0.18.0", "⚠ Konflikt: a"))
+        dateien = manifest.runtime_files({})
+        for name in ("blueprint/update_mergen.py", "blueprint/dependabot_mergen.py", "workflows/blueprint-mergen.yml"):
+            self.assertIn(f".github/{name}", dateien)
+        self.assertNotIn(".github/workflows/dependabot-mergen.yml", dateien)
+        self.assertNotIn(".github/blueprint/update_mergen.py", manifest.runtime_files({"aktualisieren": {"auto_merge": False}}))
+
+    def test_pycache_entfernen(self):
+        """#268: eingecheckte Python-Dateien der Blueprint-Skripte entfernen und künftig ignorieren."""
+        import apply
+        import manifest
+        with tempfile.TemporaryDirectory() as t:
+            ordner = Path(t) / ".github" / "blueprint" / "__pycache__"
+            ordner.mkdir(parents=True)
+            (ordner / "release.cpython-313.pyc").write_bytes(b"x")
+            apply.pycache_entfernen(Path(t), apply.Report(True))
+            self.assertTrue(ordner.exists(), "Probelauf ändert nichts")
+            apply.pycache_entfernen(Path(t), apply.Report(False))
+            self.assertFalse(ordner.exists())
+        self.assertIn(".github/blueprint/.gitignore", manifest.runtime_files({}))
+
+    def test_dependabot_mergen(self):
+        """#263: nur kleine Updates mit grünen Prüfungen; alles Unklare bleibt offen."""
+        import contextlib
+        import io
+        from unittest import mock
+        import apply
+        import dependabot_mergen as d
+        def text(*ps):
+            return "Bump\n\n---\nupdated-dependencies:\n" + "".join(
+                f"- dependency-name: \"{n}\"\n  dependency-version: {v}\n" + (f"  update-type: version-update:semver-{u}\n" if u else "")
+                for n, v, u in ps) + "...\n\nSigned-off-by: x"
+        g = lambda eco, *ps, titel="", eigene=(): d.grund_pakete(eco, titel, d.pakete(text(*ps)), set(eigene))
+        self.assertEqual(g("npm_and_yarn", ("@a/b", "1.3.0", "minor"), ("c", "0.1.5", "patch")), "")
+        self.assertIn("Hauptversion c", g("npm_and_yarn", ("b", "1.3.0", "minor"), ("c", "2.0.0", "major")))
+        self.assertIn("0.x", g("composer", ("a/b", "0.15.0", "minor")))
+        self.assertIn("eigenes", g("composer", ("eduksx/core", "1.0.1", "patch"), eigene=["eduksx/core"]))
+        self.assertIn("Docker", g("docker", ("php", "8.6-apache", "minor")))
+        self.assertEqual(g("docker", ("php", "8.5-apache", ""), titel="Bump php from `50449b4` to `71fd4f9`"), "")
+        self.assertIn("unklar", g("docker", ("php", "8.5-apache", ""), titel="Bump php"))
+        self.assertIn("keine Angaben", d.grund_pakete("npm", "", d.pakete("Bump x"), set()))
+        ok = {"name": "ci", "status": "completed", "conclusion": "success"}
+        self.assertEqual(d.grund_pruefungen([ok, {**ok, "name": "x", "conclusion": "skipped"}], {}, ["ci"]), "")
+        self.assertIn("läuft", d.grund_pruefungen([ok, {"name": "x", "status": "queued"}], {}, []))
+        self.assertIn("nicht grün", d.grund_pruefungen([ok, {**ok, "conclusion": "cancelled"}], {}, []))
+        self.assertIn("keine bestandene", d.grund_pruefungen([], {"state": "pending"}, []))
+        self.assertIn("fehlt", d.grund_pruefungen([ok], {}, ["pruefungen"]))
+        self.assertIn("Status", d.grund_pruefungen([ok], {"state": "failure", "statuses": [{"context": "s"}]}, []))
+        commit = lambda wer=d.BOT: {"author": {"login": wer}, "commit": {"verification": {"verified": True}, "message": text(("b", "1.3.0", "minor"))}}
+        self.assertTrue(d.grund_commits([commit(), commit("mensch")]))
+        pr = lambda nr, wer=d.BOT: {"number": nr, "title": "Bump", "user": {"login": wer}, "draft": False,
+                                    "head": {"ref": "dependabot/composer/x", "sha": f"s{nr}", "repo": {"full_name": "o/r"}}}
+        merges = []
+        def gh(pfad, *args, token=""):
+            if pfad.endswith("/merge"):
+                merges.append((pfad, args, token))
+                return {}
+            if "pulls?state=open" in pfad:
+                return [pr(1, "mensch"), pr(2), pr(3)]
+            if "/commits?" in pfad:
+                return [commit()]
+            if "check-runs" in pfad:
+                return {"check_runs": [ok]}
+            return {} if pfad.endswith("/status") else {"head": {"sha": "s2"}, "mergeable": True, "mergeable_state": "clean"}
+        with tempfile.TemporaryDirectory() as t, mock.patch.object(d, "gh", side_effect=gh), mock.patch.object(d, "ROOT", Path(t)), \
+                contextlib.redirect_stdout(io.StringIO()):
+            (Path(t) / ".github").mkdir()
+            toml = Path(t) / ".github" / "blueprint.toml"
+            env = {"GITHUB_REPOSITORY": "o/r", "MERGE_TOKEN": "t", "PROBELAUF": "", "GITHUB_STEP_SUMMARY": ""}
+            toml.write_text("", encoding="utf-8")
+            with mock.patch.dict(os.environ, env):
+                d.main()
+                self.assertEqual(merges, [], "ab Werk aus")
+                toml.write_text("[dependabot]\nauto_merge = true\n", encoding="utf-8")
+                with mock.patch.dict(os.environ, {"MERGE_TOKEN": ""}):
+                    d.main()
+                with mock.patch.dict(os.environ, {"PROBELAUF": "1"}):
+                    d.main()
+                self.assertEqual(merges, [], "ohne Token bzw. im Probelauf kein Merge")
+                d.main()
+        self.assertEqual([(m[0], m[2]) for m in merges], [("repos/o/r/pulls/2/merge", "t")], "einer je Ökosystem, nie fremde PRs")
+        self.assertIn("sha=s2", merges[0][1])
+        oeko = {"oekosysteme": ["npm"]}
+        self.assertNotIn("update-types", apply.dependabot_yml({"dependabot": oeko}))
+        self.assertIn('        update-types: ["minor", "patch"]\n', apply.dependabot_yml({"dependabot": {**oeko, "auto_merge": True}}))
+
     def test_projekte_uebersicht(self):
         import konformitaet as k
         z = lambda n: {k.BESTANDEN: 20, k.NICHT: n, k.NA: 0, k.OFFEN: 0}
@@ -728,9 +1066,9 @@ class Einzelteile(unittest.TestCase):
                 {"repo": "o/alt", "privat": False, "stand": "0.1.0", "zahlen": z(2), "offen": ["Lizenz", "Pages"]},
                 {"repo": "o/geheim", "privat": True, "stand": "", "zahlen": z(1), "offen": ["About"]}]
         voll = k.uebersicht_markdown(rows, "0.3.0")
-        self.assertIn("| o/geheim 🔒 | – ⚠ | 20 | 1 | About |", voll)
-        self.assertIn("| o/alt | 0.1.0 ⚠ | 20 | 2 | Lizenz, Pages |", voll)
-        self.assertIn("| o/offen | 0.3.0 | 20 | 0 | – |", voll)
+        self.assertIn("| o/geheim 🔒 | – ⚠ | 20 | 1 | About | – |", voll)
+        self.assertIn("| o/alt | 0.1.0 ⚠ | 20 | 2 | Lizenz, Pages | – |", voll)
+        self.assertIn("| o/offen | 0.3.0 | 20 | 0 | – | – |", voll)
         self.assertIn("3 Projekte, davon 2 mit offenen Pflichtregeln und 2 nicht auf dem aktuellen Stand", voll)
         oeffentlich = k.uebersicht_markdown(rows, "0.3.0", "anzahl")
         self.assertNotIn("geheim", oeffentlich, "private Namen nie in öffentlicher Ausgabe (#53)")
@@ -818,7 +1156,7 @@ class Einzelteile(unittest.TestCase):
         self.assertEqual(zeile.count("-->"), 1, "Daten-Kommentar endet nicht vorzeitig")
         daten = site_bauen.uebersicht_lesen(body)
         self.assertEqual([p["repo"] for p in daten["projekte"]], ["o/gut", "o/alt"])
-        self.assertEqual(daten["privat"], {"anzahl": 1, "offen": 1, "alt": 1})
+        self.assertEqual(daten["privat"], {"anzahl": 1, "offen": 1, "alt": 1, "prs_alt": 0, "hinweise": 0})
         self.assertEqual(daten["ohne"], {"namen": [], "privat": 1})
         self.assertNotIn("uebersicht-daten", k.uebersicht_markdown(rows, "0.3.0", "anzahl"), "ohne Datum keine Daten")
         seite = site_bauen.uebersicht_html(daten)
@@ -892,6 +1230,8 @@ class Einzelteile(unittest.TestCase):
                 raise RuntimeError("gh: API rate limit exceeded (HTTP 403)")
             if path.startswith("repos/o/roh/") or "blueprint-repo.toml" in path or "blueprint.toml" in path:
                 raise RuntimeError("gh: Not Found (HTTP 404)")
+            if "/pulls?" in path:
+                return []
             return {"type": "file", "content": "MC44LjEK"}         # VERSION «0.8.1»
 
         with mock.patch.object(k, "all_repo_infos", return_value=repos), mock.patch.object(k, "gh", side_effect=gh), \
@@ -2770,7 +3110,7 @@ class Ziel(unittest.TestCase):
         self.apply()
         self.assert_schlank()
         self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "issue-status.yml", "milestone-admin.yml", "pruefungen.yml",
-                                            "fremdkomponenten.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml",
+                                            "fremdkomponenten.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml", "blueprint-mergen.yml",
                                             "abhaengigkeiten-pruefen.yml"})
         cfg = config(self.root)
         self.assertEqual(len(cfg.get("umgebungen", [])), 2, "Web mit Server: Umgebungen test/produktion aktiv (#5)")
@@ -2783,7 +3123,7 @@ class Ziel(unittest.TestCase):
         self.apply()
         self.assert_schlank()
         self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "issue-status.yml", "milestone-admin.yml", "pruefungen.yml",
-                                            "fremdkomponenten.yml", "installer.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml",
+                                            "fremdkomponenten.yml", "installer.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml", "blueprint-mergen.yml",
                                             "abhaengigkeiten-pruefen.yml"})
         cfg = config(self.root)
         self.assertEqual(cfg.get("umgebungen", []), [], "Desktop ohne Server: keine Umgebungen (#5)")
@@ -2808,7 +3148,7 @@ class Ziel(unittest.TestCase):
         (self.root / ".github" / "blueprint.toml").write_text(start.set_value(text, "ci", "aktiv", False), encoding="utf-8")
         r = self.apply()
         self.assert_schlank()
-        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "issue-status.yml", "milestone-admin.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml",
+        self.assertEqual(self.workflows(), {"release.yml", "branch-aufraeumen.yml", "issue-milestone.yml", "issue-status.yml", "milestone-admin.yml", "konformitaet.yml", "einstellungen.yml", "pages.yml", "blueprint-aktualisieren.yml", "blueprint-mergen.yml",
                                             "abhaengigkeiten-pruefen.yml"}, "Pakete vorhanden: tägliche Prüfung (#208)")
         self.assertIn("release_nach nennt «pruefungen», diesen Workflow gibt es im Ziel nicht", r.stdout, "#21")
 
@@ -3663,6 +4003,21 @@ class Ziel(unittest.TestCase):
         self.apply()
         for rel in (".github/workflows/geschuetzte-pfade.yml", ".github/blueprint/geschuetzte_pfade.py"):
             self.assertTrue((self.root / rel).exists(), f"{rel}: eingeschaltet")
+
+    def test_dependabot_mergen_einschalten(self):
+        """#263: Workflow und Skript kommen nur mit auto_merge; die unveränderte dependabot.yml folgt."""
+        self.start("web")
+        self.apply()
+        wf = self.root / ".github" / "workflows" / "dependabot-mergen.yml"
+        self.assertFalse(wf.exists(), "ab Werk aus")
+        toml = self.root / ".github" / "blueprint.toml"
+        datei = self.root / ".github" / "dependabot.yml"
+        for an in (True, False):
+            toml.write_text(start.set_value(toml.read_text(encoding="utf-8"), "dependabot", "auto_merge", an), encoding="utf-8")
+            self.assertIn("auto_merge aufgeteilt (#263)", self.apply("--aktualisieren").stdout)
+            self.assertEqual("update-types" in datei.read_text(encoding="utf-8"), an)
+            if an:
+                self.assertTrue(wf.exists() and (self.root / ".github" / "blueprint" / "dependabot_mergen.py").exists())
 
     def test_dependabot_eigene_pakete_nachfuehren(self):
         """#227: Eine unveränderte dependabot.yml folgt der neuen Einstellung, eine angepasste bleibt stehen."""

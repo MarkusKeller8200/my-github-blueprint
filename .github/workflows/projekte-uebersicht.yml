@@ -2,7 +2,7 @@ name: Projekte-Übersicht
 
 # Nur im Blueprint (#53): monatlich alle eigenen Repositorys prüfen (Blueprint-Stand, Pflichtregeln) und die Übersicht
 # in das Issue «Projekte: Übersicht» schreiben – offen nur, solange ein Projekt Pflichtregeln nicht besteht (#105). Lesen braucht das Secret BLUEPRINT_LESE_TOKEN (fein abgestuftes Token,
-# alle Repositorys, nur lesen: Administration, Contents, Issues, Actions, Metadata); ohne Secret nur ein Hinweis.
+# alle Repositorys, nur lesen: Administration, Contents, Issues, Pull requests, Actions, Metadata); ohne Secret nur ein Hinweis.
 # Danach baut der Workflow «blueprint-site» die Webseite mit der Seite projekte.html neu (#101).
 # Projekte melden sich nach ihrer Prüfung bzw. nach dem Übernehmen eines Blueprint-Stands selbst (repository_dispatch
 # «projekt-gemeldet», #109); die Meldung löst nur die Prüfung aus, übernommen wird nichts ungeprüft. Weil jeder Lauf alle

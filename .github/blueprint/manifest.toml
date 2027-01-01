@@ -14,7 +14,7 @@
 #
 # Bedingungen (manifest.py → BEDINGUNGEN): sammlungen, milestone_admin, ci, codeql, fremdkomponenten, aufraeumen,
 # vorabversionen, release_dateien, release_workflow, installer, konformitaet, einstellungen, aktualisieren, paket_releases, web (art web bzw. beides),
-# test_ausrollen, audit, geschuetzte_pfade
+# test_ausrollen, audit, geschuetzte_pfade, dependabot_mergen, update_mergen
 
 # --- nur Blueprint -------------------------------------------------------------------------------------------
 [[eintrag]]
@@ -187,6 +187,10 @@ art = "laufzeit"
 erzeugt = true          # nicht kopiert: start.py legt sie aus der Vorlage an und füllt sie aus
 
 [[eintrag]]
+muster = ".github/blueprint/.gitignore"
+art = "laufzeit"           # immer: lokal ausgeführte Skripte hinterlassen __pycache__ (#268)
+
+[[eintrag]]
 muster = ".github/blueprint/VERSION"
 art = "laufzeit"
 erzeugt = true          # nicht kopiert: apply.py hält darin Version und Commit des Blueprints fest
@@ -341,6 +345,26 @@ wenn = ["paket_releases"]
 [[eintrag]]
 muster = ".github/workflows/branch-aufraeumen.yml"
 art = "laufzeit"           # immer: Branch nach Merge löschen, auch wenn delete_branch_on_merge nicht gesetzt ist
+
+[[eintrag]]
+muster = ".github/workflows/dependabot-mergen.yml"
+art = "laufzeit"
+wenn = ["dependabot_mergen"]
+
+[[eintrag]]
+muster = ".github/blueprint/dependabot_mergen.py"
+art = "laufzeit"
+wenn = ["dependabot_mergen", "update_mergen"]    # update_mergen.py nutzt dieselben Prüfungen
+
+[[eintrag]]
+muster = ".github/workflows/blueprint-mergen.yml"
+art = "laufzeit"
+wenn = ["update_mergen"]
+
+[[eintrag]]
+muster = ".github/blueprint/update_mergen.py"
+art = "laufzeit"
+wenn = ["update_mergen"]
 
 [[eintrag]]
 muster = ".github/workflows/aufraeumen.yml"

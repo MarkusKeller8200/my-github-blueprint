@@ -242,6 +242,8 @@ def dependabot_yml(cfg: dict, root: Path | None = None, rep=None, nur_wurzel: bo
             if eigene_liste:
                 lines.append(f"      exclude: [{eigene_liste}]")
         lines += ["    groups:", f"      {eco.replace('-', '_')}:", '        patterns: ["*"]']
+        if d.get("auto_merge", False) is True:           # Hauptversionen einzeln, sonst blockieren sie die Gruppe (#263)
+            lines.append('        update-types: ["minor", "patch"]')
         if eigene_liste:                                 # ohne Gruppe: eigener Pull Request (#227)
             lines.append(f"        exclude-patterns: [{eigene_liste}]")
         if d.get("commit_praefix"):
@@ -262,9 +264,12 @@ def dependabot_unveraendert(cfg: dict, root: Path, text: str) -> str:
     bisher = [e for e in alle if e in drin]
 
     def passt(oeko: list[str]) -> bool:
-        return any(text == dependabot_yml({**cfg, "dependabot": {**d, "oekosysteme": oeko, "eigene_pakete": eigene}}, root, nur_wurzel=w)
-                   for eigene in (d.get("eigene_pakete", []), []) for w in (False, True))
+        return any(text == dependabot_yml({**cfg, "dependabot": {**d, "oekosysteme": oeko, "eigene_pakete": eigene, "auto_merge": am}},
+                                          root, nur_wurzel=w)
+                   for eigene in (d.get("eigene_pakete", []), []) for w in (False, True) for am in (False, True))
     if passt(alle):
+        if ("update-types:" in text) != (d.get("auto_merge", False) is True):
+            return "Hauptversionen und kleine Updates nach [dependabot] auto_merge aufgeteilt (#263)"
         return ("eigene Pakete ohne Wartezeit und als eigener Pull Request (#227)" if d.get("eigene_pakete")
                 else "Ordner der Paketdateien nachgeführt (#241)")
     if passt(bisher):
@@ -1578,6 +1583,21 @@ def sync_runtime(cfg: dict, root: Path, rep: Report, update: bool, gone: set[str
     return konflikte
 
 
+def pycache_entfernen(root: Path, rep: Report) -> None:
+    """Von Python erzeugte Dateien der Blueprint-Skripte entfernen (#268): Sie wurden in Projekten ohne «__pycache__/» in
+    .gitignore versehentlich eingecheckt. Ab jetzt ignoriert sie .github/blueprint/.gitignore."""
+    ordner = root / ".github" / "blueprint" / "__pycache__"
+    dateien = sorted(ordner.glob("*.pyc")) if ordner.is_dir() else []
+    if not dateien:
+        return
+    rep.do(f"{len(dateien)} erzeugte Dateien in .github/blueprint/__pycache__ entfernt")
+    if not rep.dry:
+        for f in dateien:
+            f.unlink()
+        if not any(ordner.iterdir()):
+            ordner.rmdir()
+
+
 def unveraendert(rel: str, inhalt: bytes, bisher: dict[str, tuple[str, str]], stand: str) -> bool:
     """Wurde die Datei im Projekt nicht angepasst (darf ersetzt werden)? Zuerst über DATEIEN (#139), sonst über den
     früheren Blueprint-Stand (#54) bzw. jeden früheren Stand (#138). Nur angehobene Actions zählen nicht als Anpassung
@@ -2255,6 +2275,7 @@ def main() -> int:
             gemeinsame_skills(cfg, root, rep)
             write_blueprint_version(root, rep)
             write_dateien(root, rep)
+            pycache_entfernen(root, rep)
             check_gates(cfg, root, rep, gone)
         manual: list[str] = []
         if not args.nur_dateien:
