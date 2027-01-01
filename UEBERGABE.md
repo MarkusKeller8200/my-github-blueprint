@@ -6,20 +6,20 @@ Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach 
 
 ## Version 0.18.0 (Vorabversion, 01.01.2027)
 
-| Punkt                                                                                             | Status    |
-| ------------------------------------------------------------------------------------------------- | --------- |
-| #255 Datenschutz-Issue nicht mehr doppelt, über alle Seiten gesucht                               | Im Test   |
-| #256 `dependabot.yml` erhält Ökosysteme, die nach der Einrichtung dazukommen                      | Im Test   |
-| #257 `--aufraeumen` lässt eigene Actions und einen eigenen Ordner `waechter/` stehen              | Im Test   |
-| #254 Probe-Modul in der CI (`probe-modul.yml`, Skripte in `.github/blueprint/tests/`)             | Im Test   |
-| #259 Branches ohne Merge geschlossener Pull Requests löschen                                      | Im Test   |
-| #260 Überholte Update-PRs schliessen                                                              | Im Test   |
-| #261 Version und Neuerungen auf der Pages-Startseite                                              | Im Test   |
-| #262 Lange offene Pull Requests in der Projekte-Übersicht                                         | Im Test   |
-| #263 Kleine Dependabot-Updates mergen, ab Werk aus                                                | Im Test   |
-| #263 in einem Projekt erproben: Probelauf, dann `auto_merge = true` (Entscheid Markus 01.01.2027) | Offen     |
-| Finale Version 0.18.0                                                                             | Offen     |
-| `__pycache__` in EduKSX-Codex eingecheckt (EduKSX-Codex#83): Ursache im Blueprint nicht geprüft   | Offen     |
+| Punkt                                                                                             | Status  |
+| ------------------------------------------------------------------------------------------------- | ------- |
+| #255 Datenschutz-Issue nicht mehr doppelt, über alle Seiten gesucht                               | Im Test |
+| #256 `dependabot.yml` erhält Ökosysteme, die nach der Einrichtung dazukommen                      | Im Test |
+| #257 `--aufraeumen` lässt eigene Actions und einen eigenen Ordner `waechter/` stehen              | Im Test |
+| #254 Probe-Modul in der CI (`probe-modul.yml`, Skripte in `.github/blueprint/tests/`)             | Im Test |
+| #259 Branches ohne Merge geschlossener Pull Requests löschen                                      | Im Test |
+| #260 Überholte Update-PRs schliessen                                                              | Im Test |
+| #261 Version und Neuerungen auf der Pages-Startseite                                              | Im Test |
+| #262 Lange offene Pull Requests in der Projekte-Übersicht                                         | Im Test |
+| #263 Kleine Dependabot-Updates mergen, ab Werk aus                                                | Im Test |
+| #263 in einem Projekt erproben: Probelauf, dann `auto_merge = true` (Entscheid Markus 01.01.2027) | Offen   |
+| Finale Version 0.18.0                                                                             | Offen   |
+| `__pycache__` in EduKSX-Codex eingecheckt (EduKSX-Codex#83): Ursache im Blueprint nicht geprüft   | Offen   |
 
 - #254: Im Profil `eduksx-modul` muss beim Probe-Modul genau die Sitemap offen sein, weil es noch keine Oberfläche hat.
   Wird der Lauf rot, liegt es meist an einer neuen Version von Laravel oder `eduksx/core`; dann dort ein Issue anlegen.
