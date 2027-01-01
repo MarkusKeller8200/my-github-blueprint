@@ -152,6 +152,7 @@ def main() -> int:
     neu = neueste_version(tags, beta=kanal == "beta")
     if not neu or key(neu) <= key(alt):
         print(f"Blueprint-Stand {alt or '–'} ist aktuell (neuestes Release {neu or '–'}).")
+        ueberholte_schliessen(repo, alt, bis_gleich=True, dry=dry)
         summary(f"### Blueprint aktualisieren\n\n✓ Stand {alt or '–'} ist aktuell.")
         return 0
     branch = f"blueprint/{neu}"
@@ -159,6 +160,8 @@ def main() -> int:
     if git("ls-remote", "--heads", "origin", branch, check=False).stdout.strip():
         prs = vorhandene_prs(repo, branch)
         if prs is None or prs:
+            if prs:
+                ueberholte_schliessen(repo, neu, dry=dry)
             print(f"::notice title=Blueprint aktualisieren::Branch {branch} gibt es schon"
                   + (f" mit Pull Request {prs[0]}" if prs else "") + " – Pull Request dazu prüfen (geschlossen: Branch "
                   "löschen, damit der nächste Lauf neu vorschlägt).")
@@ -222,6 +225,49 @@ def vorhandene_prs(repo: str, branch: str) -> list[str] | None:
         return None
 
 
+def ueberholte(prs: list[dict], repo: str, version: str, bis_gleich: bool = False) -> list[dict]:
+    """Offene Update-PRs dieses Workflows («Blueprint X.Y.Z übernehmen» aus dem Branch blueprint/X.Y.Z), deren Stand älter
+    ist als version; mit bis_gleich auch derselbe Stand, weil das Projekt ihn schon hat (#260)."""
+    out = []
+    for p in prs:
+        kopf = p.get("head") or {}
+        m = re.fullmatch(r"blueprint/(\d+\.\d+\.\d+(?:-beta\.\d+)?)", kopf.get("ref") or "")
+        if not m or ((kopf.get("repo") or {}).get("full_name") or "").lower() != repo.lower() \
+                or p.get("title") != f"Blueprint {m.group(1)} übernehmen":
+            continue
+        if key(m.group(1)) < key(version) or (bis_gleich and key(m.group(1)) == key(version)):
+            out.append(p)
+    return out
+
+
+def ueberholte_schliessen(repo: str, version: str, bis_gleich: bool = False, dry: bool = False) -> None:
+    """Überholte Update-PRs mit Kommentar schliessen (#260). Den Branch räumt branch-aufraeumen.yml später auf (#259).
+    Fehler nur als Hinweis: Der neue Vorschlag ist wichtiger."""
+    if not repo or not version:
+        return
+    r = gh(f"repos/{repo}/pulls?state=open&per_page=100", "--paginate", "--slurp")
+    try:
+        prs = [p for seite in json.loads(r.stdout or "[]") for p in seite] if r.returncode == 0 else None
+    except json.JSONDecodeError:
+        prs = None
+    if prs is None:
+        print("::notice title=Blueprint aktualisieren::Offene Pull Requests nicht lesbar – überholte nicht geschlossen.")
+        return
+    for p in ueberholte(prs, repo, version, bis_gleich):
+        nr = p["number"]
+        if dry:
+            print(f"○ #{nr} «{p['title']}»: überholt, würde geschlossen")
+            continue
+        grund = (f"Das Projekt hat bereits den Blueprint-Stand {version}." if bis_gleich
+                 else f"Überholt: Der neuere Stand {version} ist als eigener Pull Request vorgeschlagen.")
+        if gh(f"repos/{repo}/pulls/{nr}", "-X", "PATCH", "-f", "state=closed").returncode != 0:
+            print(f"::notice title=Blueprint aktualisieren::#{nr} ist überholt, liess sich aber nicht schliessen.")
+            continue
+        gh(f"repos/{repo}/issues/{nr}/comments", "-X", "POST", "-f",
+           f"body={grund}\n\n_Geschlossen vom Workflow «Blueprint aktualisieren»._")
+        print(f"✓ #{nr} «{p['title']}» geschlossen (überholt)")
+
+
 def pr_anlegen(repo: str, branch: str, neu: str, alt: str, text: str) -> int:
     basis = json.loads(gh(f"repos/{repo}").stdout or "{}").get("default_branch", "main")
     p = gh(f"repos/{repo}/pulls", "-X", "POST", "-f", f"title=Blueprint {neu} übernehmen", "-f", f"head={branch}",
@@ -232,6 +278,7 @@ def pr_anlegen(repo: str, branch: str, neu: str, alt: str, text: str) -> int:
         return 1
     url = json.loads(p.stdout).get("html_url", "")
     print(f"✓ Pull Request {url}")
+    ueberholte_schliessen(repo, neu)
     summary(f"### Blueprint aktualisieren {alt} → {neu}\n\n✓ {url}")
     return 0
 

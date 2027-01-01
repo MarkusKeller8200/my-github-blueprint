@@ -12,6 +12,25 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   Laravel, `eduksx/core` und dem Blueprint und prüft es mit Konformitätstest, PHPStan, Pint und dem Profil `eduksx-modul`.
   So fällt auf, wenn die drei nicht mehr zusammenpassen. Das Probe-Modul wird nicht veröffentlicht; der Workflow gehört nur
   zum Blueprint. Vorabversion 0.18.0-beta.1.
+- **Version und Neuerungen auf der Pages-Startseite (#261):** Beim Veröffentlichen setzt «pages» die neueste Version mit
+  Datum und Neuerungen aus dem CHANGELOG in die Startseite ein. Eine eigene Startseite braucht dafür die Marken
+  `<!-- blueprint:neuerungen --><!-- /blueprint:neuerungen -->`. Private Projekte zeigen nur Version und Datum. Abschalten:
+  `[pages] neuerungen = false`. Vorabversion 0.18.0-beta.2.
+- **Lange offene Pull Requests in der Projekte-Übersicht (#262):** Issue und Webseite zeigen je Projekt, wie viele Pull
+  Requests länger als 14 Tage offen sind. Für private Projekte braucht `BLUEPRINT_LESE_TOKEN` zusätzlich «Pull requests:
+  Read»; sie erscheinen nur als Summe. Vorabversion 0.18.0-beta.2.
+- **Kleine Dependabot-Updates selbst mergen (#263):** `dependabot-mergen.yml` mergt täglich Updates ohne Hauptversion, wenn
+  alle Prüfungen grün sind. Ab Werk aus, einschalten mit `[dependabot] auto_merge = true`; Dependabot schlägt
+  Hauptversionen dann einzeln vor. Nicht dabei: eigene Pakete, 0.x-Sprünge und neue Docker-Versionen. Braucht
+  `BLUEPRINT_ADMIN_TOKEN`. Vorabversion 0.18.0-beta.2.
+
+### Geändert
+
+- **Branches geschlossener Pull Requests aufräumen (#259):** `branch-aufraeumen.yml` löscht sonntags auch Branches, deren Pull
+  Request seit 7 Tagen ohne Merge geschlossen ist, und solche, deren Stand unter einem anderen Namen gemergt wurde. Mit
+  neuen Commits oder ohne Pull Request bleibt ein Branch. Vorabversion 0.18.0-beta.2.
+- **Überholte Update-PRs schliessen (#260):** «Blueprint aktualisieren» schliesst ältere Update-PRs mit einem Kommentar, wenn es
+  einen neueren gibt oder das Projekt den Stand schon hat. Vorabversion 0.18.0-beta.2.
 
 ### Behoben
 

@@ -167,17 +167,22 @@ def uebersicht_html(daten: dict | None) -> str:
         g = p.get("gemeldet") if isinstance(p.get("gemeldet"), dict) else {}
         meldung = (f'{html.escape(g.get("zeit") or "")}<br><span class="muted">{html.escape(g.get("anlass") or "")}</span>'
                    if g.get("zeit") else '<span class="muted">noch keine</span>')
+        prs = p.get("prs") if isinstance(p.get("prs"), dict) else None
+        prs_html = (f'{int(prs.get("alt", 0))} <span class="muted">von {int(prs.get("offen", 0))} offenen</span>'
+                    if prs else '<span class="muted">–</span>')
         zeilen.append(
             f'<tr class="{"offen" if nicht else "gut"}"><td>{_repo_link(p["repo"])}</td><td>{stand_html}</td>'
             f'<td><div class="balken" title="{anteil} % bestanden"><span style="width:{anteil}%"></span></div>'
-            f'<span class="zahl">{bestanden} ✓ · {nicht} ✗</span></td><td>{regeln}</td><td>{meldung}</td></tr>')
+            f'<span class="zahl">{bestanden} ✓ · {nicht} ✗</span></td><td>{regeln}</td><td>{prs_html}</td><td>{meldung}</td></tr>')
     if zeilen:
         teile.append('<div class="tabelle"><table><thead><tr><th>Repository</th><th>Blueprint-Stand</th>'
-                     '<th>Pflichtregeln</th><th>Offene Regeln</th><th>Letzte Meldung</th></tr></thead><tbody>\n'
+                     '<th>Pflichtregeln</th><th>Offene Regeln</th><th>PRs über 14 Tage</th><th>Letzte Meldung</th></tr></thead><tbody>\n'
                      + "\n".join(zeilen) + "\n</tbody></table></div>")
     if privat.get("anzahl"):
         teile.append(f'<p>Dazu {int(privat["anzahl"])} private Repositorys ({int(privat.get("offen", 0))} mit offenen '
-                     f'Pflichtregeln, {int(privat.get("alt", 0))} nicht aktuell). Namen und Befunde privater '
+                     f'Pflichtregeln, {int(privat.get("alt", 0))} nicht aktuell'
+                     + (f', {int(privat["prs_alt"])} Pull Requests länger als 14 Tage offen' if privat.get("prs_alt") else "")
+                     + "). Namen und Befunde privater "
                      "Repositorys erscheinen hier nicht, weil diese Seite öffentlich ist.</p>")
     ohne = daten.get("ohne") or {}
     namen, rest = ohne.get("namen") or [], int(ohne.get("privat", 0))

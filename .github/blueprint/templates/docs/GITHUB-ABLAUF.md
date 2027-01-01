@@ -463,7 +463,7 @@ Bedingungen für den Pull Request «Version X.Y.Z»:
 | M1     | Release-Workflow: kein Release, solange ein Issue offen ist oder auf `_3 Beta-Test` steht.                                                                                        |
 | M2, M7 | «Konformität prüfen» meldet offene Release-Meilensteine ohne Kurztext; der Release-Workflow erinnert beim Anlegen des Nachfolgers daran.                                          |
 | M8, M9 | Release-Workflow bzw. `release.py regel-pruefen`: Hinweis auf offene Pull Requests ohne Nachfolge-Meilenstein und nicht gemergte Branches ohne Pull Request (kein Abbruch).       |
-| M10    | Release-Workflow startet `pages.yml` nach jeder finalen Version.                                                                                                                  |
+| M10    | Release-Workflow startet `pages.yml` nach jeder finalen Version; die Startseite erhält Version und Neuerungen.                                                                    |
 | I1, I2 | `issue-status.yml`: offene Kästchen öffnen das Issue wieder; Status-Labels werden entfernt. Alte Fälle einmalig: `issue_status.py --bereinigen` (Probelauf), dann `--ausfuehren`. |
 | I3     | `issue-status.yml`: als erledigt geschlossen ohne Versions-Meilenstein → wieder geöffnet, mit Kommentar.                                                                          |
 | Modul  | Profil `eduksx-modul`: «Konformität prüfen» nennt fehlende Pflichtseiten W1–W8 als Hinweis (EduKSX-Architektur `docs/KONZEPT-MODULVORLAGE.md` §4.7).                              |

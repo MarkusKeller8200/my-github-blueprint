@@ -242,6 +242,8 @@ def dependabot_yml(cfg: dict, root: Path | None = None, rep=None, nur_wurzel: bo
             if eigene_liste:
                 lines.append(f"      exclude: [{eigene_liste}]")
         lines += ["    groups:", f"      {eco.replace('-', '_')}:", '        patterns: ["*"]']
+        if d.get("auto_merge", False) is True:           # Hauptversionen einzeln, sonst blockieren sie die Gruppe (#263)
+            lines.append('        update-types: ["minor", "patch"]')
         if eigene_liste:                                 # ohne Gruppe: eigener Pull Request (#227)
             lines.append(f"        exclude-patterns: [{eigene_liste}]")
         if d.get("commit_praefix"):
@@ -262,9 +264,12 @@ def dependabot_unveraendert(cfg: dict, root: Path, text: str) -> str:
     bisher = [e for e in alle if e in drin]
 
     def passt(oeko: list[str]) -> bool:
-        return any(text == dependabot_yml({**cfg, "dependabot": {**d, "oekosysteme": oeko, "eigene_pakete": eigene}}, root, nur_wurzel=w)
-                   for eigene in (d.get("eigene_pakete", []), []) for w in (False, True))
+        return any(text == dependabot_yml({**cfg, "dependabot": {**d, "oekosysteme": oeko, "eigene_pakete": eigene, "auto_merge": am}},
+                                          root, nur_wurzel=w)
+                   for eigene in (d.get("eigene_pakete", []), []) for w in (False, True) for am in (False, True))
     if passt(alle):
+        if ("update-types:" in text) != (d.get("auto_merge", False) is True):
+            return "Hauptversionen und kleine Updates nach [dependabot] auto_merge aufgeteilt (#263)"
         return ("eigene Pakete ohne Wartezeit und als eigener Pull Request (#227)" if d.get("eigene_pakete")
                 else "Ordner der Paketdateien nachgeführt (#241)")
     if passt(bisher):

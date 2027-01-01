@@ -12,7 +12,8 @@
     … --issue --melden                                            (Workflow) Ergebnis an den Blueprint melden (#109)
     … --markdown                                                  Bericht als Markdown
     … --issue                                                     (Workflow) Issue anlegen/aktualisieren bzw. schliessen
-    … --seite site/einstellungen.html                             (Workflow pages) Seite «Repository-Einstellungen» (#169)
+    … --seite site/einstellungen.html                             (Workflow pages) Seite «Repository-Einstellungen» (#169),
+                                                                  dazu Version und Neuerungen auf index.html (#261)
 
 Auch über «apply.py --ziel ../projekt --pruefen». Stufen je Regel: bestanden, nicht bestanden, nicht anwendbar,
 nicht prüfbar (z. B. ohne gh-Anmeldung oder ohne API). Exit 1, wenn eine Regel nicht bestanden ist.
@@ -44,6 +45,7 @@ import argparse
 import base64
 import datetime
 import difflib
+import html as html_modul
 import json
 import os
 import re
@@ -1353,9 +1355,88 @@ def seite_html(results: list[dict], repo: str, cfg: dict, public: bool, stand: s
 """
 
 
+NEU_START, NEU_ENDE = "<!-- blueprint:neuerungen -->", "<!-- /blueprint:neuerungen -->"
+
+
+def _inline(text: str) -> str:
+    """Markdown einer CHANGELOG-Zeile als HTML: escapen, `Code`, **fett**; Links nur als Text."""
+    t = html_modul.escape(re.sub(r"\[([^\]]+)\]\([^)\s]+\)", r"\1", text), quote=False)
+    t = re.sub(r"`([^`]+)`", r"<code>\1</code>", t)
+    return re.sub(r"\*\*(.+?)\*\*", r"<strong>\1</strong>", t)
+
+
+def _kurz(text: str, hoechstens: int = 220) -> str:
+    """Ganze Sätze bis etwa 220 Zeichen, mindestens der erste."""
+    saetze = re.split(r"(?<=[.!?]) (?=[A-ZÄÖÜ«])", text)
+    out = saetze[0]
+    for s in saetze[1:]:
+        if len(out) + len(s) > hoechstens:
+            break
+        out += " " + s
+    return out
+
+
+def neuerungen_html(log: str, repo: str, public: bool, hoechstens: int = 5) -> str:
+    """Neueste freigegebene Version mit Datum und wichtigsten Neuerungen aus dem CHANGELOG (#261): «In Kürze», sonst die
+    ersten Punkte. Die Seite ist immer öffentlich: bei privaten Repositorys darum nur Version und Datum, ohne Link."""
+    m = re.search(r"(?m)^## \[(\d+\.\d+\.\d+)\](?:[^\n\d]*(\d{4})-(\d{2})-(\d{2}))?", log)
+    if not m:
+        return ""
+    v = m.group(1)
+    datum = f" vom {int(m.group(4))}.{int(m.group(3))}.{m.group(2)}" if m.group(2) else ""
+    teile = ["  <h2>Aktuelle Version</h2>", f"  <p><strong>Version {v}</strong>{datum}</p>"]
+    if public:
+        text = release.release_text(release.notes(log, v))
+        kurz = re.search(r"(?ms)^\*\*In Kürze:\*\*\s*(.+?)(?=\n\s*\n|\Z)", text)
+        punkte = re.findall(r"(?m)^[-*] (.+)$", text)
+        if kurz:
+            teile.append(f"  <p>{_inline(' '.join(kurz.group(1).split()))}</p>")
+        elif punkte:
+            teile += ["  <ul>", *[f"    <li>{_inline(_kurz(p))}</li>" for p in punkte[:hoechstens]], "  </ul>"]
+        if repo:
+            teile.append(f'  <p><a href="https://github.com/{repo}/blob/HEAD/CHANGELOG.md">Alle Änderungen</a></p>')
+    return "\n".join(teile) + "\n"
+
+
+def startseite_nachfuehren(text: str, neu: str) -> str | None:
+    """Startseite mit dem Block «Aktuelle Version» (#261): zwischen den Marken ersetzt, in der Projektseite aus dem Blueprint
+    sonst vor «Links» eingefügt. None: eigene Seite ohne Marken, sie bleibt unverändert."""
+    block = f"{NEU_START}\n{neu}{NEU_ENDE}"
+    a, e = text.find(NEU_START), text.find(NEU_ENDE)
+    if 0 <= a < e:
+        return text[:a] + block + text[e + len(NEU_ENDE):]
+    m = re.search(r"<h2>\s*Links\s*</h2>", text)
+    if "Projektseite aus dem GitHub-Blueprint" in text and m:
+        return text[:m.start()] + block + "\n  " + text[m.start():]
+    return None
+
+
+def startseite_schreiben(index: Path, cfg: dict, log: str, repo: str, public: bool) -> None:
+    """(Workflow pages) index.html vor dem Veröffentlichen nachführen; die Datei im Repository bleibt, wie sie ist (#261)."""
+    if not cfg.get("pages", {}).get("neuerungen", True) or release.vertraulich(cfg) or not index.is_file():
+        return
+    neu = neuerungen_html(log, repo, public)
+    if not neu:
+        print("Startseite: noch keine freigegebene Version im CHANGELOG")
+        return
+    text = startseite_nachfuehren(index.read_text(encoding="utf-8"), neu)
+    if text is None:
+        print(f"::notice title=Startseite::{index} ist eine eigene Seite ohne Marken – Version und Neuerungen nicht "
+              f"eingesetzt. Dafür an der gewünschten Stelle {NEU_START}{NEU_ENDE} einfügen.")
+        return
+    index.write_text(text, encoding="utf-8")
+    print(f"Startseite {index}: Version und Neuerungen eingesetzt")
+
+
 def seite_schreiben(ziel: Path, files, repo: str, bp_version: str, use_github: bool = True) -> int:
     """(Workflow pages) Seite erzeugen; Fehler halten den Deploy nie auf. [pages] einstellungen = false: keine Seite."""
     cfg = load_cfg(files) or {}
+    try:
+        info = GitHub(repo).info() if repo and use_github else None
+        public = bool(info) and not info.get("private", True)      # nicht lesbar: wie privat behandeln
+        startseite_schreiben(ziel.parent / "index.html", cfg, files.read("CHANGELOG.md") or "", repo, public)
+    except Exception as ex:                              # noqa: BLE001 – die Seite geht trotzdem online
+        print(f"::warning title=Startseite::nicht nachgeführt ({ex})")
     if not cfg.get("pages", {}).get("einstellungen", True):
         print("::notice title=Einstellungen-Seite::[pages] einstellungen = false – keine Seite")
         return 0
@@ -1484,6 +1565,25 @@ def letzte_meldung(repo: str) -> dict | None:
     return {"zeit": f"{zeit} UTC" if zeit else "", "anlass": anlass}
 
 
+PR_ALT_TAGE = 14
+
+
+def prs_offen(repo: str, jetzt: datetime.datetime | None = None) -> dict | None:
+    """Offene Pull Requests und davon länger als 14 Tage offene (#262); None, wenn nicht lesbar (dem Token fehlt bei
+    privaten Repositorys «Pull requests: Read»). Ab 100 offenen zählt die Abfrage nur die ältesten 100."""
+    try:
+        prs = gh(f"repos/{repo}/pulls?state=open&sort=created&direction=asc&per_page=100") or []
+    except RuntimeError:
+        return None
+    grenze = (jetzt or datetime.datetime.now(datetime.timezone.utc)) - datetime.timedelta(days=PR_ALT_TAGE)
+    zeit = lambda p: datetime.datetime.fromisoformat(p["created_at"].replace("Z", "+00:00"))
+    return {"offen": len(prs), "alt": sum(1 for p in prs if zeit(p) < grenze)}
+
+
+def prs_text(prs: dict | None) -> str:
+    return f"{prs['alt']} von {prs['offen']}" if prs else "–"
+
+
 # --- Übersicht über alle Projekte (#53) ------------------------------------------------------------------------
 
 UEBERSICHT_MARK = "<!-- blueprint:uebersicht -->"
@@ -1509,7 +1609,7 @@ def uebersicht(owner: str, bp_version: str) -> list[dict]:
         res = run_checks(files, repo, bp_version)
         rows.append({"repo": repo, "privat": bool(info.get("private")), "stand": stand[0] if stand else "",
                      "eingerichtet": True, "zahlen": counts(res), "offen": [r["regel"] for r in res if r["status"] == NICHT],
-                     "gemeldet": letzte_meldung(repo)})
+                     "gemeldet": letzte_meldung(repo), "prs": prs_offen(repo)})
     limit_pruefen()
     return rows
 
@@ -1535,10 +1635,11 @@ def uebersicht_daten(rows: list[dict], bp_version: str, private: str = "zeigen",
     return {
         "blueprint": bp_version, "vorab": vorabversion() if bp_version else "", "geprueft": geprueft,
         "projekte": [{"repo": r["repo"], "privat": r["privat"], "stand": r["stand"], "bestanden": r["zahlen"][BESTANDEN],
-                      "nicht": r["zahlen"][NICHT], "offen": r["offen"], "gemeldet": r.get("gemeldet")}
+                      "nicht": r["zahlen"][NICHT], "offen": r["offen"], "gemeldet": r.get("gemeldet"), "prs": r.get("prs")}
                      for r in projekte if zeigen(r)],
         "privat": {"anzahl": len(versteckt), "offen": sum(1 for r in versteckt if r["zahlen"][NICHT]),
-                   "alt": sum(1 for r in versteckt if bp_version and not aktuell(r["stand"], bp_version))},
+                   "alt": sum(1 for r in versteckt if bp_version and not aktuell(r["stand"], bp_version)),
+                   "prs_alt": sum((r.get("prs") or {}).get("alt", 0) for r in versteckt)},
         "ohne": {"namen": [r["repo"] for r in ohne if zeigen(r)], "privat": sum(1 for r in ohne if not zeigen(r))},
     }
 
@@ -1567,18 +1668,20 @@ def uebersicht_markdown(rows: list[dict], bp_version: str, private: str = "zeige
     tab = "\n".join(
         f"| {r['repo']}{' 🔒' if r['privat'] else ''} | {r['stand'] or '–'}"
         f"{'' if not bp_version or aktuell(r['stand'], bp_version) else ' ⚠'} | {r['zahlen'][BESTANDEN]} | {r['zahlen'][NICHT]} | "
-        f"{kurz(r['offen']) or '–'} | {meldung(r)} |" for r in sichtbar)
+        f"{kurz(r['offen']) or '–'} | {prs_text(r.get('prs'))} | {meldung(r)} |" for r in sichtbar)
     teile = [UEBERSICHT_MARK, "## Projekte: Blueprint-Stand und Konformität", "",
              f"Aktueller Blueprint: **{bp_version or '?'}** · {len(rows)} Projekte, davon "
              f"{sum(1 for r in rows if r['zahlen'][NICHT])} mit offenen Pflichtregeln und "
              f"{sum(1 for r in rows if bp_version and not aktuell(r['stand'], bp_version))} nicht auf dem aktuellen Stand.", ""]
     if sichtbar:
-        teile += ["| Repository | Stand | bestanden | nicht bestanden | offene Regeln | letzte Meldung |",
-                  "|---|---|---|---|---|---|", tab, ""]
+        teile += [f"| Repository | Stand | bestanden | nicht bestanden | offene Regeln | PRs über {PR_ALT_TAGE} Tage | letzte Meldung |",
+                  "|---|---|---|---|---|---|---|", tab, ""]
     if versteckt:
         offen = sum(1 for r in versteckt if r["zahlen"][NICHT])
         alt = sum(1 for r in versteckt if bp_version and not aktuell(r["stand"], bp_version))
-        teile += [f"Dazu {len(versteckt)} private Repositorys ({offen} mit offenen Pflichtregeln, {alt} nicht aktuell) – "
+        prs_alt = sum((r.get("prs") or {}).get("alt", 0) for r in versteckt)
+        teile += [f"Dazu {len(versteckt)} private Repositorys ({offen} mit offenen Pflichtregeln, {alt} nicht aktuell"
+                  + (f", {prs_alt} Pull Requests länger als {PR_ALT_TAGE} Tage offen" if prs_alt else "") + ") – "
                   "Namen und Befunde hier nicht öffentlich. Vollständig lokal: "
                   "`python3 .github/blueprint/konformitaet.py --alle OWNER`.", ""]
     if ohne:

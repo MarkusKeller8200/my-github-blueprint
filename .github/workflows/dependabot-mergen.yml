@@ -1,0 +1,41 @@
+name: dependabot-mergen
+
+# GitHub-Blueprint (#263): mergt täglich kleine Dependabot-Updates (keine Hauptversionen), wenn alle Prüfungen grün sind.
+# Kommt nur mit [dependabot] auto_merge = true ins Projekt; die Regeln stehen in .github/blueprint/dependabot_mergen.py.
+# Von Hand gestartet zuerst als Probelauf. Läuft nach Zeitplan statt beim Pull Request, weil dort für Dependabot keine
+# Secrets bereitstehen. Mergen braucht BLUEPRINT_ADMIN_TOKEN; gelesen wird mit dem GITHUB_TOKEN.
+on:
+  schedule:
+    - cron: "41 4 * * *" # täglich
+  workflow_dispatch:
+    inputs:
+      probelauf:
+        description: "Nur anzeigen, nichts mergen"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+  pull-requests: read
+  checks: read
+  statuses: read
+
+concurrency:
+  group: dependabot-mergen
+  cancel-in-progress: false
+
+jobs:
+  mergen:
+    if: ${{ !github.event.repository.is_template }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Kleine Updates mergen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MERGE_TOKEN: ${{ secrets.BLUEPRINT_ADMIN_TOKEN }}
+          PROBELAUF: ${{ inputs.probelauf && '1' || '' }}
+        run: python3 .github/blueprint/dependabot_mergen.py

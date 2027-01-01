@@ -70,6 +70,7 @@ BEDINGUNGEN = {
     "einstellungen": lambda c: bool(c.get("einstellungen", {}).get("workflow", True)),
     "aktualisieren": lambda c: bool(c.get("aktualisieren", {}).get("workflow", True)),
     "paket_releases": lambda c: bool(c.get("paket_releases", {}).get("pakete", [])),
+    "dependabot_mergen": lambda c: c.get("dependabot", {}).get("auto_merge", False) is True,   # ab Werk aus (#263)
     "web": lambda c: c.get("projekt", {}).get("art", "web") in ("web", "beides"),
     "test_ausrollen": lambda c: bool(c.get("test_ausrollen", {}).get("aktiv", False)),
     "geschuetzte_pfade": lambda c: bool(c.get("geschuetzte_pfade", {}).get("aktiv", False)),
