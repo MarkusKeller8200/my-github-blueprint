@@ -20,6 +20,13 @@ Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach 
 - #254: Im Profil `eduksx-modul` muss beim Probe-Modul genau die Sitemap offen sein, weil es noch keine Oberfläche hat.
   Wird der Lauf rot, liegt es meist an einer neuen Version von Laravel oder `eduksx/core`; dann dort ein Issue anlegen.
 
+## Webseite und Zusammenfassung auf 0.18.0 (01.01.2027)
+
+- Startseite und KI-Anweisungen nachgeführt (#273), live geprüft. Status: Erledigt.
+- `.github/blueprint-site/zusammenfassung.md` und das gleichlautende Claude-Dokument nachgeführt (#274). Status: Erledigt.
+- Entscheid Markus 01.01.2027: Beide Fassungen werden gepflegt. Bei einer neuen finalen Version Startseite (Kacheln «Neu
+  seit»), KI-Anweisungen, Zusammenfassung und Claude-Dokument zusammen nachführen.
+
 ## Version 0.17.0 (28.12.2026)
 
 | Punkt                                                                                                                                                 | Status   |
