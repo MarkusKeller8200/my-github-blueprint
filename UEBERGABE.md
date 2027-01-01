@@ -1,22 +1,28 @@
 # Übergabe an einen neuen Chat – my-github-blueprint
 
 Stand: **2027-01-01** – finale Version 0.18.0 (Auftrag Markus 01.01.2027): alle Issues im Meilenstein umgesetzt, abgehakt
-und geschlossen. Offen ist im Blueprint nur noch #82 (führt der Workflow selbst).
+und geschlossen. Offen sind im Blueprint #271 (`triage`, 0.19.0) und #82 (führt der Workflow selbst).
 Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach wird er geschlossen.
 
 ## Version 0.18.0 (01.01.2027)
 
-| Punkt                                                                                                                            | Status    |
-| -------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| #254–#257, #259–#263, #265–#269 umgesetzt und geschlossen, finale Version                                                        | Erledigt  |
-| Praxistest in EduKSX-Registry: Update-PR, Meldung, Probeläufe Branches und Dependabot                                            | Erledigt  |
-| Update-PRs auf 0.18.0 in den Projekten auslösen und bei grünen Prüfungen einmalig mergen                                         | In Arbeit |
-| Auto-Merge von Dependabot (#263) in einem Projekt einschalten: Probelauf, dann `auto_merge = true` (Entscheid Markus 01.01.2027) | Offen     |
-| `BLUEPRINT_MELDE_TOKEN` vor dem 07.03.2027 erneuern; ab Februar nennt die Übersicht die betroffenen Projekte (#267)              | Offen     |
-| Eingecheckte `__pycache__` (EduKSX-Codex#83 und vier weitere): entfernt der Update-PR auf 0.18.0 (#268)                          | In Arbeit |
+| Punkt                                                                                                                                                                                                    | Status   |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| #254–#257, #259–#263, #265–#269 umgesetzt und geschlossen, finale Version                                                                                                                                | Erledigt |
+| Praxistest in EduKSX-Registry: Update-PR, Meldung, Probeläufe Branches und Dependabot                                                                                                                    | Erledigt |
+| Update auf 0.18.0 in 18 von 26 Projekten gemergt (nur bei grünen Prüfungen)                                                                                                                              | Erledigt |
+| Update-PR offen, `composer audit` meldet neue Lücken in Abhängigkeiten: EduKSX-Glossary#968, EduKSX-Sign#39, EduKSX-Intranet#49, EduKSX-Finance#45. Zuerst Abhängigkeiten aktualisieren                  | Offen    |
+| Update-PR im privaten Projekt offen: dessen eigener Test hält `statuses: read` in `blueprint-mergen.yml` für eine Action (sucht `uses:` ohne Wortgrenze)                                                 | Offen    |
+| Update-PR markussxch-musicx-streaming#293: eigener Streaming-Test scheitert zweimal gleich mit «Broken pipe» (`ci_session.py`); der PR ändert diese Dateien nicht, vermutlich neues Runner-Image         | Offen    |
+| markussxch-musicx-legacy und markussxch-tagstudio: Secret `BLUEPRINT_ADMIN_TOKEN` ersetzen (HTTP 401), dann «Blueprint aktualisieren» starten; danach Konflikt in `docs/GITHUB-ABLAUF.md` von Hand lösen | Offen    |
+| Auto-Merge von Dependabot (#263) in einem Projekt einschalten: Probelauf, dann `auto_merge = true` (Entscheid Markus 01.01.2027)                                                                         | Offen    |
+| `BLUEPRINT_MELDE_TOKEN` vor dem 07.03.2027 erneuern; ab Februar nennt die Übersicht die betroffenen Projekte (#267)                                                                                      | Offen    |
+| Eingecheckte `__pycache__` (EduKSX-Codex#83 und vier weitere): mit dem Update auf 0.18.0 entfernt (#268)                                                                                                 | Erledigt |
 
 - #268: Die Dateien stammen aus einem lokalen Lauf der Skripte; der Laravel-Vorlage fehlt `__pycache__/` in `.gitignore`.
 - #269: Der Update-PR auf 0.18.0 bringt den Auto-Merge erst mit. Er wirkt also ab der nächsten finalen Version.
+- Hinweis: Scheitert der Push im Update, nennt die Meldung fehlende Rechte (#271); ein ungültiges Token zeigt erst der Workflow
+  «Einstellungen anwenden» als Probelauf («Bad credentials»).
 - #254: Im Profil `eduksx-modul` muss beim Probe-Modul genau die Sitemap offen sein, weil es noch keine Oberfläche hat.
   Wird der Lauf rot, liegt es meist an einer neuen Version von Laravel oder `eduksx/core`; dann dort ein Issue anlegen.
 
