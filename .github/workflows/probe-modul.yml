@@ -26,6 +26,12 @@ jobs:
     name: Probe-Modul
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    # Offizielles Image mit Composer und aktuellem PHP statt einer fremden Action: Der Blueprint erlaubt nur Actions von
+    # GitHub und verifizierten Erstellern ([actions] in .github/blueprint-repo.toml)
+    container: composer:2
+    defaults:
+      run:
+        shell: bash
     env:
       NO_COLOR: "1"
       SKRIPT: .github/blueprint/tests/probe-modul.sh
@@ -33,27 +39,23 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # 2.41.0
-        with:
-          php-version: "8.5"
-          extensions: pdo_sqlite
-          tools: composer:v2
-          coverage: none
+      - name: Werkzeuge
+        run: |
+          apk add --no-cache python3
+          git config --global --add safe.directory '*'
+          php --version
       - name: Laravel-Projekt mit eduksx/core
         run: bash "$SKRIPT" anlegen "$RUNNER_TEMP/probe"
       - name: eduksx:module-init
         run: bash "$SKRIPT" core "$RUNNER_TEMP/probe"
       - name: Tests mit Konformitätstest
-        working-directory: ${{ runner.temp }}/probe
-        run: composer test
+        run: cd "$RUNNER_TEMP/probe" && composer test
       - name: PHPStan
         if: ${{ !cancelled() }}
-        working-directory: ${{ runner.temp }}/probe
-        run: composer analyse
+        run: cd "$RUNNER_TEMP/probe" && composer analyse
       - name: Pint
         if: ${{ !cancelled() }}
-        working-directory: ${{ runner.temp }}/probe
-        run: composer lint
+        run: cd "$RUNNER_TEMP/probe" && composer lint
       - name: Blueprint und Profil eduksx-modul
         if: ${{ !cancelled() }}
         run: bash "$SKRIPT" blueprint "$RUNNER_TEMP/probe"
