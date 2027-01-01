@@ -1,6 +1,6 @@
 # Was der Blueprint alles macht
 
-Stand: 01.01.2027, Version 0.18.0 · Frühere Fassung vom 16.12.2026: [Claude-Dokument](https://claude.ai/artifact/VQGy7xqjts1QVrVwKvCb4P)
+Stand: 01.01.2027, Version 0.18.0 · Gleicher Inhalt zum Bearbeiten: [Claude-Dokument](https://claude.ai/artifact/VQGy7xqjts1QVrVwKvCb4P)
 
 ## Kurzfassung
 
