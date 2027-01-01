@@ -1,31 +1,22 @@
 # Übergabe an einen neuen Chat – my-github-blueprint
 
-Stand: **2027-01-01** – Vorabversion 0.18.0-beta.2: Rückmeldungen aus den Projekten sowie Branches, Pull Requests und
-Pages (Freigabe Markus, 01.01.2027). Die finale 0.18.0 wartet auf den Beta-Test und die Freigabe.
+Stand: **2027-01-01** – finale Version 0.18.0 (Auftrag Markus 01.01.2027): alle Issues im Meilenstein umgesetzt, abgehakt
+und geschlossen. Offen ist im Blueprint nur noch #82 (führt der Workflow selbst).
 Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach wird er geschlossen.
 
-## Version 0.18.0 (Vorabversion, 01.01.2027)
+## Version 0.18.0 (01.01.2027)
 
-| Punkt                                                                                             | Status  |
-| ------------------------------------------------------------------------------------------------- | ------- |
-| #255 Datenschutz-Issue nicht mehr doppelt, über alle Seiten gesucht                               | Im Test |
-| #256 `dependabot.yml` erhält Ökosysteme, die nach der Einrichtung dazukommen                      | Im Test |
-| #257 `--aufraeumen` lässt eigene Actions und einen eigenen Ordner `waechter/` stehen              | Im Test |
-| #254 Probe-Modul in der CI (`probe-modul.yml`, Skripte in `.github/blueprint/tests/`)             | Im Test |
-| #259 Branches ohne Merge geschlossener Pull Requests löschen                                      | Im Test |
-| #260 Überholte Update-PRs schliessen                                                              | Im Test |
-| #261 Version und Neuerungen auf der Pages-Startseite                                              | Im Test |
-| #262 Lange offene Pull Requests in der Projekte-Übersicht                                         | Im Test |
-| #263 Kleine Dependabot-Updates mergen, ab Werk aus                                                | Im Test |
-| #265 Gescheiterte Meldungen in der Projekte-Übersicht                                             | Im Test |
-| #266 Ausbleibende Update-PRs in der Projekte-Übersicht                                            | Im Test |
-| #267 Warnung ab 60 Tagen vor dem Ablauf der Tokens                                                | Im Test |
-| #268 `__pycache__` in Projekten ignorieren und beim Update entfernen                              | Im Test |
-| #269 Update-PRs selbst mergen, ab Werk ein (Entscheid Markus 01.01.2027)                          | Im Test |
-| #263 in einem Projekt erproben: Probelauf, dann `auto_merge = true` (Entscheid Markus 01.01.2027) | Offen   |
-| Finale Version 0.18.0                                                                             | Offen   |
-| `__pycache__` in EduKSX-Codex eingecheckt (EduKSX-Codex#83): Ursache im Blueprint nicht geprüft   | Offen   |
+| Punkt                                                                                                                            | Status    |
+| -------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| #254–#257, #259–#263, #265–#269 umgesetzt und geschlossen, finale Version                                                        | Erledigt  |
+| Praxistest in EduKSX-Registry: Update-PR, Meldung, Probeläufe Branches und Dependabot                                            | Erledigt  |
+| Update-PRs auf 0.18.0 in den Projekten auslösen und bei grünen Prüfungen einmalig mergen                                         | In Arbeit |
+| Auto-Merge von Dependabot (#263) in einem Projekt einschalten: Probelauf, dann `auto_merge = true` (Entscheid Markus 01.01.2027) | Offen     |
+| `BLUEPRINT_MELDE_TOKEN` vor dem 07.03.2027 erneuern; ab Februar nennt die Übersicht die betroffenen Projekte (#267)              | Offen     |
+| Eingecheckte `__pycache__` (EduKSX-Codex#83 und vier weitere): entfernt der Update-PR auf 0.18.0 (#268)                          | In Arbeit |
 
+- #268: Die Dateien stammen aus einem lokalen Lauf der Skripte; der Laravel-Vorlage fehlt `__pycache__/` in `.gitignore`.
+- #269: Der Update-PR auf 0.18.0 bringt den Auto-Merge erst mit. Er wirkt also ab der nächsten finalen Version.
 - #254: Im Profil `eduksx-modul` muss beim Probe-Modul genau die Sitemap offen sein, weil es noch keine Oberfläche hat.
   Wird der Lauf rot, liegt es meist an einer neuen Version von Laravel oder `eduksx/core`; dann dort ein Issue anlegen.
 
