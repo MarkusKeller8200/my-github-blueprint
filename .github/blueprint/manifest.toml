@@ -187,6 +187,10 @@ art = "laufzeit"
 erzeugt = true          # nicht kopiert: start.py legt sie aus der Vorlage an und füllt sie aus
 
 [[eintrag]]
+muster = ".github/blueprint/.gitignore"
+art = "laufzeit"           # immer: lokal ausgeführte Skripte hinterlassen __pycache__ (#268)
+
+[[eintrag]]
 muster = ".github/blueprint/VERSION"
 art = "laufzeit"
 erzeugt = true          # nicht kopiert: apply.py hält darin Version und Commit des Blueprints fest

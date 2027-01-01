@@ -1583,6 +1583,21 @@ def sync_runtime(cfg: dict, root: Path, rep: Report, update: bool, gone: set[str
     return konflikte
 
 
+def pycache_entfernen(root: Path, rep: Report) -> None:
+    """Von Python erzeugte Dateien der Blueprint-Skripte entfernen (#268): Sie wurden in Projekten ohne «__pycache__/» in
+    .gitignore versehentlich eingecheckt. Ab jetzt ignoriert sie .github/blueprint/.gitignore."""
+    ordner = root / ".github" / "blueprint" / "__pycache__"
+    dateien = sorted(ordner.glob("*.pyc")) if ordner.is_dir() else []
+    if not dateien:
+        return
+    rep.do(f"{len(dateien)} erzeugte Dateien in .github/blueprint/__pycache__ entfernt")
+    if not rep.dry:
+        for f in dateien:
+            f.unlink()
+        if not any(ordner.iterdir()):
+            ordner.rmdir()
+
+
 def unveraendert(rel: str, inhalt: bytes, bisher: dict[str, tuple[str, str]], stand: str) -> bool:
     """Wurde die Datei im Projekt nicht angepasst (darf ersetzt werden)? Zuerst über DATEIEN (#139), sonst über den
     früheren Blueprint-Stand (#54) bzw. jeden früheren Stand (#138). Nur angehobene Actions zählen nicht als Anpassung
@@ -2260,6 +2275,7 @@ def main() -> int:
             gemeinsame_skills(cfg, root, rep)
             write_blueprint_version(root, rep)
             write_dateien(root, rep)
+            pycache_entfernen(root, rep)
             check_gates(cfg, root, rep, gone)
         manual: list[str] = []
         if not args.nur_dateien:

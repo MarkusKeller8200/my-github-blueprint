@@ -143,6 +143,9 @@ def uebersicht_html(daten: dict | None) -> str:
     staende = {aktuell, daten.get("vorab") or ""} - {""}      # Testprojekte auf der aktuellen Beta gelten als aktuell (#138)
     projekte = sorted(daten["projekte"], key=lambda p: (-int(p.get("nicht", 0)), p["repo"].lower()))
     privat = daten.get("privat") or {}
+    hinweise = [f'<li>{_repo_link(p["repo"])}: {html.escape(h)}</li>' for p in projekte for h in p.get("hinweise") or []]
+    if daten.get("lese_ablauf"):
+        hinweise.insert(0, f'<li>Blueprint: BLUEPRINT_LESE_TOKEN läuft am {html.escape(daten["lese_ablauf"])} ab</li>')
     anzahl = len(projekte) + int(privat.get("anzahl", 0))
     mit_offen = sum(1 for p in projekte if p.get("nicht")) + int(privat.get("offen", 0))
     alt = sum(1 for p in projekte if aktuell and p.get("stand") not in staende) + int(privat.get("alt", 0))
@@ -178,10 +181,13 @@ def uebersicht_html(daten: dict | None) -> str:
         teile.append('<div class="tabelle"><table><thead><tr><th>Repository</th><th>Blueprint-Stand</th>'
                      '<th>Pflichtregeln</th><th>Offene Regeln</th><th>PRs über 14 Tage</th><th>Letzte Meldung</th></tr></thead><tbody>\n'
                      + "\n".join(zeilen) + "\n</tbody></table></div>")
+    if hinweise:
+        teile.append("<h2>Updates, Meldungen und Tokens</h2><ul>" + "".join(hinweise) + "</ul>")
     if privat.get("anzahl"):
         teile.append(f'<p>Dazu {int(privat["anzahl"])} private Repositorys ({int(privat.get("offen", 0))} mit offenen '
                      f'Pflichtregeln, {int(privat.get("alt", 0))} nicht aktuell'
                      + (f', {int(privat["prs_alt"])} Pull Requests länger als 14 Tage offen' if privat.get("prs_alt") else "")
+                     + (f', {int(privat["hinweise"])} mit Hinweisen zu Updates, Meldung oder Tokens' if privat.get("hinweise") else "")
                      + "). Namen und Befunde privater "
                      "Repositorys erscheinen hier nicht, weil diese Seite öffentlich ist.</p>")
     ohne = daten.get("ohne") or {}

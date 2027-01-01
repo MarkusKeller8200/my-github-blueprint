@@ -1565,6 +1565,129 @@ def letzte_meldung(repo: str) -> dict | None:
     return {"zeit": f"{zeit} UTC" if zeit else "", "anlass": anlass}
 
 
+# --- Betrieb: gescheiterte Meldungen, ausbleibende Updates, Ablauf der Tokens (#265–#267) ----------------------------
+
+TOKEN_WARNTAGE = 60            # «Konformität prüfen» läuft monatlich: so warnt mindestens ein Lauf rechtzeitig
+UNGUELTIG = "ungültig"
+SCHRITT_MELDUNG = "Meldung an den Blueprint gescheitert"      # Namen wie in konformitaet.yml: Ein ausgeführter
+SCHRITT_TOKEN = "Token bald ersetzen – "                      # Schritt ist der Befund, sonst ist er übersprungen
+
+
+def token_ablauf(token: str, repo: str) -> str:
+    """Ablaufdatum JJJJ-MM-TT eines Tokens aus der Antwort von GitHub, «ungültig» (abgelaufen oder gelöscht) oder leer
+    (ohne Ablauf bzw. nicht feststellbar). Der Wert des Tokens wird nie ausgegeben."""
+    if not token:
+        return ""
+    r = subprocess.run(["gh", "api", "-i", f"repos/{repo}"], capture_output=True, text=True, encoding="utf-8",
+                       env={**os.environ, "GH_TOKEN": token})
+    kopf = re.split(r"\r?\n\r?\n", r.stdout or "", maxsplit=1)[0]
+    if re.match(r"HTTP/\S+ 401\b", kopf) or (r.returncode != 0 and "HTTP 401" in (r.stderr or "")):
+        return UNGUELTIG
+    m = re.search(r"(?im)^github-authentication-token-expiration:\s*(\d{4}-\d{2}-\d{2})", kopf)
+    return m.group(1) if m else ""
+
+
+def token_faellig(ablauf: str, heute: datetime.date | None = None) -> bool:
+    """Läuft das Token in den nächsten 60 Tagen ab oder gilt es schon nicht mehr?"""
+    if not ablauf or ablauf == UNGUELTIG:
+        return bool(ablauf)
+    heute = heute or datetime.datetime.now(datetime.timezone.utc).date()
+    return (datetime.date.fromisoformat(ablauf) - heute).days <= TOKEN_WARNTAGE
+
+
+def tokens_pruefen(repo: str, blueprint: str) -> list[str]:
+    """Namen der Secrets, die bald ablaufen oder nicht mehr gelten; das Datum steht im Protokoll des Laufs."""
+    admin, melde = os.environ.get("BLUEPRINT_ADMIN_TOKEN", ""), os.environ.get("BLUEPRINT_MELDE_TOKEN", "")
+    faellig = []
+    for name, token, ziel in (("BLUEPRINT_MELDE_TOKEN", melde if melde != admin else "", blueprint),
+                              ("BLUEPRINT_ADMIN_TOKEN", admin, repo)):
+        ablauf = token_ablauf(token, ziel)
+        if token_faellig(ablauf):
+            print(f"{name}: " + ("gilt nicht mehr" if ablauf == UNGUELTIG else f"läuft am {ablauf} ab"))
+            faellig.append(name)
+    return faellig
+
+
+def ausgabe_schreiben(**werte: str) -> None:
+    """Ergebnisse für spätere Schritte des Workflows (GITHUB_OUTPUT)."""
+    if os.environ.get("GITHUB_OUTPUT"):
+        with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+            fh.writelines(f"{k}={w}\n" for k, w in werte.items())
+
+
+def letzter_lauf(repo: str, workflow: str) -> dict | None:
+    """Letzter Lauf eines Workflows; {} ohne Lauf; None, wenn es den Workflow nicht gibt. Andere Fehler: RuntimeError."""
+    try:
+        runs = (gh(f"repos/{repo}/actions/workflows/{workflow}/runs?per_page=1") or {}).get("workflow_runs") or []
+    except RuntimeError as e:
+        if "HTTP 404" in str(e):
+            return None
+        raise
+    return runs[0] if runs else {}
+
+
+GESCHEITERT = {"failure", "timed_out", "startup_failure"}
+
+
+def melde_hinweise(repo: str) -> list[str]:
+    """Kam die letzte Meldung des Projekts an (#265), und laufen seine Tokens bald ab (#267)? Abgelesen an den Schritten
+    des letzten Laufs von «Konformität prüfen»; Projekte vor 0.18.0 haben diese Schritte noch nicht."""
+    lauf = letzter_lauf(repo, "konformitaet.yml")
+    if not lauf or lauf.get("status") != "completed":
+        return []
+    tag = (lauf.get("created_at") or "")[:10]
+    if lauf.get("conclusion") in GESCHEITERT:
+        return [f"«Konformität prüfen» ist am {tag} gescheitert"]
+    jobs = (gh(f"repos/{repo}/actions/runs/{lauf['id']}/jobs?per_page=100") or {}).get("jobs") or []
+    namen = [s.get("name") or "" for j in jobs for s in j.get("steps") or [] if s.get("conclusion") == "success"]
+    return ([f"Meldung an den Blueprint ist am {tag} gescheitert"] if SCHRITT_MELDUNG in namen else []) \
+        + [f"{n[len(SCHRITT_TOKEN):]} läuft bald ab oder gilt nicht mehr (Lauf vom {tag})"
+           for n in namen if n.startswith(SCHRITT_TOKEN)]
+
+
+def update_hinweis(repo: str, cfg: dict, stand: str, bp_version: str, seit: str, heute: datetime.date | None = None) -> str:
+    """Warum bekommt ein Projekt mit älterem Stand keinen Update-PR (#266)? Leer, wenn einer offen ist, der nächste Lauf
+    nach der Veröffentlichung (seit) noch aussteht oder [aktualisieren] workflow = false gesetzt ist."""
+    if not bp_version or aktuell(stand, bp_version) or cfg.get("aktualisieren", {}).get("workflow", True) is False:
+        return ""
+    prs = gh(f"repos/{repo}/pulls?state=open&sort=created&direction=desc&per_page=100") or []
+    if any(((p.get("head") or {}).get("ref") or "").startswith("blueprint/") for p in prs):
+        return ""
+    lauf = letzter_lauf(repo, "blueprint-aktualisieren.yml")
+    if lauf is None:
+        return "Workflow «Blueprint aktualisieren» fehlt"
+    if not lauf:
+        return "«Blueprint aktualisieren» ist noch nie gelaufen"
+    tag = (lauf.get("created_at") or "")[:10]
+    if lauf.get("conclusion") in GESCHEITERT:
+        return f"«Blueprint aktualisieren» ist am {tag} gescheitert, kein Update-PR"
+    heute = heute or datetime.datetime.now(datetime.timezone.utc).date()
+    if tag and (heute - datetime.date.fromisoformat(tag)).days > 10:          # läuft sonst jeden Montag
+        return f"«Blueprint aktualisieren» läuft nicht mehr (zuletzt am {tag})"
+    if lauf.get("status") == "completed" and seit and tag > seit:
+        return f"kein Update-PR offen, obwohl «Blueprint aktualisieren» am {tag} lief"
+    return ""
+
+
+def betrieb_hinweise(repo: str, cfg: dict, stand: str, bp_version: str, seit: str) -> list[str]:
+    """Hinweise zu Update, Meldung und Tokens; was sich nicht lesen lässt, ergibt keinen Hinweis."""
+    out: list[str] = []
+    for pruefen in (lambda: [update_hinweis(repo, cfg, stand, bp_version, seit)], lambda: melde_hinweise(repo)):
+        try:
+            out += [h for h in pruefen() if h]
+        except RuntimeError as e:
+            print(f"Hinweise zu einem Projekt nicht lesbar ({str(e)[-40:]})", file=sys.stderr)
+    return out
+
+
+def release_datum(version: str) -> str:
+    """Datum einer Version aus dem CHANGELOG des Blueprints (JJJJ-MM-TT), sonst leer."""
+    log = ROOT / "CHANGELOG.md"
+    m = re.search(rf"(?m)^## \[{re.escape(version)}\]\D*(\d{{4}}-\d{{2}}-\d{{2}})",
+                  log.read_text(encoding="utf-8")) if version and log.exists() else None
+    return m.group(1) if m else ""
+
+
 PR_ALT_TAGE = 14
 
 
@@ -1595,7 +1718,7 @@ SEITE_PROJEKTE = "https://markuskeller8200.github.io/my-github-blueprint/projekt
 
 def uebersicht(owner: str, bp_version: str) -> list[dict]:
     """Je eigenem Repository: Sichtbarkeit, Blueprint-Stand, Zahlen und nicht bestandene Regeln."""
-    rows = []
+    rows, seit = [], release_datum(bp_version)
     for info in all_repo_infos(owner):
         repo = info["full_name"]
         files = RemoteFiles(repo)
@@ -1609,7 +1732,8 @@ def uebersicht(owner: str, bp_version: str) -> list[dict]:
         res = run_checks(files, repo, bp_version)
         rows.append({"repo": repo, "privat": bool(info.get("private")), "stand": stand[0] if stand else "",
                      "eingerichtet": True, "zahlen": counts(res), "offen": [r["regel"] for r in res if r["status"] == NICHT],
-                     "gemeldet": letzte_meldung(repo), "prs": prs_offen(repo)})
+                     "gemeldet": letzte_meldung(repo), "prs": prs_offen(repo),
+                     "hinweise": betrieb_hinweise(repo, load_cfg(files) or {}, stand[0] if stand else "", bp_version, seit)})
     limit_pruefen()
     return rows
 
@@ -1626,7 +1750,8 @@ def limit_pruefen() -> None:
         raise RuntimeError(f"API-Limit erschöpft (wieder frei ab {zeit}) – Ergebnis unvollständig")
 
 
-def uebersicht_daten(rows: list[dict], bp_version: str, private: str = "zeigen", geprueft: str = "") -> dict:
+def uebersicht_daten(rows: list[dict], bp_version: str, private: str = "zeigen", geprueft: str = "",
+                     lese_ablauf: str = "") -> dict:
     """Übersicht als Daten (für die Webseite, #101); mit private = «anzahl» ohne Namen und Befunde privater Repos."""
     projekte = [r for r in rows if r.get("eingerichtet", True)]
     ohne = [r for r in rows if not r.get("eingerichtet", True)]
@@ -1635,11 +1760,14 @@ def uebersicht_daten(rows: list[dict], bp_version: str, private: str = "zeigen",
     return {
         "blueprint": bp_version, "vorab": vorabversion() if bp_version else "", "geprueft": geprueft,
         "projekte": [{"repo": r["repo"], "privat": r["privat"], "stand": r["stand"], "bestanden": r["zahlen"][BESTANDEN],
-                      "nicht": r["zahlen"][NICHT], "offen": r["offen"], "gemeldet": r.get("gemeldet"), "prs": r.get("prs")}
+                      "nicht": r["zahlen"][NICHT], "offen": r["offen"], "gemeldet": r.get("gemeldet"), "prs": r.get("prs"),
+                      "hinweise": r.get("hinweise") or []}
                      for r in projekte if zeigen(r)],
         "privat": {"anzahl": len(versteckt), "offen": sum(1 for r in versteckt if r["zahlen"][NICHT]),
                    "alt": sum(1 for r in versteckt if bp_version and not aktuell(r["stand"], bp_version)),
-                   "prs_alt": sum((r.get("prs") or {}).get("alt", 0) for r in versteckt)},
+                   "prs_alt": sum((r.get("prs") or {}).get("alt", 0) for r in versteckt),
+                   "hinweise": sum(1 for r in versteckt if r.get("hinweise"))},
+        "lese_ablauf": lese_ablauf,
         "ohne": {"namen": [r["repo"] for r in ohne if zeigen(r)], "privat": sum(1 for r in ohne if not zeigen(r))},
     }
 
@@ -1649,7 +1777,8 @@ def daten_kommentar(daten: dict) -> str:
     return DATEN_MARK + json.dumps(daten, ensure_ascii=False, separators=(",", ":")).replace(">", "\\u003e") + " -->"
 
 
-def uebersicht_markdown(rows: list[dict], bp_version: str, private: str = "zeigen", geprueft: str = "") -> str:
+def uebersicht_markdown(rows: list[dict], bp_version: str, private: str = "zeigen", geprueft: str = "",
+                        lese_ablauf: str = "") -> str:
     """private = «zeigen» (alles) oder «anzahl» (private Repositorys nur gezählt – für öffentliche Ausgaben)."""
     alle = rows
     ohne = [r for r in rows if not r.get("eingerichtet", True)]
@@ -1676,12 +1805,19 @@ def uebersicht_markdown(rows: list[dict], bp_version: str, private: str = "zeige
     if sichtbar:
         teile += [f"| Repository | Stand | bestanden | nicht bestanden | offene Regeln | PRs über {PR_ALT_TAGE} Tage | letzte Meldung |",
                   "|---|---|---|---|---|---|---|", tab, ""]
+    zu_tun = [f"- {r['repo']}: {h}" for r in sichtbar for h in r.get("hinweise") or []]
+    if lese_ablauf:
+        zu_tun.insert(0, f"- my-github-blueprint: BLUEPRINT_LESE_TOKEN läuft am {lese_ablauf} ab")
+    if zu_tun:
+        teile += ["### Updates, Meldungen und Tokens", "", *zu_tun, ""]
     if versteckt:
         offen = sum(1 for r in versteckt if r["zahlen"][NICHT])
         alt = sum(1 for r in versteckt if bp_version and not aktuell(r["stand"], bp_version))
         prs_alt = sum((r.get("prs") or {}).get("alt", 0) for r in versteckt)
+        hinweise = sum(1 for r in versteckt if r.get("hinweise"))
         teile += [f"Dazu {len(versteckt)} private Repositorys ({offen} mit offenen Pflichtregeln, {alt} nicht aktuell"
-                  + (f", {prs_alt} Pull Requests länger als {PR_ALT_TAGE} Tage offen" if prs_alt else "") + ") – "
+                  + (f", {prs_alt} Pull Requests länger als {PR_ALT_TAGE} Tage offen" if prs_alt else "")
+                  + (f", {hinweise} mit Hinweisen zu Updates, Meldung oder Tokens" if hinweise else "") + ") – "
                   "Namen und Befunde hier nicht öffentlich. Vollständig lokal: "
                   "`python3 .github/blueprint/konformitaet.py --alle OWNER`.", ""]
     if ohne:
@@ -1693,7 +1829,7 @@ def uebersicht_markdown(rows: list[dict], bp_version: str, private: str = "zeige
               "Aktualisieren: `apply.py --ziel ../projekt --aktualisieren`."]
     if geprueft:
         teile += ["", f"Geprüft: {geprueft} · auch auf der Webseite: {SEITE_PROJEKTE}",
-                  "", daten_kommentar(uebersicht_daten(alle, bp_version, private, geprueft))]
+                  "", daten_kommentar(uebersicht_daten(alle, bp_version, private, geprueft, lese_ablauf))]
     return "\n".join(teile) + "\n"
 
 
@@ -1716,7 +1852,8 @@ def uebersicht_geaendert(alt: str, neu: str) -> bool:
 
 
 def hat_befunde(body: str) -> bool:
-    """Besteht mindestens ein Projekt (auch privat gezählt) Pflichtregeln nicht? Aus den Daten im Text (#105)."""
+    """Besteht mindestens ein Projekt (auch privat gezählt) Pflichtregeln nicht, oder gibt es Hinweise zu Updates,
+    Meldungen oder Tokens (#265–#267)? Aus den Daten im Text (#105)."""
     m = re.search(re.escape(DATEN_MARK) + r"(.*?) -->", body, re.S)
     if not m:
         return True                                    # ohne Daten lieber offen lassen
@@ -1724,7 +1861,9 @@ def hat_befunde(body: str) -> bool:
         d = json.loads(m.group(1))
     except json.JSONDecodeError:
         return True
-    return any(int(p.get("nicht", 0)) for p in d.get("projekte", [])) or int((d.get("privat") or {}).get("offen", 0)) > 0
+    privat = d.get("privat") or {}
+    return any(int(p.get("nicht", 0)) or p.get("hinweise") for p in d.get("projekte", [])) or bool(d.get("lese_ablauf")) \
+        or int(privat.get("offen", 0)) + int(privat.get("hinweise", 0)) > 0
 
 
 def publish_uebersicht(repo: str, body: str, label: str) -> None:
@@ -1828,6 +1967,12 @@ def main(argv: list[str]) -> int:
         return 0
 
     if args.alle:
+        actions = bool(os.environ.get("GITHUB_ACTIONS"))
+        ablauf = token_ablauf(os.environ.get("GH_TOKEN", ""), DEFAULT_BLUEPRINT) if actions else ""
+        if ablauf == UNGUELTIG:                        # sonst bliebe die Übersicht unbemerkt stehen (#267)
+            print("::error title=Projekte-Übersicht::BLUEPRINT_LESE_TOKEN gilt nicht mehr – Token erneuern und das Secret "
+                  "ersetzen.")
+            return 1
         try:
             rows = uebersicht(args.alle, bp_version)
         except RuntimeError as e:
@@ -1837,7 +1982,7 @@ def main(argv: list[str]) -> int:
             print(f"✗ {e}", file=sys.stderr)
             return 2
         geprueft = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-        body = uebersicht_markdown(rows, bp_version, args.private, geprueft)
+        body = uebersicht_markdown(rows, bp_version, args.private, geprueft, ablauf if token_faellig(ablauf) else "")
         print(body)
         if args.datei:
             Path(args.datei).write_text(body, encoding="utf-8")
@@ -1875,9 +2020,10 @@ def main(argv: list[str]) -> int:
         info = GitHub(repo).info() or {}
         stand = ((files.read(".github/blueprint/VERSION") or "").split() or [""])[0]
         anlass = ANLASS.get(os.environ.get("GITHUB_EVENT_NAME", ""), "")
-        melden(cfg.get("einstellungen", {}).get("blueprint", "") or DEFAULT_BLUEPRINT,
-               melde_inhalt(repo, info.get("private", True), stand, results, anlass),
-               os.environ.get("BLUEPRINT_MELDE_TOKEN", ""))
+        blueprint = cfg.get("einstellungen", {}).get("blueprint", "") or DEFAULT_BLUEPRINT
+        ok = melden(blueprint, melde_inhalt(repo, info.get("private", True), stand, results, anlass),
+                    os.environ.get("BLUEPRINT_MELDE_TOKEN", ""))
+        ausgabe_schreiben(meldung="ok" if ok else "gescheitert", token=" ".join(tokens_pruefen(repo, blueprint)))
     if args.issue and repo:
         publish_issue(repo, results, cfg.get("konformitaet", {}).get("label", "blueprint"))
         return 0                                          # im Workflow meldet das Issue, nicht ein roter Lauf

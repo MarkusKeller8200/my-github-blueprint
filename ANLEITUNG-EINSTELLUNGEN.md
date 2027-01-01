@@ -22,7 +22,7 @@ den Workflow.
    tokens** → **Generate new token** (direkt: https://github.com/settings/personal-access-tokens/new).
 2. Ausfüllen:
    - **Token name:** `BLUEPRINT_ADMIN_TOKEN`
-   - **Expiration:** z. B. 1 Jahr – Ablaufdatum im Kalender eintragen
+   - **Expiration:** z. B. 1 Jahr – ab 60 Tagen vorher warnt «Konformität prüfen»
    - **Resource owner:** das Konto bzw. die Organisation der Repositorys
    - **Repository access:** «Only select repositories» → die Projekte auswählen (nicht «All repositories»)
 3. **Permissions → Repository permissions:**
@@ -80,7 +80,7 @@ Zwei Wege:
 - **Bestehendes Token:** beim Token `BLUEPRINT_ADMIN_TOKEN` unter «Repository access» zusätzlich `my-github-blueprint`
   auswählen. Kein neues Secret nötig, das Token bekommt dann aber auch Admin-Rechte auf dem Blueprint.
 
-Ohne Zugriff gibt der Workflow «Konformität prüfen» nur einen Hinweis; die Seite wird dann wie bisher monatlich und
+Ohne Zugriff zeigt der Workflow «Konformität prüfen» eine Warnung und bleibt grün, die Projekte-Übersicht nennt das Projekt; die Seite wird dann wie bisher monatlich und
 dienstags nachgeführt. Ausschalten: `[konformitaet] melden = false`.
 
 ## C3 · Test-Stacks sofort ausrollen (ab 0.12.0, optional)

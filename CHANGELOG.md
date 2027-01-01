@@ -23,6 +23,13 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   alle Prüfungen grün sind. Ab Werk aus, einschalten mit `[dependabot] auto_merge = true`; Dependabot schlägt
   Hauptversionen dann einzeln vor. Nicht dabei: eigene Pakete, 0.x-Sprünge und neue Docker-Versionen. Braucht
   `BLUEPRINT_ADMIN_TOKEN`. Vorabversion 0.18.0-beta.2.
+- **Gescheiterte Meldungen sichtbar (#265):** Kommt die Meldung eines Projekts nicht beim Blueprint an, zeigt «Konformität
+  prüfen» eine Warnung, und die Projekte-Übersicht nennt das Projekt. Vorabversion 0.18.0-beta.2.
+- **Ausbleibende Update-PRs sichtbar (#266):** Die Projekte-Übersicht nennt Projekte mit älterem Stand und ohne offenen
+  Update-PR, mit dem Grund. Wer Updates von Hand macht, setzt `[aktualisieren] workflow = false`. Private Projekte
+  erscheinen nur als Anzahl. Vorabversion 0.18.0-beta.2.
+- **Warnung vor dem Ablauf der Tokens (#267):** Ab 60 Tagen vor dem Ablauf warnen «Konformität prüfen» und die
+  Projekte-Übersicht. Gilt `BLUEPRINT_LESE_TOKEN` nicht mehr, wird der Lauf der Übersicht rot. Vorabversion 0.18.0-beta.2.
 
 ### Geändert
 
@@ -42,6 +49,8 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
   Vorabversion 0.18.0-beta.1.
 - **`--aufraeumen` meldete eigene Actions (#257):** Dateien unter `.github/actions/` und `waechter/` gelten nur noch als
   Ballast, wenn sie unverändert aus dem Blueprint stammen. Vorabversion 0.18.0-beta.1.
+- **Erzeugte Python-Dateien eingecheckt (#268):** `.github/blueprint/__pycache__` wird in Projekten ignoriert, und das Update
+  entfernt dort bereits eingecheckte Dateien. Vorabversion 0.18.0-beta.2.
 
 ## [0.17.0] – 2026-12-28
 

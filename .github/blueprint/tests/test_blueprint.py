@@ -835,6 +835,98 @@ jq -c --arg p "$2" '.[$p]' {d}/daten.json | jq -r "${{@: -1}}"
         self.assertIn('3 <span class="muted">von 5 offenen</span>', seite)
         self.assertIn("2 Pull Requests länger als 14 Tage offen", seite)
 
+    def test_uebersicht_update_meldung_token(self):
+        """#265–#267: gescheiterte Meldung, ausbleibender Update-PR und ablaufende Tokens, private nur als Anzahl."""
+        import konformitaet as k
+        import site_bauen
+        from unittest import mock
+        tag = k.datetime.date
+        heute = tag(2027, 1, 20)
+        lauf = lambda c="success", d="2027-01-18", s="completed": {"id": 7, "status": s, "conclusion": c, "created_at": d + "T05:00:00Z"}
+
+        def update(antwort, prs=(), stand="0.16.0", cfg=None):
+            def gh(pfad, *a):
+                if "/pulls?" in pfad:
+                    return [{"head": {"ref": r}} for r in prs]
+                if isinstance(antwort, str):
+                    raise RuntimeError(antwort)
+                return {"workflow_runs": [antwort] if antwort else []}
+            with mock.patch.object(k, "gh", side_effect=gh), mock.patch.object(k, "vorabversion", return_value=""):
+                return k.update_hinweis("o/a", cfg or {}, stand, "0.17.0", "2027-01-15", heute)
+        self.assertIn("am 2027-01-18 gescheitert", update(lauf("failure")))
+        self.assertEqual(update(lauf("failure"), prs=["blueprint/0.17.0"]), "")
+        self.assertEqual(update(lauf("failure"), stand="0.17.0"), "")
+        self.assertEqual(update(lauf("failure"), cfg={"aktualisieren": {"workflow": False}}), "")
+        self.assertIn("kein Update-PR offen", update(lauf(), prs=["dependabot/x"]))
+        self.assertEqual(update(lauf(d="2027-01-15")), "", "nächster Lauf steht noch aus")
+        self.assertEqual(update(lauf(None, s="in_progress")), "")
+        self.assertIn("läuft nicht mehr", update(lauf(d="2027-01-04")))
+        self.assertIn("noch nie", update(None))
+        self.assertIn("fehlt", update("gh: Not Found (HTTP 404)"))
+        with self.assertRaises(RuntimeError):
+            update("gh: Forbidden (HTTP 403)")
+
+        def meldung(run, *schritte):
+            with mock.patch.object(k, "gh", side_effect=lambda p, *a: {"workflow_runs": [run]} if "/workflows/" in p else
+                                   {"jobs": [{"steps": [{"name": n, "conclusion": c} for n, c in schritte]}]}):
+                return k.melde_hinweise("o/a")
+        melde, token = k.SCHRITT_MELDUNG, k.SCHRITT_TOKEN + "BLUEPRINT_MELDE_TOKEN"
+        self.assertEqual(meldung(lauf(), (melde, "skipped"), (token, "skipped")), [])
+        self.assertEqual(len(meldung(lauf(), (melde, "success"), (token, "success"))), 2)
+        self.assertIn("gescheitert", meldung(lauf("failure"))[0])
+        self.assertEqual(meldung(lauf(None, s="in_progress"), (melde, "success")), [])
+        wf = (SOURCE / ".github" / "workflows" / "konformitaet.yml").read_text(encoding="utf-8")
+        for name in (melde, token, k.SCHRITT_TOKEN + "BLUEPRINT_ADMIN_TOKEN"):
+            self.assertIn(f"- name: {name}\n", wf, "Übersicht liest die Schrittnamen")
+
+        antwort = lambda out, rc=0: mock.patch.object(k.subprocess, "run", return_value=mock.Mock(stdout=out, stderr="", returncode=rc))
+        kopf = "HTTP/2.0 200 OK\r\nGithub-Authentication-Token-Expiration: 2027-03-07 12:00:00 +0100\r\n\r\n{}"
+        with antwort(kopf):
+            self.assertEqual(k.token_ablauf("t", "o/a"), "2027-03-07")
+            with mock.patch.dict(os.environ, {"BLUEPRINT_ADMIN_TOKEN": "a", "BLUEPRINT_MELDE_TOKEN": "a"}), \
+                    mock.patch.object(k, "token_faellig", side_effect=bool):
+                self.assertEqual(k.tokens_pruefen("o/a", "o/bp"), ["BLUEPRINT_ADMIN_TOKEN"], "Rückfall nicht doppelt")
+        with antwort("HTTP/2.0 401 Unauthorized\r\n\r\n{}", 1):
+            self.assertEqual(k.token_ablauf("t", "o/a"), k.UNGUELTIG)
+            with mock.patch.dict(os.environ, {"GITHUB_ACTIONS": "true", "GH_TOKEN": "t"}), mock.patch("builtins.print"):
+                self.assertEqual(k.main(["--alle", "o"]), 1, "ungültiges Lese-Token macht den Lauf rot")
+        with antwort("HTTP/2.0 200 OK\r\n\r\n{}"):
+            self.assertEqual(k.token_ablauf("t", "o/a"), "")
+        self.assertEqual(k.token_ablauf("", "o/a"), "")
+        self.assertTrue(k.token_faellig("2027-03-07", tag(2027, 2, 2)))
+        self.assertFalse(k.token_faellig("2027-03-07", tag(2027, 1, 2)))
+        self.assertTrue(k.token_faellig(k.UNGUELTIG))
+        self.assertFalse(k.token_faellig(""))
+
+        z = {k.BESTANDEN: 20, k.NICHT: 0, k.NA: 0, k.OFFEN: 0}
+        rows = [{"repo": "o/a", "privat": False, "stand": "1.0.0", "zahlen": z, "offen": [], "hinweise": ["x <b>"]},
+                {"repo": "o/geheim", "privat": True, "stand": "1.0.0", "zahlen": z, "offen": [], "hinweise": ["Privates"]}]
+        body = k.uebersicht_markdown(rows, "1.0.0", "anzahl", "jetzt", "2027-12-06")
+        self.assertIn("- o/a: x <b>", body)
+        self.assertIn("1 mit Hinweisen zu Updates", body)
+        self.assertNotIn("geheim", body)
+        self.assertNotIn("Privates", body)
+        self.assertTrue(k.hat_befunde(body))
+        self.assertTrue(k.hat_befunde(k.uebersicht_markdown(rows[1:], "1.0.0", "anzahl", "jetzt")))
+        seite = site_bauen.uebersicht_html(site_bauen.uebersicht_lesen(body))
+        self.assertIn("x &lt;b&gt;", seite)
+        self.assertIn("2027-12-06", seite)
+        self.assertRegex(k.release_datum("0.17.0"), r"^2026-12-28$")
+
+    def test_pycache_entfernen(self):
+        """#268: eingecheckte Python-Dateien der Blueprint-Skripte entfernen und künftig ignorieren."""
+        import apply
+        import manifest
+        with tempfile.TemporaryDirectory() as t:
+            ordner = Path(t) / ".github" / "blueprint" / "__pycache__"
+            ordner.mkdir(parents=True)
+            (ordner / "release.cpython-313.pyc").write_bytes(b"x")
+            apply.pycache_entfernen(Path(t), apply.Report(True))
+            self.assertTrue(ordner.exists(), "Probelauf ändert nichts")
+            apply.pycache_entfernen(Path(t), apply.Report(False))
+            self.assertFalse(ordner.exists())
+        self.assertIn(".github/blueprint/.gitignore", manifest.runtime_files({}))
+
     def test_dependabot_mergen(self):
         """#263: nur kleine Updates mit grünen Prüfungen; alles Unklare bleibt offen."""
         import contextlib
@@ -997,7 +1089,7 @@ jq -c --arg p "$2" '.[$p]' {d}/daten.json | jq -r "${{@: -1}}"
         self.assertEqual(zeile.count("-->"), 1, "Daten-Kommentar endet nicht vorzeitig")
         daten = site_bauen.uebersicht_lesen(body)
         self.assertEqual([p["repo"] for p in daten["projekte"]], ["o/gut", "o/alt"])
-        self.assertEqual(daten["privat"], {"anzahl": 1, "offen": 1, "alt": 1, "prs_alt": 0})
+        self.assertEqual(daten["privat"], {"anzahl": 1, "offen": 1, "alt": 1, "prs_alt": 0, "hinweise": 0})
         self.assertEqual(daten["ohne"], {"namen": [], "privat": 1})
         self.assertNotIn("uebersicht-daten", k.uebersicht_markdown(rows, "0.3.0", "anzahl"), "ohne Datum keine Daten")
         seite = site_bauen.uebersicht_html(daten)
