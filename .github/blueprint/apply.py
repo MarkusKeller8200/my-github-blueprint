@@ -253,6 +253,25 @@ def dependabot_yml(cfg: dict, root: Path | None = None, rep=None, nur_wurzel: bo
     return "\n".join(lines) + "\n"
 
 
+def dependabot_unveraendert(cfg: dict, root: Path, text: str) -> str:
+    """Stammt die dependabot.yml unverändert vom Blueprint? → Grund für das Nachführen, sonst "" (angepasste Datei bleibt).
+    Auch Stände mit weniger Ökosystemen zählen: Die Paketdatei kam erst nach der Einrichtung dazu (#256)."""
+    d = cfg.get("dependabot", {})
+    alle = list(d.get("oekosysteme", ["github-actions"]))
+    drin = re.findall(r'(?m)^  - package-ecosystem: "([^"]+)"$', text)
+    bisher = [e for e in alle if e in drin]
+
+    def passt(oeko: list[str]) -> bool:
+        return any(text == dependabot_yml({**cfg, "dependabot": {**d, "oekosysteme": oeko, "eigene_pakete": eigene}}, root, nur_wurzel=w)
+                   for eigene in (d.get("eigene_pakete", []), []) for w in (False, True))
+    if passt(alle):
+        return ("eigene Pakete ohne Wartezeit und als eigener Pull Request (#227)" if d.get("eigene_pakete")
+                else "Ordner der Paketdateien nachgeführt (#241)")
+    if passt(bisher):
+        return f"{', '.join(e for e in vorhandene_oekosysteme(cfg, root)[0] if e not in bisher)} ergänzt (#256)"
+    return ""
+
+
 AGENTS_START, AGENTS_END = "<!-- blueprint:github-ablauf -->", "<!-- /blueprint:github-ablauf -->"
 
 
@@ -1075,6 +1094,22 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
     gone = gone or set()
     exists = lambda rel: (root / rel).exists() and rel not in gone
     apply_team(cfg, root, ctx, rep)                  # vor dem Vergleich: CLAUDE.md mit Abschnitt entspricht der Vorlage
+    # Versionsdatei (minimal anlegen, wenn sie fehlt) – vor dependabot.yml, die sich nach den Paketdateien richtet (#256)
+    v = cfg.get("versionierung", {})
+    vname = v.get("datei", "VERSION")
+    vfile = root / vname
+    if not vfile.exists():
+        start_v = v.get("startversion", "0.1.0")
+        tmpl = VERSION_FILES.get(Path(vname).name)
+        if tmpl:
+            slug = re.sub(r"[^a-z0-9]+", "-", ctx["name"].lower()).strip("-") or "projekt"
+            rep.do(f"Datei {vname} angelegt ({start_v})")
+            if not rep.dry:
+                vfile.parent.mkdir(parents=True, exist_ok=True)
+                vfile.write_text(tmpl.format(name=ctx["name"], slug=slug, version=start_v), encoding="utf-8")
+        else:
+            rep.warn(f"Versionsdatei {vname} fehlt – bitte anlegen oder [versionierung] datei anpassen.")
+
     extras = features(cfg)
     items = [(src, dst, cond, None) for src, dst, cond in FILES]
     if cfg.get("dependabot", {}).get("oekosysteme", ["github-actions"]):
@@ -1104,11 +1139,8 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
         if exists(dst):
             if target.read_text(encoding="utf-8") == content:
                 continue
-            ohne_eigene = {**cfg, "dependabot": {**cfg.get("dependabot", {}), "eigene_pakete": []}}
-            if dst == ".github/dependabot.yml" and target.read_text(encoding="utf-8") in [
-                    dependabot_yml(c, root, nur_wurzel=w) for c in (cfg, ohne_eigene) for w in (False, True)]:
-                grund = ("eigene Pakete ohne Wartezeit und als eigener Pull Request (#227)"
-                         if cfg.get("dependabot", {}).get("eigene_pakete") else "Ordner der Paketdateien nachgeführt (#241)")
+            grund = dependabot_unveraendert(cfg, root, target.read_text(encoding="utf-8")) if dst == ".github/dependabot.yml" else ""
+            if grund:
                 rep.do(f"Datei {dst}: {grund}")                                # war sonst unverändert
                 if not rep.dry:
                     target.write_text(content, encoding="utf-8")
@@ -1199,22 +1231,6 @@ def apply_files(cfg: dict, root: Path, ctx: dict[str, str], rep: Report, force: 
         rep.do("Datei AGENTS.md angelegt (Abschnitt «GitHub-Ablauf und Releases»)")
         if not rep.dry:
             agents.write_text(f"# AGENTS.md – Hinweise für KI-Agenten\n\nProjekt: {ctx['name']}.\n\n" + section, encoding="utf-8")
-
-    # Versionsdatei (minimal anlegen, wenn sie fehlt)
-    v = cfg.get("versionierung", {})
-    vname = v.get("datei", "VERSION")
-    vfile = root / vname
-    if not vfile.exists():
-        start_v = v.get("startversion", "0.1.0")
-        tmpl = VERSION_FILES.get(Path(vname).name)
-        if tmpl:
-            slug = re.sub(r"[^a-z0-9]+", "-", ctx["name"].lower()).strip("-") or "projekt"
-            rep.do(f"Datei {vname} angelegt ({start_v})")
-            if not rep.dry:
-                vfile.parent.mkdir(parents=True, exist_ok=True)
-                vfile.write_text(tmpl.format(name=ctx["name"], slug=slug, version=start_v), encoding="utf-8")
-        else:
-            rep.warn(f"Versionsdatei {vname} fehlt – bitte anlegen oder [versionierung] datei anpassen.")
 
     license_file(cfg, root, rep)
 
@@ -1895,6 +1911,18 @@ def gh_json(*args: str):
     return json.loads(r.stdout) if r.stdout.strip() else None
 
 
+def gh_alle(pfad: str) -> list[dict]:
+    """Alle Einträge einer Liste, über sämtliche Seiten (#255)."""
+    alle: list[dict] = []
+    seite = 1
+    while True:
+        teil = gh_json(f"{pfad}{'&' if '?' in pfad else '?'}per_page=100&page={seite}") or []
+        alle += teil
+        if len(teil) < 100:
+            return alle
+        seite += 1
+
+
 BLUEPRINT_SKILLS = (*TEAM_SKILLS, "github-ablauf")
 
 
@@ -2100,8 +2128,10 @@ def apply_github(cfg: dict, repo: str, root: Path, config_path: Path, rep: Repor
             aufgaben.append((f, f"Aus dem Steckbrief `docs/PROJEKTSTART.md` (erster Meilenstein).\n\nZum Testen abhaken:\n- [ ] {f} funktioniert wie beschrieben\n"
                                 "- [ ] Tests und Dokumentation nachgeführt", ["funktion", "triage"]))
     if aufgaben:
-        vorhanden = {i["title"] for i in gh_json(f"repos/{repo}/issues?state=all&per_page=100") or []}
-        nummer = {m["title"]: m["number"] for m in gh_json(f"repos/{repo}/milestones?state=all&per_page=100") or []}
+        # alle Seiten: sonst entsteht ein Issue doppelt, das weiter als 100 Einträge zurückliegt (#255). Scheitert die
+        # Abfrage, bricht der Lauf hier ab, bevor etwas angelegt wird
+        vorhanden = {i["title"] for i in gh_alle(f"repos/{repo}/issues?state=all") if "pull_request" not in i}
+        nummer = {m["title"]: m["number"] for m in gh_alle(f"repos/{repo}/milestones?state=all")}
         ziel = nummer.get(ms.get("erster_release", ""))
         for titel, text, labels in aufgaben:
             if titel in vorhanden:

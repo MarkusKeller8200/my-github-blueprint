@@ -1045,6 +1045,65 @@ class Einzelteile(unittest.TestCase):
             self.assertEqual(apply.vorhandene_oekosysteme(cfg, root)[0], ["github-actions", "composer"])
             self.assertNotIn("npm", apply.dependabot_yml(cfg, root))
 
+    def test_aufgaben_nicht_doppelt(self):
+        """#255: Ein bestehendes Issue wird auch hinter den neuesten 100 Einträgen erkannt; ohne Antwort entsteht keines."""
+        from unittest import mock
+        import apply
+        cfg = {"workflows": {"milestone_admin": False}, "meilensteine": {"sammlungen": False},
+               "datenschutz": {"daten": "besonders schützenswert"}}
+
+        def lauf(alte: list[str], kaputt: bool = False) -> list[str]:
+            eintraege = [{"title": apply.DSFA_TITEL, "pull_request": {}}] + [{"title": f"Neu {i}"} for i in range(149)]
+            eintraege += [{"title": t} for t in alte]
+            angelegt = []
+
+            def gh(*args):
+                if "POST" in args:
+                    if args[2].endswith("/issues"):
+                        angelegt.append(next(a[6:] for a in args if a.startswith("title=")))
+                    return {"number": 1}
+                if "/issues?" not in args[0]:
+                    return []
+                if kaputt:
+                    raise RuntimeError("HTTP 502")
+                seite = int((re.search(r"[?&]page=(\d+)", args[0]) or [0, 1])[1])
+                return eintraege[(seite - 1) * 100:seite * 100]
+
+            with tempfile.TemporaryDirectory() as tmp, mock.patch.object(apply, "gh_json", gh), \
+                    mock.patch.object(apply, "meilenstein_funktionen", lambda root: ["Anmeldung"]), mock.patch("builtins.print"):
+                try:
+                    apply.apply_github(cfg, "o/p", Path(tmp), Path(tmp) / "x.toml", apply.Report(False), funktionen=True)
+                except RuntimeError:
+                    self.assertTrue(kaputt)
+            return angelegt
+
+        self.assertEqual(lauf([apply.DSFA_TITEL, "Anmeldung"]), [])
+        self.assertEqual(lauf(["Anmeldung"]), [apply.DSFA_TITEL], "fehlt wirklich (ein PR mit dem Titel zählt nicht)")
+        self.assertEqual(lauf([apply.DSFA_TITEL]), ["Anmeldung"])
+        self.assertEqual(lauf([], kaputt=True), [])
+
+    def test_eigene_actions_sind_kein_ballast(self):
+        """#257: --aufraeumen lässt eigene Actions des Projekts stehen, auch mit dem Namen einer Blueprint-Action."""
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for name in ("abhaengigkeiten", "composer"):
+                (root / ".github/actions" / name).mkdir(parents=True)
+                (root / ".github/actions" / name / "action.yml").write_text("name: eigene\n", encoding="utf-8")
+            (root / "waechter").mkdir()
+            (root / "waechter" / "README.md").write_text("eigener Dienst\n", encoding="utf-8")
+            self.assertEqual(manifest.ballast(root, {}), [])
+            shutil.copy(SOURCE / ".github/actions/composer/action.yml", root / ".github/actions/composer/action.yml")
+            self.assertEqual([n for n, _ in manifest.ballast(root, {})], [".github/actions/composer/action.yml"], "Kopie")
+
+    def test_probe_profil(self):
+        """#254: Beim Probe-Modul darf nur die Sitemap offen sein, und sie muss es sein (sonst greift das Profil nicht)."""
+        sys.path.insert(0, str(BP / "tests"))
+        import probe_profil as p
+        sitemap = {"regel": next(iter(p.ERWARTET)), "status": p.k.NICHT, "hinweis": ""}
+        self.assertEqual(p.befunde([sitemap], '"composer"'), [])
+        self.assertEqual(len(p.befunde([{**sitemap, "status": p.k.BESTANDEN}], '"composer"')), 1)
+        self.assertEqual(len(p.befunde([sitemap, {"regel": "README", "status": p.k.NICHT, "hinweis": "x"}], "")), 2)
+
     def test_dependabot_unterordner(self):
         """#241: Paketdatei im Unterordner → dieser Ordner; im Hauptordner bleibt alles gleich."""
         import apply
@@ -3624,6 +3683,35 @@ class Ziel(unittest.TestCase):
         datei.write_text(angepasst, encoding="utf-8")
         self.apply("--aktualisieren")
         self.assertEqual(datei.read_text(encoding="utf-8"), angepasst)
+
+    def test_dependabot_neues_oekosystem_nachfuehren(self):
+        """#256: Kommt die Paketdatei erst nach der Einrichtung dazu, trägt das Update ihr Ökosystem ein."""
+        self.start("web", {"versionsdatei": "VERSION"})
+        toml = self.root / ".github" / "blueprint.toml"
+        toml.write_text(start.set_value(toml.read_text(encoding="utf-8"), "dependabot", "oekosysteme",
+                                        ["github-actions", "composer", "npm", "docker"]), encoding="utf-8")
+        self.apply()
+        datei = self.root / ".github" / "dependabot.yml"
+        datei.unlink()
+        for name in ("composer.json", "package.json", "Dockerfile"):
+            (self.root / name).unlink(missing_ok=True)
+        self.apply("--aktualisieren")
+        vorher = datei.read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r'ecosystem: "(.+)"', vorher), ["github-actions"])
+        (self.root / "composer.json").write_text("{}", encoding="utf-8")
+        (self.root / "Dockerfile").write_text("FROM scratch\n", encoding="utf-8")
+        angepasst = vorher.replace("weekly", "daily")       # von Hand geändert: bleibt
+        datei.write_text(angepasst, encoding="utf-8")
+        self.apply("--aktualisieren")
+        self.assertEqual(datei.read_text(encoding="utf-8"), angepasst)
+        datei.write_text(vorher, encoding="utf-8")
+        toml.write_text(start.set_value(toml.read_text(encoding="utf-8"), "dependabot", "eigene_pakete", ["eduksx/core"]),
+                        encoding="utf-8")                   # gleichzeitig neu gesetzt
+        self.assertIn("composer, docker ergänzt (#256)", self.apply("--aktualisieren").stdout)
+        text = datei.read_text(encoding="utf-8")
+        self.assertEqual(re.findall(r'ecosystem: "(.+)"', text), ["github-actions", "composer", "docker"])
+        self.assertIn('exclude-patterns: ["eduksx/core"]', text)
+        self.assertNotIn("dependabot.yml", self.apply("--aktualisieren").stdout, "zweiter Lauf ändert nichts")
 
     def test_dependabot_unterordner_nachfuehren(self):
         """#241: Eine unveränderte dependabot.yml erhält beim Update den Unterordner der Paketdatei."""

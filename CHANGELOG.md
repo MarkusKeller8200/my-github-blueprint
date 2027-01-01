@@ -6,6 +6,24 @@ vermerken dort, mit welchem Stand sie eingerichtet bzw. aktualisiert wurden.
 
 ## [Unveröffentlicht]
 
+### Hinzugefügt
+
+- **Probe-Modul in der CI (#254):** Der Workflow `probe-modul.yml` erzeugt jeden Dienstag und auf Wunsch ein neues Modul aus
+  Laravel, `eduksx/core` und dem Blueprint und prüft es mit Konformitätstest, PHPStan, Pint und dem Profil `eduksx-modul`.
+  So fällt auf, wenn die drei nicht mehr zusammenpassen. Das Probe-Modul wird nicht veröffentlicht; der Workflow gehört nur
+  zum Blueprint. Vorabversion 0.18.0-beta.1.
+
+### Behoben
+
+- **Issues doppelt angelegt (#255):** «Einstellungen anwenden» erkennt das Datenschutz-Issue und die Issues aus dem
+  Steckbrief auch in Projekten mit mehr als 100 Issues und Pull Requests. Scheitert die Abfrage, entsteht kein Issue.
+  Vorabversion 0.18.0-beta.1.
+- **Dependabot übersah spätere Ökosysteme (#256):** Kommt `composer.json`, `package.json` oder `Dockerfile` erst nach der
+  Einrichtung dazu, trägt das Update das Ökosystem in eine unveränderte `dependabot.yml` ein. Eine angepasste Datei bleibt.
+  Vorabversion 0.18.0-beta.1.
+- **`--aufraeumen` meldete eigene Actions (#257):** Dateien unter `.github/actions/` und `waechter/` gelten nur noch als
+  Ballast, wenn sie unverändert aus dem Blueprint stammen. Vorabversion 0.18.0-beta.1.
+
 ## [0.17.0] – 2026-12-28
 
 **In Kürze:** Korrekturen aus dem Update der Projekte auf 0.16.0 (API-Limit, Projektname in gemeinsamen Skills, Pages,
