@@ -36,6 +36,7 @@ case "$schritt" in
 
   blueprint)
     cd "$ordner"
+    unset GITHUB_ACTIONS GITHUB_REPOSITORY      # wie am Arbeitsplatz: In Actions legt apply.py keine Workflows an
     git init -q -b main
     cat > ../probe-antworten.toml <<'TOML'
 name = "EduKSX-Probe"
