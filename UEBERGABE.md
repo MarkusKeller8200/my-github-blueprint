@@ -6,18 +6,18 @@ Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach 
 
 ## Version 0.18.0 (01.01.2027)
 
-| Punkt                                                                                                                                                                                                    | Status   |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| #254–#257, #259–#263, #265–#269 umgesetzt und geschlossen, finale Version                                                                                                                                | Erledigt |
-| Praxistest in EduKSX-Registry: Update-PR, Meldung, Probeläufe Branches und Dependabot                                                                                                                    | Erledigt |
-| Update auf 0.18.0 in 24 von 26 Projekten gemergt (nur bei grünen Prüfungen)                                                                                                                              | Erledigt |
-| Lücken in PHP- und npm-Paketen behoben: EduKSX-Glossary#969, EduKSX-Sign#40, EduKSX-Intranet#50, EduKSX-Finance#46                                                                                       | Erledigt |
-| Privates Projekt: eigener Test hielt `statuses: read` für eine Action, korrigiert                                                                                                                        | Erledigt |
-| markussxch-musicx-streaming#294: DJ-Session-Test wartet, bis der Sender wieder sendet (vorher zeitabhängig «Broken pipe»)                                                                                | Erledigt |
-| markussxch-musicx-legacy und markussxch-tagstudio: Secret `BLUEPRINT_ADMIN_TOKEN` ersetzen (HTTP 401), dann «Blueprint aktualisieren» starten; danach Konflikt in `docs/GITHUB-ABLAUF.md` von Hand lösen | Offen    |
-| Auto-Merge von Dependabot (#263) in einem Projekt einschalten: Probelauf, dann `auto_merge = true` (Entscheid Markus 01.01.2027)                                                                         | Offen    |
-| `BLUEPRINT_MELDE_TOKEN` vor dem 07.03.2027 erneuern; ab Februar nennt die Übersicht die betroffenen Projekte (#267)                                                                                      | Offen    |
-| Eingecheckte `__pycache__` (EduKSX-Codex#83 und vier weitere): mit dem Update auf 0.18.0 entfernt (#268)                                                                                                 | Erledigt |
+| Punkt                                                                                                                                                                                                        | Status   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
+| #254–#257, #259–#263, #265–#269 umgesetzt und geschlossen, finale Version                                                                                                                                    | Erledigt |
+| Praxistest in EduKSX-Registry: Update-PR, Meldung, Probeläufe Branches und Dependabot                                                                                                                        | Erledigt |
+| Update auf 0.18.0 in allen 26 Projekten gemergt (nur bei grünen Prüfungen)                                                                                                                                   | Erledigt |
+| Lücken in PHP- und npm-Paketen behoben: EduKSX-Glossary#969, EduKSX-Sign#40, EduKSX-Intranet#50, EduKSX-Finance#46                                                                                           | Erledigt |
+| Privates Projekt: eigener Test hielt `statuses: read` für eine Action, korrigiert                                                                                                                            | Erledigt |
+| markussxch-musicx-streaming#294: DJ-Session-Test wartet, bis der Sender wieder sendet (vorher zeitabhängig «Broken pipe»)                                                                                    | Erledigt |
+| markussxch-musicx-legacy und markussxch-tagstudio: Token ersetzt, `docs/GITHUB-ABLAUF.md` ohne eigene Texte auf die Vorlage gebracht; tagstudio: Test mit festem Datum korrigiert (markussxch-tagstudio#498) | Erledigt |
+| Auto-Merge von Dependabot (#263) in einem Projekt einschalten: Probelauf, dann `auto_merge = true` (Entscheid Markus 01.01.2027)                                                                             | Offen    |
+| `BLUEPRINT_MELDE_TOKEN` vor dem 07.03.2027 erneuern; ab Februar nennt die Übersicht die betroffenen Projekte (#267)                                                                                          | Offen    |
+| Eingecheckte `__pycache__` (EduKSX-Codex#83 und vier weitere): mit dem Update auf 0.18.0 entfernt (#268)                                                                                                     | Erledigt |
 
 - #268: Die Dateien stammen aus einem lokalen Lauf der Skripte; der Laravel-Vorlage fehlt `__pycache__/` in `.gitignore`.
 - #269: Der Update-PR auf 0.18.0 bringt den Auto-Merge erst mit. Er wirkt also ab der nächsten finalen Version.
