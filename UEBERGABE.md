@@ -1,19 +1,33 @@
 # Übergabe an einen neuen Chat – my-github-blueprint
 
-Stand: **2026-12-28 (01:15)** – finale Version 0.17.0 (Auftrag Markus 28.12.): alle Issues im Meilenstein umgesetzt,
-abgehakt und geschlossen. Offen ist im Blueprint nur noch #82 (führt der Workflow selbst).
+Stand: **2027-01-01** – Vorabversion 0.18.0-beta.1: vier Rückmeldungen aus den Projekten umgesetzt (Freigabe Markus,
+01.01.2027). Die finale 0.18.0 wartet auf den Beta-Test und die Freigabe.
 Am Ende jedes Chats bzw. Threads nachführen, in dem alles erledigt ist; danach wird er geschlossen.
+
+## Version 0.18.0 (Vorabversion, 01.01.2027)
+
+| Punkt                                                                                           | Status  |
+| ----------------------------------------------------------------------------------------------- | ------- |
+| #255 Datenschutz-Issue nicht mehr doppelt, über alle Seiten gesucht                             | Im Test |
+| #256 `dependabot.yml` erhält Ökosysteme, die nach der Einrichtung dazukommen                    | Im Test |
+| #257 `--aufraeumen` lässt eigene Actions und einen eigenen Ordner `waechter/` stehen            | Im Test |
+| #254 Probe-Modul in der CI (`probe-modul.yml`, Skripte in `.github/blueprint/tests/`)           | Im Test |
+| Finale Version 0.18.0                                                                           | Offen   |
+| `__pycache__` in EduKSX-Codex eingecheckt (EduKSX-Codex#83): Ursache im Blueprint nicht geprüft | Offen   |
+
+- #254: Im Profil `eduksx-modul` muss beim Probe-Modul genau die Sitemap offen sein, weil es noch keine Oberfläche hat.
+  Wird der Lauf rot, liegt es meist an einer neuen Version von Laravel oder `eduksx/core`; dann dort ein Issue anlegen.
 
 ## Version 0.17.0 (28.12.2026)
 
-| Punkt                                                                                                                                                                 | Status   |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| #233, #237, #238, #240–#242, #244–#247 umgesetzt und geschlossen, finale Version                                                                                      | Erledigt |
-| Update-PR auf 0.17.0 in den Projekten prüfen und mergen, nacheinander (API-Limit). Er korrigiert auch die gemeinsamen Skills (#238)                                   | Offen    |
-| EduKSX-Suite: `npm` in `[dependabot] oekosysteme` ergänzen; dann nennt `dependabot.yml` den Ordner `/oberflaeche` (#241)                                              | Offen    |
-| EduKSX-Connectors: nach dem Update ein Issue im Meilenstein einer API schliessen, es muss geschlossen bleiben (#244)                                                  | Offen    |
-| EduKSX-Core: eigene Action `abhaengigkeiten` durch den Baustein `composer` ersetzen, danach Glossary, Registry, Ident, Connectors (#245). Noch nutzt ihn kein Projekt | Offen    |
-| Ident (EduKSX-Ident#222) und Connectors (EduKSX-Connectors#346) erhalten den Einstieg `docker/lokal.sh`, danach im Wächter eintragen (beide `triage`)                 | Offen    |
+| Punkt                                                                                                                                                 | Status   |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
+| #233, #237, #238, #240–#242, #244–#247 umgesetzt und geschlossen, finale Version                                                                      | Erledigt |
+| Update-PR auf 0.17.0 in den Projekten prüfen und mergen, nacheinander (API-Limit). Er korrigiert auch die gemeinsamen Skills (#238)                   | Offen    |
+| EduKSX-Suite: `npm` in `[dependabot] oekosysteme` ergänzen; dann nennt `dependabot.yml` den Ordner `/oberflaeche` (#241)                              | Offen    |
+| EduKSX-Connectors: nach dem Update ein Issue im Meilenstein einer API schliessen, es muss geschlossen bleiben (#244)                                  | Offen    |
+| Glossary, Registry, Ident, Connectors: Baustein `composer` übernehmen (#245); in EduKSX-Core erledigt (EduKSX-Core#639)                               | Offen    |
+| Ident (EduKSX-Ident#222) und Connectors (EduKSX-Connectors#346) erhalten den Einstieg `docker/lokal.sh`, danach im Wächter eintragen (beide `triage`) | Offen    |
 
 - #233: GitHub blockiert `pull_request_target` in öffentlichen Repositorys seit dem 2.12.2026. Neue Workflows nutzen diesen
   Auslöser nicht mehr. Die Bestätigung selbst ist nur mit automatischen Tests geprüft; vor dem Einschalten einmal mit einem

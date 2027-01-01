@@ -55,6 +55,7 @@ nur_gleich = true       # Entscheide zum Blueprint selbst, nur im Blueprint
 [[eintrag]]
 muster = "waechter/*"
 art = "blueprint"          # läuft auf dem Entwicklungsrechner (#247), kommt nie in Projekte
+nur_gleich = true          # ein eigener Ordner «waechter» eines Projekts bleibt (#257)
 
 [[eintrag]]
 muster = "CI-VERBRAUCH.md"
@@ -116,10 +117,15 @@ art = "blueprint"          # nur für Dependabot: Actions, die nur in den Vorlag
 [[eintrag]]
 muster = ".github/actions/**"
 art = "blueprint"          # Actions zum Aufrufen per Referenz (#165), z. B. blueprint-skripte; nie kopiert
+nur_gleich = true          # eigene Actions des Projekts liegen im selben Ordner und bleiben (#257)
 
 [[eintrag]]
 muster = ".github/workflows/composer-baustein.yml"
 art = "blueprint"          # prüft .github/actions/composer (#245)
+
+[[eintrag]]
+muster = ".github/workflows/probe-modul.yml"
+art = "blueprint"          # erzeugt und prüft ein Probe-Modul (#254)
 
 [[eintrag]]
 muster = ".github/workflows/blueprint-site.yml"
